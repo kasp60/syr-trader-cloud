@@ -165,6 +165,13 @@ const ensurePaperSchema = async (db) => {
       updated_by TEXT REFERENCES users(id),
       updated_at TEXT NOT NULL
     )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS market_price_bands (
+      instrument_id TEXT PRIMARY KEY REFERENCES market_instruments(id) ON DELETE CASCADE,
+      lower_price_micro INTEGER NOT NULL CHECK(lower_price_micro > 0),
+      upper_price_micro INTEGER NOT NULL CHECK(upper_price_micro > lower_price_micro),
+      updated_by TEXT REFERENCES users(id),
+      updated_at TEXT NOT NULL
+    )`),
     db.prepare(`CREATE TABLE IF NOT EXISTS paper_accounts (
       user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       cash_cents INTEGER NOT NULL DEFAULT 1000000 CHECK(cash_cents >= 0),
@@ -391,10 +398,12 @@ const runScheduledMarketBots = async (db, env) => {
   const result = await db.prepare(`SELECT b.instrument_id AS instrumentId,b.volatility_bps AS volatilityBps,
     b.drift_bps AS driftBps,p.price_micro AS priceMicro,t.target_price_micro AS targetPriceMicro,
     t.from_price_micro AS fromPriceMicro,t.transition_started_at AS transitionStartedAt,
-    t.transition_seconds AS transitionSeconds
+    t.transition_seconds AS transitionSeconds,band.lower_price_micro AS lowerPriceMicro,
+    band.upper_price_micro AS upperPriceMicro
     FROM market_bots b JOIN market_prices p ON p.instrument_id=b.instrument_id
     JOIN market_instruments i ON i.id=b.instrument_id
     LEFT JOIN market_price_targets t ON t.instrument_id=b.instrument_id
+    LEFT JOIN market_price_bands band ON band.instrument_id=b.instrument_id
     WHERE b.enabled=1 AND i.is_active=1 AND i.symbol='USD/SYP'`).all();
   let changed=0;
   const marketUpdates=[];
@@ -437,6 +446,9 @@ const runScheduledMarketBots = async (db, env) => {
       volatilityBps:Number(bot.volatilityBps),
       driftBps:Number(bot.driftBps),
       pressureBps:imbalancePressureBps,
+      ...(bot.lowerPriceMicro!==null&&bot.upperPriceMicro!==null
+        ? {lowerBound:Number(bot.lowerPriceMicro),upperBound:Number(bot.upperPriceMicro)}
+        : {}),
       magnitudeSample:randomBytes[0]/4294967296,
       directionSample:randomBytes[1]/4294967296
     });
@@ -461,7 +473,10 @@ const runScheduledMarketBots = async (db, env) => {
 
 
 const getReserveReferenceBounds = async (db, targetOverride = null) => {
-  const row=await db.prepare("SELECT p.price_micro AS priceMicro,t.target_price_micro AS targetPriceMicro,t.from_price_micro AS fromPriceMicro,t.transition_started_at AS transitionStartedAt,t.transition_seconds AS transitionSeconds FROM market_prices p LEFT JOIN market_price_targets t ON t.instrument_id=p.instrument_id WHERE p.instrument_id='syr-usd-syp'").first();
+  const row=await db.prepare("SELECT p.price_micro AS priceMicro,t.target_price_micro AS targetPriceMicro,t.from_price_micro AS fromPriceMicro,t.transition_started_at AS transitionStartedAt,t.transition_seconds AS transitionSeconds,b.lower_price_micro AS lowerPriceMicro,b.upper_price_micro AS upperPriceMicro FROM market_prices p LEFT JOIN market_price_targets t ON t.instrument_id=p.instrument_id LEFT JOIN market_price_bands b ON b.instrument_id=p.instrument_id WHERE p.instrument_id='syr-usd-syp'").first();
+  const bandLower=Number(row?.lowerPriceMicro),bandUpper=Number(row?.upperPriceMicro);
+  if(Number.isSafeInteger(bandLower)&&bandLower>0&&Number.isSafeInteger(bandUpper)&&bandUpper>bandLower)
+    return {minReference:bandLower,maxReference:bandUpper};
   const fallback=Number(row?.priceMicro||(await db.prepare("SELECT CAST(ROUND(rate*1000000) AS INTEGER) AS price FROM exchange_rates WHERE base_symbol='USD' AND quote_symbol='SYP' LIMIT 1").first())?.price||0);
   let current=Number(row?.targetPriceMicro||fallback);
   const started=Date.parse(String(row?.transitionStartedAt||"")),duration=Number(row?.transitionSeconds||0)*1000,elapsed=Date.now()-started;
@@ -696,6 +711,36 @@ const walletApi = async (request, env, url) => {
       positions:positions.results||[],orders:orders.results||[],limitOrders:limitOrders.results||[],openTrades:pricedOpenTrades,closedTrades:closedTrades.results||[]});
   }
 
+  if (url.pathname === "/api/admin/market-price-band" && request.method === "GET") {
+    if(user.role!=="admin")return json({ok:false,error:"غير مصرح"},403);
+    const [saved,referenceRow]=await Promise.all([
+      env.DB.prepare("SELECT lower_price_micro AS lowerPriceMicro,upper_price_micro AS upperPriceMicro FROM market_price_bands WHERE instrument_id='syr-usd-syp'").first(),
+      env.DB.prepare("SELECT COALESCE(t.target_price_micro,CAST(ROUND(e.rate*1000000) AS INTEGER),p.price_micro) AS referencePriceMicro FROM market_instruments i LEFT JOIN market_price_targets t ON t.instrument_id=i.id LEFT JOIN exchange_rates e ON e.base_symbol='USD' AND e.quote_symbol='SYP' LEFT JOIN market_prices p ON p.instrument_id=i.id WHERE i.id='syr-usd-syp'").first()
+    ]);
+    const reference=Number(referenceRow?.referencePriceMicro||0);
+    const fallbackLower=Math.max(10_000,Math.round(reference/10_000)*10_000);
+    const lower=Number(saved?.lowerPriceMicro||fallbackLower);
+    const upper=Number(saved?.upperPriceMicro||fallbackLower+500_000);
+    return json({ok:true,configured:Boolean(saved),lowerPrice:lower/1_000_000,upperPrice:upper/1_000_000});
+  }
+
+  if (url.pathname === "/api/admin/market-price-band" && request.method === "POST") {
+    if(user.role!=="admin")return json({ok:false,error:"غير مصرح"},403);
+    if(!requireSameOrigin(request,url))return json({ok:false,error:"طلب غير موثوق"},403);
+    let body;try{body=await readJson(request);}catch{return json({ok:false,error:"بيانات الطلب غير صحيحة"},400);}
+    const lowerPrice=Number(body.lowerPrice),upperPrice=Number(body.upperPrice);
+    const validPrice=value=>Number.isFinite(value)&&value>0&&value<=1_000_000_000&&Math.abs(value*100-Math.round(value*100))<=1e-8;
+    if(!validPrice(lowerPrice)||!validPrice(upperPrice)||upperPrice<=lowerPrice)
+      return json({ok:false,error:"أدخل حدّين صحيحين، مع ترك مسافة لا تقل عن قرش واحد بينهما، وبمنزلتين عشريتين كحد أقصى."},400);
+    const lowerPriceMicro=Math.round(lowerPrice*1_000_000),upperPriceMicro=Math.round(upperPrice*1_000_000);
+    if(!Number.isSafeInteger(lowerPriceMicro)||!Number.isSafeInteger(upperPriceMicro)||upperPriceMicro<=lowerPriceMicro)
+      return json({ok:false,error:"نطاق السعر خارج الحدود المقبولة"},400);
+    const now=new Date().toISOString();
+    await env.DB.prepare("INSERT INTO market_price_bands(instrument_id,lower_price_micro,upper_price_micro,updated_by,updated_at) VALUES('syr-usd-syp',?,?,?,?) ON CONFLICT(instrument_id) DO UPDATE SET lower_price_micro=excluded.lower_price_micro,upper_price_micro=excluded.upper_price_micro,updated_by=excluded.updated_by,updated_at=excluded.updated_at")
+      .bind(lowerPriceMicro,upperPriceMicro,user.id,now).run();
+    return json({ok:true,lowerPrice:lowerPriceMicro/1_000_000,upperPrice:upperPriceMicro/1_000_000,appliesOnNextTick:true});
+  }
+
   if (url.pathname === "/api/admin/market-bot" && request.method === "POST") {
     if(user.role!=="admin")return json({ok:false,error:"غير مصرح"},403);
     if(!requireSameOrigin(request,url))return json({ok:false,error:"طلب غير موثوق"},403);
@@ -768,11 +813,18 @@ const walletApi = async (request, env, url) => {
     const exists=await env.DB.prepare("SELECT id,symbol FROM market_instruments WHERE id=? AND is_active=1").bind(instrumentId).first();
     if(!exists)return json({ok:false,error:"الأداة غير موجودة"},404);
     if(exists.symbol==="USD/SYP"){
-      const bounds=await getReserveReferenceBounds(env.DB);
-      const lower=BigInt(Math.max(1,Math.floor(bounds.minReference)))-BigInt(MARKET_MAX_DEVIATION_MICRO);
-      const upper=BigInt(Math.ceil(bounds.maxReference))+BigInt(MARKET_MAX_DEVIATION_MICRO);
-      if(BigInt(priceMicro)<(lower>0n?lower:1n)||BigInt(priceMicro)>upper)
-        return json({ok:false,error:"السعر اليدوي يجب أن يبقى ضمن نطاق ±0.5 ليرة من السعر المرجعي الذي حددته الإدارة."},409);
+      const band=await env.DB.prepare("SELECT lower_price_micro AS lowerPriceMicro,upper_price_micro AS upperPriceMicro FROM market_price_bands WHERE instrument_id=?").bind(instrumentId).first();
+      const hasBand=Number.isSafeInteger(Number(band?.lowerPriceMicro))&&Number(band?.lowerPriceMicro)>0&&Number.isSafeInteger(Number(band?.upperPriceMicro))&&Number(band.upperPriceMicro)>Number(band.lowerPriceMicro);
+      if(hasBand){
+        if(priceMicro<Number(band.lowerPriceMicro)||priceMicro>Number(band.upperPriceMicro))
+          return json({ok:false,error:"السعر اليدوي يجب أن يكون داخل الحدّين المحددين من الإدارة."},409);
+      }else{
+        const bounds=await getReserveReferenceBounds(env.DB);
+        const lower=BigInt(Math.max(1,Math.floor(bounds.minReference)))-BigInt(MARKET_MAX_DEVIATION_MICRO);
+        const upper=BigInt(Math.ceil(bounds.maxReference))+BigInt(MARKET_MAX_DEVIATION_MICRO);
+        if(BigInt(priceMicro)<(lower>0n?lower:1n)||BigInt(priceMicro)>upper)
+          return json({ok:false,error:"السعر اليدوي يجب أن يبقى ضمن نطاق ±0.5 ليرة من السعر المرجعي الذي حددته الإدارة."},409);
+      }
     }
     const previousRow=await env.DB.prepare("SELECT price_micro AS priceMicro FROM market_prices WHERE instrument_id=?").bind(instrumentId).first();
     const previousPriceMicro=Number(previousRow?.priceMicro||0);

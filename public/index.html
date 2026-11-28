@@ -453,6 +453,19 @@
             <div class="message" id="rateMessage" role="status" aria-live="polite"></div>
             <p class="muted">بعد الاعتماد يتحرك سعر السوق والشارت تدريجياً نحو السعر الذي حددته خلال المدة المختارة، ويستمر المحرك بالعمل على الخادم.</p>
           </section>
+          <section class="subpanel" id="marketPriceBandAdmin" style="margin-top:22px">
+            <h3>نطاق حركة سعر السوق</h3>
+            <p class="muted">حدد الحد الأدنى والحد الأعلى بدقة القرش. سيتحرك السعر والشارت عشوائياً داخل هذا النطاق، ولن يتجاوزه المحرك.</p>
+            <form id="marketPriceBandForm">
+              <label for="marketPriceLower">الحد الأدنى للسعر (ليرة)</label>
+              <input id="marketPriceLower" type="number" min="0.01" step="0.01" inputmode="decimal" required>
+              <label for="marketPriceUpper">الحد الأعلى للسعر (ليرة)</label>
+              <input id="marketPriceUpper" type="number" min="0.02" step="0.01" inputmode="decimal" required>
+              <div id="marketPriceBandInfo" class="notice" role="status">جارٍ تحميل نطاق السعر الحالي...</div>
+              <div class="form-actions"><button class="primary" type="submit" id="saveMarketPriceBandButton">حفظ نطاق الحركة</button></div>
+            </form>
+            <div class="message" id="marketPriceBandMessage" role="status" aria-live="polite"></div>
+          </section>
           <div class="message" id="adminMessage" role="status" aria-live="polite"></div>
         </section>
         </section>
@@ -530,7 +543,7 @@
     connectMarketStream();
     if (data.user.role === "admin") {
       $("adminPanel").classList.remove("hidden");
-      loadAdminUsers(); loadAdminWallets(); loadAdminMarketInstruments(); loadAdminFinanceRequests();
+      loadAdminUsers(); loadAdminWallets(); loadAdminMarketInstruments(); loadAdminFinanceRequests(); loadMarketPriceBand();
     } else $("adminPanel").classList.add("hidden");
   };
   let pullStartY=0,pullStartX=0,pullTracking=false,pullReady=false,pullRefreshing=false,pullHoldTimer=null;
@@ -551,7 +564,7 @@
       const activePage=document.querySelector(".app-page.active")?.id;
       if(activePage==="page-wallet"){await loadLedger();await loadFinanceRequests();}
       if(activePage==="page-trading"){await loadPaperMarket();await loadPaperHistory();}
-      if(activePage==="page-admin"&&window.__syrIsAdmin){await loadAdminUsers();await loadAdminWallets();await loadAdminMarketInstruments();await loadAdminFinanceRequests();await loadPlatformReserve();}
+      if(activePage==="page-admin"&&window.__syrIsAdmin){await loadAdminUsers();await loadAdminWallets();await loadAdminMarketInstruments();await loadAdminFinanceRequests();await loadPlatformReserve();await loadMarketPriceBand();}
       refreshed=true;
     }catch(error){
       if(error?.status===401||/unauthorized|انتهت الجلسة/i.test(error?.message||"")){location.reload();return;}
@@ -1132,7 +1145,7 @@
     }catch(error){$("chartUpdated").textContent=error.message;}
     finally{tradingChartRefreshBusy=false;}
   };
-  document.querySelectorAll("[data-app-page]").forEach(button=>button.addEventListener("click",()=>{const page=button.dataset.appPage;document.querySelectorAll(".app-page").forEach(section=>section.classList.toggle("active",section.id==="page-"+page));document.querySelectorAll("[data-app-page]").forEach(item=>{if(item===button)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current");});if(page==="trading"){loadPaperMarket();loadPaperHistory();loadTradingChart();}if(page==="wallet"){loadLedger();loadFinanceRequests();}if(page==="admin"&&window.__syrIsAdmin){loadAdminUsers();loadAdminWallets();loadAdminMarketInstruments();loadAdminFinanceRequests();loadPlatformReserve();}}));
+  document.querySelectorAll("[data-app-page]").forEach(button=>button.addEventListener("click",()=>{const page=button.dataset.appPage;document.querySelectorAll(".app-page").forEach(section=>section.classList.toggle("active",section.id==="page-"+page));document.querySelectorAll("[data-app-page]").forEach(item=>{if(item===button)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current");});if(page==="trading"){loadPaperMarket();loadPaperHistory();loadTradingChart();}if(page==="wallet"){loadLedger();loadFinanceRequests();}if(page==="admin"&&window.__syrIsAdmin){loadAdminUsers();loadAdminWallets();loadAdminMarketInstruments();loadAdminFinanceRequests();loadPlatformReserve();loadMarketPriceBand();}}));
   const updateAdminDailyEvent=()=>{
     if(!window.__syrIsAdmin)return;
     const status=$("adminDailyEventStatus"),time=$("adminDailyEventTime"),countdown=$("adminDailyEventCountdown");
@@ -1175,6 +1188,34 @@
   $("stopBotButton").addEventListener("click",async()=>{const b=$("stopBotButton");b.disabled=true;try{await api("/api/admin/market-bot",{method:"POST",body:JSON.stringify({instrumentId:$("botInstrument").value,enabled:false,volatilityBps:Number($("botVolatility").value||80),driftBps:Number($("botDrift").value||0)})});message($("botAdminMessage"),"تم إيقاف البوت.","success");await loadAdminMarketInstruments();await loadTradingChart();}catch(e){message($("botAdminMessage"),e.message,"error");}finally{b.disabled=false;}});
 
   const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
+  const loadMarketPriceBand = async () => {
+    if(!window.__syrIsAdmin)return;
+    try{
+      const data=await api("/api/admin/market-price-band",{headers:{}});
+      $("marketPriceLower").value=Number(data.lowerPrice).toFixed(2);
+      $("marketPriceUpper").value=Number(data.upperPrice).toFixed(2);
+      $("marketPriceBandInfo").textContent=data.configured
+        ?"النطاق المعتمد حالياً: "+Number(data.lowerPrice).toFixed(2)+" إلى "+Number(data.upperPrice).toFixed(2)+" ليرة."
+        :"النطاق الافتراضي الحالي: "+Number(data.lowerPrice).toFixed(2)+" إلى "+Number(data.upperPrice).toFixed(2)+" ليرة. يمكنك تحديد نطاقك الخاص.";
+    }catch(error){message($("marketPriceBandMessage"),error.message,"error");}
+  };
+  $("marketPriceBandForm").addEventListener("submit",async event=>{
+    event.preventDefault();
+    const button=$("saveMarketPriceBandButton");
+    const lowerPrice=Number($("marketPriceLower").value),upperPrice=Number($("marketPriceUpper").value);
+    if(!Number.isFinite(lowerPrice)||!Number.isFinite(upperPrice)||lowerPrice<=0||upperPrice<=lowerPrice||
+      Math.abs(lowerPrice*100-Math.round(lowerPrice*100))>1e-8||Math.abs(upperPrice*100-Math.round(upperPrice*100))>1e-8){
+      message($("marketPriceBandMessage"),"تحقق من السعرين؛ يجب أن يكون الحد الأعلى أكبر من الأدنى، وبمنزلتين عشريتين كحد أقصى.","error");return;
+    }
+    button.disabled=true;message($("marketPriceBandMessage"),"جارٍ حفظ نطاق حركة السوق...");
+    try{
+      const result=await api("/api/admin/market-price-band",{method:"POST",body:JSON.stringify({lowerPrice,upperPrice})});
+      $("marketPriceBandInfo").textContent="النطاق المعتمد: "+Number(result.lowerPrice).toFixed(2)+" إلى "+Number(result.upperPrice).toFixed(2)+" ليرة. يبدأ تطبيقه مع أول تحديث لمحرك السوق.";
+      message($("marketPriceBandMessage"),"تم حفظ النطاق بنجاح. لن يتجاوز محرك الأسعار الحدين المحددين.","success");
+      await loadTradingChart();
+    }catch(error){message($("marketPriceBandMessage"),error.message,"error");}
+    finally{button.disabled=false;}
+  });
   const loadPlatformReserve = async () => {
     if(!window.__syrIsAdmin)return;
     try{

@@ -45,6 +45,31 @@ test("at the upper edge the next move is always downward", () => {
   assert.ok(move(upper, 0.5, 0.99) < upper);
 });
 
+test("custom admin bounds keep every random move between the two selected prices", () => {
+  const lowerBound=151_000_000,upperBound=152_000_000;
+  for(let i=0;i<200;i++){
+    const next=nextMarketPrice({previous:lowerBound+(i%101)*10_000,reference,lowerBound,upperBound,
+      volatilityBps:80,magnitudeSample:(i%17)/17,directionSample:(i%13)/13});
+    assert.ok(next>=lowerBound&&next<=upperBound);
+    assert.equal(next%10_000,0);
+  }
+});
+
+test("a narrow custom range still moves by whole piastres without escaping", () => {
+  const lowerBound=151_000_000,upperBound=lowerBound+20_000;
+  const next=nextMarketPrice({previous:lowerBound+10_000,reference,lowerBound,upperBound,
+    magnitudeSample:0.9,directionSample:0.1});
+  assert.ok(next>=lowerBound&&next<=upperBound);
+  assert.equal(next%10_000,0);
+});
+
+test("invalid custom bounds are rejected", () => {
+  assert.throws(()=>nextMarketPrice({previous:reference,reference,lowerBound:152_000_000,upperBound:151_000_000,
+    magnitudeSample:0.5,directionSample:0.5}),/invalid/);
+  assert.throws(()=>nextMarketPrice({previous:reference,reference,lowerBound:151_000_000,upperBound:151_000_000,
+    magnitudeSample:0.5,directionSample:0.5}),/invalid/);
+});
+
 test("changing the admin reference resets the allowed band to the new floor", () => {
   const nextReference = 152_000_000;
   const next = nextMarketPrice({
