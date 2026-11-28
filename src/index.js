@@ -693,7 +693,7 @@ const walletApi = async (request, env, url) => {
         WHERE o.user_id=? AND i.symbol='USD/SYP' ORDER BY o.created_at DESC LIMIT 50`).bind(user.id).all(),
       env.DB.prepare("SELECT o.id,o.direction,o.margin_minor AS marginMinor,o.margin_asset_symbol AS marginAssetSymbol,o.leverage,o.limit_price_micro AS limitPriceMicro,o.created_at AS createdAt,i.symbol FROM paper_limit_orders o JOIN market_instruments i ON i.id=o.instrument_id WHERE o.user_id=? AND o.status='pending' ORDER BY o.created_at DESC LIMIT 100").bind(user.id).all()
     ]);
-    const [openTrades,closedTrades,walletRows]=await Promise.all([
+    const [openTrades,closedTrades,walletRows,tradeStats,openTradeRows]=await Promise.all([
       env.DB.prepare(`SELECT t.id,t.instrument_id AS instrumentId,t.direction,t.quantity_micro AS quantityMicro,t.entry_price_micro AS entryPriceMicro,
         t.leverage,t.margin_cents AS marginCents,t.margin_asset_symbol AS marginAssetSymbol,
         t.liquidation_price_micro AS liquidationPriceMicro,t.opened_at AS openedAt,i.symbol,p.price_micro AS midPriceMicro
