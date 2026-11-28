@@ -1,5 +1,6 @@
 import { marketQuote, tradeReserveLock } from "./reserve-risk.js";
 import { nextMarketPrice } from "./market-motion.js";
+import { summarizeOpenTradePnl } from "./trading-performance.js";
 export { MarketStream } from "./market-stream.js";
 
 const json = (data, status = 200, headers = {}) =>
@@ -692,7 +693,7 @@ const walletApi = async (request, env, url) => {
         WHERE o.user_id=? AND i.symbol='USD/SYP' ORDER BY o.created_at DESC LIMIT 50`).bind(user.id).all(),
       env.DB.prepare("SELECT o.id,o.direction,o.margin_minor AS marginMinor,o.margin_asset_symbol AS marginAssetSymbol,o.leverage,o.limit_price_micro AS limitPriceMicro,o.created_at AS createdAt,i.symbol FROM paper_limit_orders o JOIN market_instruments i ON i.id=o.instrument_id WHERE o.user_id=? AND o.status='pending' ORDER BY o.created_at DESC LIMIT 100").bind(user.id).all()
     ]);
-    const [openTrades,closedTrades,walletRows]=await Promise.all([
+    const [openTrades,closedTrades,walletRows,tradeStats,openTradeRows]=await Promise.all([
       env.DB.prepare(`SELECT t.id,t.instrument_id AS instrumentId,t.direction,t.quantity_micro AS quantityMicro,t.entry_price_micro AS entryPriceMicro,
         t.leverage,t.margin_cents AS marginCents,t.margin_asset_symbol AS marginAssetSymbol,
         t.liquidation_price_micro AS liquidationPriceMicro,t.opened_at AS openedAt,i.symbol,p.price_micro AS midPriceMicro
@@ -704,11 +705,25 @@ const walletApi = async (request, env, url) => {
         t.closed_at AS closedAt,i.symbol FROM paper_trades t JOIN market_instruments i ON i.id=t.instrument_id
         WHERE t.user_id=? AND t.status IN ('closed','liquidated') ORDER BY t.closed_at DESC LIMIT 50`).bind(user.id).all(),
       env.DB.prepare(`SELECT a.symbol,w.balance_minor AS balanceMinor FROM wallets w JOIN assets a ON a.id=w.asset_id
-        WHERE w.user_id=? AND a.symbol IN ('SYP','USD')`).bind(user.id).all()
+        WHERE w.user_id=? AND a.symbol IN ('SYP','USD')`).bind(user.id).all(),
+      env.DB.prepare(`SELECT margin_asset_symbol AS marginAssetSymbol,COUNT(*) AS closedCount,
+        SUM(CASE WHEN pnl_cents>0 THEN 1 ELSE 0 END) AS wins,
+        SUM(CASE WHEN pnl_cents<0 THEN 1 ELSE 0 END) AS losses,
+        COALESCE(SUM(pnl_cents),0) AS realizedPnlCents
+        FROM paper_trades WHERE user_id=? AND status IN ('closed','liquidated')
+        GROUP BY margin_asset_symbol`).bind(user.id).all(),
+      env.DB.prepare(`SELECT t.direction,t.quantity_micro AS quantityMicro,t.entry_price_micro AS entryPriceMicro,
+        t.margin_asset_symbol AS marginAssetSymbol,p.price_micro AS midPriceMicro
+        FROM paper_trades t JOIN market_prices p ON p.instrument_id=t.instrument_id
+        WHERE t.user_id=? AND t.status='open'`).bind(user.id).all()
     ]);
     const pricedOpenTrades=(openTrades.results||[]).map(t=>({...t,currentPriceMicro:Number(marketQuote(t.midPriceMicro,t.direction==="long"?"bid":"ask"))}));
+    const unrealizedPnl=summarizeOpenTradePnl((openTradeRows.results||[]).map(t=>({...t,
+      currentPriceMicro:Number(marketQuote(t.midPriceMicro,t.direction==="long"?"bid":"ask"))
+    })));
     return json({ok:true,market:market.results||[],cashCents:account?.cashCents??0,wallets:walletRows.results||[],
-      positions:positions.results||[],orders:orders.results||[],limitOrders:limitOrders.results||[],openTrades:pricedOpenTrades,closedTrades:closedTrades.results||[]});
+      positions:positions.results||[],orders:orders.results||[],limitOrders:limitOrders.results||[],openTrades:pricedOpenTrades,
+      closedTrades:closedTrades.results||[],tradeStats:tradeStats.results||[],unrealizedPnl});
   }
 
   if (url.pathname === "/api/admin/market-price-band" && request.method === "GET") {
