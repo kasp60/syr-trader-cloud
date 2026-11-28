@@ -15,7 +15,7 @@
     :root{color-scheme:dark;--bg:#101d33;--panel:#29496b;--line:#547da5;--text:#ffffff;--muted:#d5e6f7;--accent:#27f0bd;--danger:#ff747f}
     *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#245b83 0,transparent 42%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
     header{display:flex;align-items:center;justify-content:space-between;padding:18px max(5vw,18px);border-bottom:1px solid var(--line)}
-    .brand{font-weight:800;letter-spacing:.08em}.brand span{color:var(--accent)}.brand-powered{display:block;margin-top:3px;font-size:10px;font-weight:600;letter-spacing:.12em;color:#aebed2;text-align:right}.brand-powered strong{color:#35e3c1;font-weight:800}.status{font-size:12px;color:var(--muted);border:1px solid var(--line);padding:7px 11px;border-radius:30px}
+    .brand{font-weight:800;letter-spacing:.08em}.brand span{color:var(--accent)}.brand-powered{display:block;margin-top:3px;font-size:10px;font-weight:600;letter-spacing:.12em;color:#aebed2;text-align:right}.brand-powered strong{color:#35e3c1;font-weight:800}.status{font-size:12px;color:var(--muted);border:1px solid var(--line);padding:7px 11px;border-radius:30px}.header-statuses{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}.stream-status{border-color:rgba(40,217,176,.2)}.stream-status.is-reconnecting{color:#f6c85f;border-color:rgba(246,200,95,.35)}.stream-status.is-reconnecting:before{background:#f6c85f;box-shadow:0 0 9px rgba(246,200,95,.7)}.stream-status.is-offline{color:#ff8585;border-color:rgba(255,133,133,.35)}.stream-status.is-offline:before{background:#ff8585;box-shadow:0 0 9px rgba(255,133,133,.7)}
     main{max-width:1080px;margin:42px auto;padding:0 20px}.eyebrow{color:var(--accent);font-size:13px;font-weight:700}
     h1{font-size:clamp(28px,5vw,46px);margin:10px 0}.intro{color:var(--muted);line-height:1.9;max-width:700px}
     .layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(290px,.85fr);gap:18px;margin-top:28px}
@@ -220,7 +220,7 @@
 </head>
 <body>
   <div id="pullRefreshIndicator" role="status" aria-live="polite">جاري تحديث البيانات...</div>
-  <header><div class="brand">SYR <span>TRADER</span><small class="brand-powered">Powered by <strong>Kamash</strong></small></div><div class="status" id="serverStatus">جاري الاتصال...</div></header>
+  <header><div class="brand">SYR <span>TRADER</span><small class="brand-powered">Powered by <strong>Kamash</strong></small></div><div class="header-statuses"><div class="status" id="serverStatus">جاري الاتصال...</div><div class="status stream-status is-offline" id="marketStreamStatus" role="status" aria-live="polite">الأسعار بانتظار تسجيل الدخول</div></div></header>
   <main>
     <div class="eyebrow">منصة التداول</div>
     <h1>مرحباً بك في <span class="syr-title">SYR TRADER</span><span class="flag-accent" aria-hidden="true"><span>★ ★ ★</span></span></h1>
@@ -1256,11 +1256,19 @@
   };
   let marketSocket=null,marketSocketRetryTimer=null,marketSocketRetryDelay=1000;
   let marketSocketHeartbeatTimer=null,marketSocketPongTimer=null,marketStreamHasOpened=false;
+  const setMarketStreamStatus = (label,state="") => {
+    const element=$("marketStreamStatus");
+    if(!element)return;
+    element.textContent=label;
+    element.classList.toggle("is-reconnecting",state==="reconnecting");
+    element.classList.toggle("is-offline",state==="offline");
+  };
   const clearMarketSocketTimers = () => {
     if(marketSocketHeartbeatTimer){window.clearInterval(marketSocketHeartbeatTimer);marketSocketHeartbeatTimer=null;}
     if(marketSocketPongTimer){window.clearTimeout(marketSocketPongTimer);marketSocketPongTimer=null;}
   };
   const disconnectMarketStream = () => {
+    setMarketStreamStatus("الأسعار غير متصلة","offline");
     if(marketSocketRetryTimer){window.clearTimeout(marketSocketRetryTimer);marketSocketRetryTimer=null;}
     clearMarketSocketTimers();
     const socket=marketSocket;marketSocket=null;
@@ -1268,6 +1276,7 @@
   };
   const connectMarketStream = () => {
     if(!window.__syrCurrentUserId||document.visibilityState!=="visible")return;
+    setMarketStreamStatus("جاري الاتصال بالأسعار","reconnecting");
     if(marketSocket&&(marketSocket.readyState===WebSocket.OPEN||marketSocket.readyState===WebSocket.CONNECTING))return;
     const protocol=location.protocol==="https:"?"wss:":"ws:";
     const socket=new WebSocket(protocol+"//"+location.host+"/api/market/stream");
@@ -1275,6 +1284,7 @@
     socket.addEventListener("open",()=>{
       if(marketSocket!==socket)return;
       marketSocketRetryDelay=1000;
+      setMarketStreamStatus("الأسعار مباشرة","");
       clearMarketSocketTimers();
       marketSocketHeartbeatTimer=window.setInterval(()=>{
         if(marketSocket!==socket||socket.readyState!==WebSocket.OPEN)return;
@@ -1323,6 +1333,7 @@
       const wasCurrent=marketSocket===socket;
       if(wasCurrent){
         marketSocket=null;
+        setMarketStreamStatus("انقطع الاتصال — إعادة المحاولة","reconnecting");
         clearMarketSocketTimers();
       }
       if(wasCurrent&&window.__syrCurrentUserId&&document.visibilityState==="visible"){
