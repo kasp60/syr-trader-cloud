@@ -273,11 +273,18 @@
           <h3>أداء التداول والتنبيهات</h3>
           <p class="muted">ملخص محسوب من صفقاتك المسجلة داخل المنصة.</p>
           <div class="performance-grid">
-            <div class="performance-card"><span>إجمالي الصفقات المغلقة</span><strong id="perfClosed">—</strong></div>
+            <div class="performance-card"><span>الصفقات المغلقة</span><strong id="perfClosed">—</strong></div>
             <div class="performance-card"><span>نسبة الصفقات الرابحة</span><strong id="perfWinRate">—</strong></div>
-            <div class="performance-card"><span>صافي الربح/الخسارة بالليرة</span><strong id="perfSypNet">—</strong></div>
-            <div class="performance-card"><span>صافي الربح/الخسارة بالدولار</span><strong id="perfUsdNet">—</strong></div>
+            <div class="performance-card"><span>صفقات رابحة</span><strong id="perfWins">—</strong></div>
+            <div class="performance-card"><span>صفقات خاسرة</span><strong id="perfLosses">—</strong></div>
+            <div class="performance-card"><span>الرصيد المتاح · ليرة</span><strong id="perfSypBalance">—</strong></div>
+            <div class="performance-card"><span>الرصيد المتاح · دولار</span><strong id="perfUsdBalance">—</strong></div>
+            <div class="performance-card"><span>الربح المحقق · ليرة</span><strong id="perfSypNet">—</strong></div>
+            <div class="performance-card"><span>الربح المحقق · دولار</span><strong id="perfUsdNet">—</strong></div>
+            <div class="performance-card"><span>الربح غير المحقق · ليرة</span><strong id="perfSypUnrealized">—</strong></div>
+            <div class="performance-card"><span>الربح غير المحقق · دولار</span><strong id="perfUsdUnrealized">—</strong></div>
           </div>
+          <p class="muted">الأرباح المحققة تشمل جميع الصفقات المغلقة، وغير المحققة تقديرية للمراكز المفتوحة. الأرصدة المتاحة لا تشمل الهامش المحجوز. نسبة الأداء هي نسبة الصفقات الرابحة، وليست عائداً على رأس المال.</p>
           <h4>آخر النتائج والتنبيهات</h4><div id="performanceFeed" class="performance-feed muted">سيظهر ملخص الصفقات بعد تحميل بيانات التداول.</div>
         </section>
         </section>
@@ -880,15 +887,30 @@
   };
   const renderTradingInsights = data => {
     const closed=Array.isArray(data.closedTrades)?data.closedTrades:[];
-    const wins=closed.filter(t=>Number(t.pnlCents)>0).length;
-    const netFor=symbol=>closed.filter(t=>t.marginAssetSymbol===symbol).reduce((sum,t)=>sum+Number(t.pnlCents||0),0)/(symbol==="USD"?100:1);
-    const syp=netFor("SYP"),usd=netFor("USD");
-    const fmt=(n,decimals)=>n.toLocaleString("en-US",{minimumFractionDigits:decimals,maximumFractionDigits:decimals});
+    const stats=Array.isArray(data.tradeStats)?data.tradeStats:[];
+    const statFor=symbol=>stats.find(item=>item.marginAssetSymbol===symbol)||{};
+    const closedCount=stats.reduce((sum,item)=>sum+Number(item.closedCount||0),0);
+    const wins=stats.reduce((sum,item)=>sum+Number(item.wins||0),0);
+    const losses=stats.reduce((sum,item)=>sum+Number(item.losses||0),0);
+    const syp=Number(statFor("SYP").realizedPnlCents||0);
+    const usd=Number(statFor("USD").realizedPnlCents||0)/100;
+    const open=data.unrealizedPnl||{};
+    const unrealizedSyp=Number(open.SYP||0),unrealizedUsd=Number(open.USD||0);
+    const wallets=Array.isArray(data.wallets)?data.wallets:[];
+    const balanceFor=symbol=>Number(wallets.find(item=>item.symbol===symbol)?.balanceMinor||0)/(symbol==="USD"?100:1);
+    const fmt=(n,decimals)=>Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:decimals,maximumFractionDigits:decimals});
+    const signed=(n,decimals)=>(n>0?"+":n<0?"−":"")+fmt(n,decimals);
     const set=(id,value)=>{const node=$(id);if(node)node.textContent=value;};
-    set("perfClosed",String(closed.length));
-    set("perfWinRate",closed.length?fmt(wins/closed.length*100,1)+"%":"—");
-    set("perfSypNet",(syp>0?"+":"")+fmt(syp,0)+" ليرة");
-    set("perfUsdNet",(usd>0?"+":"")+fmt(usd,2)+" دولار");
+    set("perfClosed",String(closedCount));
+    set("perfWinRate",closedCount?fmt(wins/closedCount*100,1)+"%":"—");
+    set("perfWins",String(wins));
+    set("perfLosses",String(losses));
+    set("perfSypBalance",fmt(balanceFor("SYP"),0)+" ليرة");
+    set("perfUsdBalance",fmt(balanceFor("USD"),2)+" دولار");
+    set("perfSypNet",signed(syp,0)+" ليرة");
+    set("perfUsdNet",signed(usd,2)+" دولار");
+    set("perfSypUnrealized",signed(unrealizedSyp,0)+" ليرة");
+    set("perfUsdUnrealized",signed(unrealizedUsd,2)+" دولار");
     const feed=$("performanceFeed");if(!feed)return;feed.replaceChildren();
     const events=[...closed].sort((a,b)=>String(b.closedAt||"").localeCompare(String(a.closedAt||""))).slice(0,6);
     if(!events.length){feed.textContent="لا توجد نتائج مغلقة أو تنبيهات بعد.";return;}
