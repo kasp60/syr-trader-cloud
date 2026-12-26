@@ -38,7 +38,7 @@ export async function refreshLiveQuotes(env) {
   const response = await fetch(url,{headers:{"accept":"application/json"},signal:AbortSignal.timeout(12000)});
   if(!response.ok) throw new Error("Biquote HTTP "+response.status);
   const payload = await response.json();
-  const ticks = Array.isArray(payload) ? payload : (payload.items || payload.ticks || payload.data || []);
+  const ticks = Array.isArray(payload) ? payload : (payload.items || payload.ticks || payload.data || (payload && typeof payload === "object" ? Object.values(payload) : []));
   const bySymbol = new Map(ticks.map(t=>[String(t.symbol||"").toUpperCase(),t]));
   let updated=0;
   for(const symbol of SYMBOLS) {
@@ -94,7 +94,7 @@ export async function handleLiveMarketRequest(request,env,url) {
     return json({ok:true,history:(rows.results||[]).reverse()});
   }
   if(url.pathname==="/api/lirtak/positions" && request.method==="GET") {
-    const rows=await env.DB.prepare(`SELECT t.id,t.direction,t.margin_cents AS marginCents,t.leverage,t.quantity_micro AS quantityMicro,
+    const rows=await env.DB.prepare(`SELECT t.id,t.instrument_id,t.direction,t.margin_cents AS marginCents,t.leverage,t.quantity_micro AS quantityMicro,
       t.entry_price_micro AS entryPriceMicro,t.opened_at AS openedAt,i.symbol,i.name,q.bid_micro AS bidMicro,q.ask_micro AS askMicro,q.mid_micro AS midMicro
       FROM demo_trades t JOIN live_market_instruments i ON i.id=t.instrument_id
       LEFT JOIN live_market_quotes q ON q.instrument_id=i.id WHERE t.user_id=? AND t.status='open' ORDER BY t.opened_at DESC`).bind(user.id).all();
@@ -126,8 +126,8 @@ export async function handleLiveMarketRequest(request,env,url) {
       env.DB.prepare("UPDATE demo_accounts SET balance_cents=balance_cents-?,updated_at=? WHERE user_id=? AND balance_cents>=?").bind(marginCents,now,user.id,marginCents),
       env.DB.prepare(`INSERT INTO demo_trades(id,user_id,instrument_id,direction,margin_cents,leverage,quantity_micro,entry_price_micro,status,opened_at,idempotency_key)
         SELECT ?,?,?,?,?,?,?,?,'open',?,? WHERE changes()=1`).bind(id,user.id,instrumentId,direction,marginCents,leverage,quantityMicro,price,now,key),
-      env.DB.prepare("INSERT INTO demo_ledger(id,user_id,trade_id,event_type,amount_cents,balance_after_cents,created_at) SELECT ?,?,?,'open',?,?,? WHERE changes()=1")
-        .bind(crypto.randomUUID(),user.id,id,-marginCents,Number((await env.DB.prepare("SELECT balance_cents FROM demo_accounts WHERE user_id=?").bind(user.id).first())?.balance_cents||0),now)
+      env.DB.prepare("INSERT INTO demo_ledger(id,user_id,trade_id,event_type,amount_cents,balance_after_cents,created_at) SELECT ?,?,?,'open',?,balance_cents,? FROM demo_accounts WHERE user_id=? AND changes()=1")
+        .bind(crypto.randomUUID(),user.id,id,-marginCents,now,user.id)
     ]);
     if(!result?.[0]?.meta?.changes||!result?.[1]?.meta?.changes) return json({ok:false,error:"رصيد التداول التجريبي غير كافٍ"},409);
     return json({ok:true,tradeId:id,entryPriceMicro:price,marginCents,leverage,quantityMicro});
@@ -149,7 +149,7 @@ export async function handleLiveMarketRequest(request,env,url) {
     const result=await env.DB.batch([
       env.DB.prepare("UPDATE demo_accounts SET balance_cents=balance_cents+?,updated_at=? WHERE user_id=? AND balance_cents<=9007199254740991-? AND EXISTS(SELECT 1 FROM demo_trades WHERE id=? AND user_id=? AND status='open')").bind(credit,now,user.id,credit,id,user.id),
       env.DB.prepare("UPDATE demo_trades SET status='closed',closed_at=?,exit_price_micro=?,pnl_cents=? WHERE id=? AND user_id=? AND status='open' AND changes()=1").bind(now,exit,pnl,id,user.id),
-      env.DB.prepare("INSERT INTO demo_ledger(id,user_id,trade_id,event_type,amount_cents,balance_after_cents,created_at) SELECT ?,?,?,'close',?,?,? WHERE changes()=1").bind(crypto.randomUUID(),user.id,id,credit,Number((await env.DB.prepare("SELECT balance_cents FROM demo_accounts WHERE user_id=?").bind(user.id).first())?.balance_cents||0),now)
+      env.DB.prepare("INSERT INTO demo_ledger(id,user_id,trade_id,event_type,amount_cents,balance_after_cents,created_at) SELECT ?,?,?,'close',?,balance_cents,? FROM demo_accounts WHERE user_id=? AND changes()=1").bind(crypto.randomUUID(),user.id,id,credit,now,user.id)
     ]);
     if(!result?.[1]?.meta?.changes) return json({ok:false,error:"تعذر إغلاق الصفقة؛ حدّث القائمة وحاول مجدداً"},409);
     return json({ok:true,tradeId:id,exitPriceMicro:exit,pnlCents:pnl,creditedCents:credit});
