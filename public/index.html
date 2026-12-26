@@ -599,6 +599,7 @@
     message($("authMessage"), "");
   };
   const showAccount = (data) => {
+    walletQrMemberCode = String(data.memberCode || "");
     window.__syrCurrentUserId = data.user.id;
     window.__syrIsAdmin = data.user.role === "admin";
     const adminNav = document.querySelector('[data-app-page="admin"]');
