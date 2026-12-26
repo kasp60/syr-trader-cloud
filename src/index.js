@@ -1203,10 +1203,10 @@ const walletApi = async (request, env, url) => {
     if(!requireSameOrigin(request,url))return json({ok:false,error:"طلب غير موثوق"},403);
     const code=String(url.searchParams.get("code")||"").trim();
     if(!/^[0-9]{10}$/.test(code))return json({ok:false,error:"رقم الحساب غير صحيح"},400);
-    const recipient=await env.DB.prepare("SELECT u.display_name AS displayName,m.code AS memberCode FROM member_codes m JOIN users u ON u.id=m.user_id WHERE m.code=? AND u.status='active'").bind(code).first();
+    const recipient=await env.DB.prepare("SELECT u.id,u.display_name AS displayName,m.code AS memberCode FROM member_codes m JOIN users u ON u.id=m.user_id WHERE m.code=? AND u.status='active'").bind(code).first();
     if(!recipient)return json({ok:false,error:"الحساب غير موجود أو غير نشط"},404);
-    if(recipient.memberCode===String(await env.DB.prepare("SELECT code FROM member_codes WHERE user_id=?").bind(user.id).first()?.then(r=>r?.code||"")))return json({ok:false,error:"لا يمكنك التحويل إلى حسابك نفسه"},400);
-    return json({ok:true,...recipient});
+    if(recipient.id===user.id)return json({ok:false,error:"لا يمكنك التحويل إلى حسابك نفسه"},400);
+    return json({ok:true,displayName:recipient.displayName,memberCode:recipient.memberCode});
   }
   if (url.pathname === "/api/wallet/transfer" && request.method === "POST") {
     if(!requireSameOrigin(request,url))return json({ok:false,error:"طلب غير موثوق"},403);
