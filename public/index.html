@@ -274,6 +274,19 @@
       .chart-panel svg{height:430px;min-height:430px}
       footer{margin-top:28px}
     }
+ 
+    .wallet-qr-actions{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+    .wallet-qr-actions button{flex:1;min-width:145px}
+    .wallet-qr-panel{margin:14px 0;padding:18px;border:1px solid rgba(201,169,110,.25);border-radius:16px;background:linear-gradient(145deg,rgba(201,169,110,.07),rgba(16,25,35,.9))}
+    .wallet-qr-code{display:flex;flex-direction:column;align-items:center;gap:9px;margin:14px auto;padding:16px;background:#fff;color:#17202a;border-radius:14px;width:min(100%,280px);text-align:center}
+    .wallet-qr-code img{width:240px;height:240px;max-width:100%;object-fit:contain}
+    .wallet-qr-code strong{font-size:17px}.wallet-qr-code span{font-size:12px;color:#52606d}
+    .wallet-scanner-wrap{margin:12px 0;background:#05080c;border-radius:12px;overflow:hidden}
+    .wallet-scanner-wrap video{display:block;width:100%;max-height:320px;object-fit:cover}
+    .wallet-scanner-wrap p{padding:0 12px}
+    .wallet-recipient-preview{padding:12px;margin:10px 0;border:1px solid rgba(43,201,149,.28);border-radius:11px;background:rgba(43,201,149,.07)}
+    #confirmWalletTransfer:disabled{opacity:.45;cursor:not-allowed}
+    @media(max-width:520px){.wallet-qr-actions{flex-direction:column}.wallet-qr-actions button{width:100%}.wallet-qr-panel{padding:13px}}
 </style>
 </head>
 <body>
@@ -401,7 +414,28 @@
         <section id="page-wallet" class="app-page">
           <section class="subpanel">
             <h3>التحويل واستلام الأموال</h3>
-            <div class="notice member-code-notice">رقم عضويتك داخل ليرتك: <strong id="walletMemberCode">—</strong> <button type="button" id="copyWalletMemberCode" class="copy-member-code" aria-label="نسخ رقم العضوية">نسخ الرقم</button>. استخدمه لاستلام التحويلات من الأعضاء الآخرين.<span id="memberCodeCopyStatus" class="member-code-copy-status" role="status" aria-live="polite"></span></div>
+            <div class="wallet-qr-actions">
+              <button type="button" class="primary" id="openReceiveQr">استلام ليرة · QR</button>
+              <button type="button" id="openSendQr">إرسال ليرة · مسح QR</button>
+            </div>
+            <section id="receiveQrPanel" class="wallet-qr-panel hidden" aria-live="polite">
+              <div><h3>رمز الاستلام الخاص بك</h3><p class="muted">خلّي المحل أو الشخص يمسح الرمز ليظهر حسابك عنده.</p></div>
+              <div class="wallet-qr-code"><img id="walletReceiveQr" alt="رمز QR الخاص بحسابك" width="240" height="240" loading="lazy"><strong id="walletReceiveName">—</strong><span>رقم الحساب: <b id="walletReceiveCode">—</b></span></div>
+              <button type="button" id="closeReceiveQr">إغلاق الرمز</button>
+            </section>
+            <section id="sendQrPanel" class="wallet-qr-panel hidden">
+              <h3>إرسال ليرة إلى حساب</h3>
+              <p class="muted">امسح رمز QR الخاص بالمستلم. إذا لم يعمل التصوير، أدخل رقم العضوية يدوياً.</p>
+              <div class="wallet-scanner-wrap hidden" id="walletScannerWrap"><video id="walletScannerVideo" playsinline muted></video><p id="walletScannerStatus" class="muted">وجّه الكاميرا نحو رمز QR.</p></div>
+              <div class="wallet-qr-actions"><button type="button" class="primary" id="startWalletScanner">فتح الكاميرا لمسح QR</button><button type="button" id="stopWalletScanner">إيقاف الكاميرا</button></div>
+              <label for="recipientMemberCode">رقم حساب المستلم</label><input id="recipientMemberCode" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="أدخل رقم العضوية">
+              <button type="button" id="lookupWalletRecipient">تحقق من الحساب</button>
+              <div id="walletRecipientPreview" class="wallet-recipient-preview hidden"></div>
+              <label for="transferAmount">المبلغ بالليرة</label><input id="transferAmount" type="number" min="1" step="1" required placeholder="المبلغ">
+              <button type="button" class="primary" id="confirmWalletTransfer" disabled>تأكيد إرسال الليرات</button>
+              <div id="transferMessage" class="message" role="status"></div>
+            </section>
+            <div class="notice member-code-notice">رقم حسابك في ليرتك: <strong id="walletMemberCode">—</strong> <button type="button" id="copyWalletMemberCode" class="copy-member-code" aria-label="نسخ رقم الحساب">نسخ الرقم</button><span id="memberCodeCopyStatus" class="member-code-copy-status" role="status" aria-live="polite"></span></div>
             <h3 style="margin-top:22px">إيداع عبر Binance</h3>
             <div class="notice member-code-notice">معرّف Binance للتحويل: <strong id="binanceDepositId">1186514708</strong> <button type="button" id="copyBinanceDepositId" class="copy-member-code">نسخ المعرّف</button><span id="binanceCopyStatus" class="member-code-copy-status" role="status" aria-live="polite"></span></div>
             <p class="muted">حوّل إلى المعرّف أعلاه، ثم أدخل مبلغ الإيداع بالدولار وأرفق صورة إثبات العملية. بعد تحقق المدير من وصول الحوالة وموافقته، يُضاف المبلغ إلى محفظة الدولار.</p>
@@ -421,13 +455,6 @@
             </form>
             <div id="withdrawMessage" class="message" role="status"></div>
             <div class="divider"></div>
-            <h3 style="margin-top:22px">تحويل إلى عضو</h3>
-            <form id="transferForm">
-              <label for="recipientMemberCode">رقم العضو المستلم</label><input id="recipientMemberCode" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" required>
-              <label for="transferAmount">المبلغ بالليرة</label><input id="transferAmount" type="number" min="1" step="1" required>
-              <div class="form-actions"><button class="primary" type="submit">تأكيد التحويل</button></div>
-            </form>
-            <div id="transferMessage" class="message" role="status"></div>
           </section>
           <section class="subpanel"><h3>طلبات الإيداع والسحب والتحويلات</h3><div id="financeRequestList" class="muted">جارٍ تحميل السجل...</div></section>
           <section id="ledgerPanel" class="subpanel"><h3>سجل حركات المحفظة</h3><div id="ledgerList" class="muted">جارٍ تحميل الحركات...</div></section>
@@ -1648,14 +1675,59 @@
       const refreshed=await api("/api/auth/me",{headers:{}});showAccount(refreshed);await loadFinanceRequests();
     }catch(error){message($("withdrawMessage"),error.message,"error");}finally{button.disabled=false;}
   });
-  $("transferForm").addEventListener("submit",async event=>{
-    event.preventDefault();const form=$("transferForm"),button=form.querySelector("button[type=submit]");button.disabled=true;
+  let walletQrMemberCode="";
+  let walletScannerStream=null;
+  let walletRecipientVerified=false;
+  const walletQrPayload=()=>String(walletQrMemberCode||"").trim();
+  const closeWalletScanner=()=>{if(walletScannerStream){walletScannerStream.getTracks().forEach(track=>track.stop());walletScannerStream=null;}const video=$("walletScannerVideo");if(video)video.srcObject=null;$("walletScannerWrap").classList.add("hidden");};
+  const resetWalletRecipient=()=>{walletRecipientVerified=false;$("confirmWalletTransfer").disabled=true;$("walletRecipientPreview").classList.add("hidden");$("walletRecipientPreview").textContent="";};
+  const lookupWalletRecipient=async()=>{
+    const code=$("recipientMemberCode").value.trim();resetWalletRecipient();
+    if(!/^[0-9]{10}$/.test(code)){message($("transferMessage"),"أدخل رقم حساب صحيح من 10 أرقام.","error");return;}
+    try{
+      const recipient=await api("/api/wallet/member?code="+encodeURIComponent(code),{headers:{}});
+      $("walletRecipientPreview").textContent="المستلم: "+recipient.displayName+" · رقم الحساب: "+recipient.memberCode;
+      $("walletRecipientPreview").classList.remove("hidden");walletRecipientVerified=true;$("confirmWalletTransfer").disabled=false;
+      message($("transferMessage"),"تأكد من اسم المستلم قبل إرسال المبلغ.","success");
+    }catch(error){message($("transferMessage"),error.message,"error");}
+  };
+  $("openReceiveQr").addEventListener("click",()=>{
+    const code=walletQrPayload();if(!code){message($("accountMessage"),"تعذر تحميل رقم حسابك.","error");return;}
+    $("receiveQrPanel").classList.remove("hidden");
+    $("walletReceiveName").textContent=$("accountName").textContent;
+    $("walletReceiveCode").textContent=code;
+    $("walletReceiveQr").src="https://api.qrserver.com/v1/create-qr-code/?size=480x480&format=png&data="+encodeURIComponent(code);
+  });
+  $("closeReceiveQr").addEventListener("click",()=>$("receiveQrPanel").classList.add("hidden"));
+  $("openSendQr").addEventListener("click",()=>$("sendQrPanel").classList.toggle("hidden"));
+  $("lookupWalletRecipient").addEventListener("click",lookupWalletRecipient);
+  $("recipientMemberCode").addEventListener("input",resetWalletRecipient);
+  $("startWalletScanner").addEventListener("click",async()=>{
+    if(!("BarcodeDetector" in window)){message($("transferMessage"),"المسح بالكاميرا غير مدعوم على هذا الجهاز. أدخل رقم الحساب يدوياً.","error");return;}
+    try{
+      const detector=new BarcodeDetector({formats:["qr_code"]});
+      walletScannerStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+      const video=$("walletScannerVideo");video.srcObject=walletScannerStream;await video.play();$("walletScannerWrap").classList.remove("hidden");
+      $("walletScannerStatus").textContent="وجّه الكاميرا نحو رمز QR.";
+      const scan=async()=>{if(!walletScannerStream)return;try{const codes=await detector.detect(video);if(codes.length){const code=String(codes[0].rawValue||"").trim();if(/^[0-9]{10}$/.test(code)){$("recipientMemberCode").value=code;closeWalletScanner();await lookupWalletRecipient();return;}}}catch{}if(walletScannerStream)requestAnimationFrame(scan);};
+      requestAnimationFrame(scan);
+    }catch(error){closeWalletScanner();message($("transferMessage"),"تعذر فتح الكاميرا. تحقق من إذن الكاميرا أو أدخل الرقم يدوياً.","error");}
+  });
+  $("stopWalletScanner").addEventListener("click",closeWalletScanner);
+  $("confirmWalletTransfer").addEventListener("click",async()=>{
+    if(!walletRecipientVerified)return;
+    const amount=Number($("transferAmount").value),code=$("recipientMemberCode").value.trim();
+    if(!Number.isSafeInteger(amount)||amount<=0){message($("transferMessage"),"أدخل مبلغاً صحيحاً بالليرة.","error");return;}
+    const button=$("confirmWalletTransfer");button.disabled=true;
+    const confirmed=window.confirm("تأكيد تحويل "+amount.toLocaleString("en-US")+" ليرة إلى "+$("walletRecipientPreview").textContent+"؟");
+    if(!confirmed){button.disabled=false;return;}
     message($("transferMessage"),"جارٍ تنفيذ التحويل...");
     try{
-      const result=await api("/api/wallet/transfer",{method:"POST",body:JSON.stringify({memberCode:$("recipientMemberCode").value.trim(),amount:Number($("transferAmount").value)})});
-      form.reset();message($("transferMessage"),"تم تحويل "+Number(result.amount).toLocaleString("en-US")+" ليرة إلى "+result.recipientName+".","success");
+      const result=await api("/api/wallet/transfer",{method:"POST",body:JSON.stringify({memberCode:code,amount})});
+      message($("transferMessage"),"تم تحويل "+Number(result.amount).toLocaleString("en-US")+" ليرة إلى "+result.recipientName+".","success");
+      $("transferAmount").value="";resetWalletRecipient();
       const refreshed=await api("/api/auth/me",{headers:{}});showAccount(refreshed);await loadFinanceRequests();await loadLedger();
-    }catch(error){message($("transferMessage"),error.message,"error");}finally{button.disabled=false;}
+    }catch(error){message($("transferMessage"),error.message,"error");button.disabled=false;}
   });
 
   $("changePasswordForm").addEventListener("submit", async event => {
