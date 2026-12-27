@@ -716,7 +716,21 @@ setInterval(()=>{
  const streamQuiet=Date.now()-lastSocketQuoteAt>8000;
  if(!socketUnavailable&&!streamQuiet)return;
  btcRestPollBusy=true;
- api("/api/lirtak/refresh-btc",{method:"POST"}).catch(error=>console.warn("LIRTAK_BYBIT_REST_FALLBACK",error)).finally(()=>{btcRestPollBusy=false});
+ api("/api/lirtak/refresh-btc",{method:"POST"}).then(result=>{
+  if(!result?.ok||!Number.isSafeInteger(Number(result.priceMicro))||Number(result.priceMicro)<=0)return;
+  const q=quotes["btc-usd"]||(quotes["btc-usd"]={id:"btc-usd",symbol:"BTC/USD"});
+  q.midMicro=Number(result.priceMicro);q.providerTimestamp=result.providerTimestamp||new Date().toISOString();
+  q.bidMicro=Math.round(Number(result.priceMicro)*0.9995);q.askMicro=Math.round(Number(result.priceMicro)*1.0005);
+  q.source=result.source||"bybit_spot_btcusdt";q.stale=false;lastSocketQuoteAt=Date.now();
+  renderQuotes(Object.values(quotes));renderOrderBook();updateOpenPositionMarks("btc-usd",q.bidMicro,q.askMicro);
+  if(selected==="btc-usd"){
+   const tickTime=Date.parse(q.providerTimestamp)||Date.now(),tickPrice=Number(q.midMicro)/1e6;
+   liveChartTicks.push({instrumentId:"btc-usd",price:tickPrice,time:tickTime});
+   if(liveChartTicks.length>3000)liveChartTicks=liveChartTicks.slice(-3000);
+   updateLiveChartTick(tickPrice,tickTime);
+  }
+  schedulePositionMonitor();
+ }).catch(error=>console.warn("LIRTAK_BYBIT_REST_FALLBACK",error)).finally(()=>{btcRestPollBusy=false});
 },5000);
 setInterval(()=>{if(!socket||socket.readyState!==WebSocket.OPEN)refresh()},30000);window.addEventListener("message",event=>{if(event.origin!==location.origin||event.source!==window.parent)return;const data=event.data||{};if(data.type!=="lirtak-nav-restore")return;if(data.view==="instrument"&&names[data.instrumentId])showInstrument(data.instrumentId,true);else showMarkets(true)});window.addEventListener("resize",()=>drawChart());
 </script></body></html>
