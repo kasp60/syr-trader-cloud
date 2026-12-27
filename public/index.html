@@ -770,6 +770,10 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
   let mode = "login";
   let currentWalletRate = 0;
   let currentMemberCode = "";
+  // Wallet QR state must be initialized before showAccount can assign the member code.
+  let walletQrMemberCode = "";
+  let walletScannerStream = null;
+  let walletRecipientVerified = false;
   let lastDepositSupportAmount = "";
   let lastWithdrawSupportAmount = "";
   const supportTransferUrl = (amount, currency) => {
@@ -1978,9 +1982,6 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       const refreshed=await api("/api/auth/me",{headers:{}});showAccount(refreshed);await loadFinanceRequests();
     }catch(error){message($("withdrawMessage"),error.message,"error");}finally{button.disabled=false;}
   });
-  let walletQrMemberCode="";
-  let walletScannerStream=null;
-  let walletRecipientVerified=false;
   const walletQrPayload=()=>String(walletQrMemberCode||"").trim();
   const closeWalletScanner=()=>{if(walletScannerStream){walletScannerStream.getTracks().forEach(track=>track.stop());walletScannerStream=null;}const video=$("walletScannerVideo");if(video)video.srcObject=null;$("walletScannerWrap").classList.add("hidden");$("stopWalletScanner").classList.add("hidden");};
   const resetWalletRecipient=()=>{walletRecipientVerified=false;$("confirmWalletTransfer").disabled=true;$("walletTransferDetails").classList.add("hidden");$("walletRecipientPreview").classList.add("hidden");$("walletRecipientPreview").textContent="";};
