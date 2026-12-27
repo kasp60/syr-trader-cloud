@@ -205,7 +205,7 @@ export async function handleLiveMarketRequest(request,env,url) {
   if(url.pathname==="/api/lirtak/history" && request.method==="GET") {
     const id=String(url.searchParams.get("instrumentId")||"");
     if(!isSupportedLiveInstrument(id)) return json({ok:false,error:"أداة غير معروفة"},400);
-    const rows=await env.DB.prepare("SELECT mid_micro AS midMicro,provider_timestamp AS timestamp FROM live_market_history WHERE instrument_id=? ORDER BY provider_timestamp DESC LIMIT 2000").bind(id).all();
+    const rows=await env.DB.prepare("SELECT mid_micro AS midMicro,provider_timestamp AS timestamp FROM live_market_history WHERE instrument_id=? ORDER BY provider_timestamp DESC LIMIT 10000").bind(id).all();
     return json({ok:true,history:(rows.results||[]).reverse()});
   }
   if(url.pathname==="/api/lirtak/positions" && request.method==="GET") {
