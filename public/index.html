@@ -1469,13 +1469,16 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     else if(page==="wallet"){loadLedger();loadFinanceRequests();}
     else if(page==="admin"&&window.__syrIsAdmin){loadAdminUsers();loadAdminWallets();loadAdminMarketInstruments();loadAdminFinanceRequests();loadPlatformReserve();}
   };
-  document.querySelectorAll("[data-app-page]").forEach(button=>button.addEventListener("click",()=>{
+  document.addEventListener("click",event=>{
+    const button=event.target.closest?.("[data-app-page]");
+    if(!button||!document.contains(button))return;
     const page=button.dataset.appPage;
     if(page===activeAppPage)return;
+    if(page==="admin"&&!window.__syrIsAdmin)return;
     const state=appNavState(page,"markets",null,false);
     history.pushState(state,"",location.href);
     applyAppPage(page,state.lirtakNav);
-  }));
+  });
   history.replaceState(appNavState("dashboard","home",null,false),"",location.href);
   history.pushState(appNavState("dashboard","home",null,true),"",location.href);
   window.addEventListener("popstate",event=>{
