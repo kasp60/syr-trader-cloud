@@ -465,13 +465,12 @@
             <p class="muted">أدخل المبلغ وأرفق إثبات الإيداع.</p>
             <form id="depositForm">
               <label for="depositAmount">مبلغ الإيداع بالدولار</label><input id="depositAmount" type="number" min="0.01" max="10000000" step="0.01" required><small class="muted">المبلغ بالدولار، من 0.01 حتى 10,000,000 وبحد أقصى منزلتين عشريتين.</small>
-              <label for="depositProof">صورة إثبات التحويل (JPG / PNG / WEBP، حتى 850 كيلوبايت)</label><input id="depositProof" type="file" accept="image/jpeg,image/png,image/webp" required>
+              <label for="depositProof">صورة إثبات التحويل</label><input id="depositProof" type="file" accept="image/jpeg,image/png,image/webp" required>
               <div class="form-actions"><button class="primary" type="submit">إرسال طلب الإيداع</button></div>
             </form>
             <div id="depositMessage" class="message" role="status"></div>
             <div class="divider"></div>
             <h3 style="margin-top:22px">طلب سحب</h3>
-            <p class="muted">يُحجز المبلغ من رصيدك عند إرسال الطلب. بعد تنفيذ التحويل لك خارج التطبيق، يعتمد المدير الطلب؛ وإذا رفضه يرجع المبلغ تلقائياً إلى محفظتك.</p>
             <form id="withdrawForm">
               <label for="withdrawAmount">مبلغ السحب بالليرة</label><input id="withdrawAmount" type="number" min="1" step="1" required>
               <label for="withdrawDetails">بيانات الاستلام أو معرّف المحفظة</label><textarea id="withdrawDetails" rows="3" maxlength="300" required></textarea>
@@ -1706,9 +1705,21 @@
   });
   $("depositForm").addEventListener("submit",async event=>{
     event.preventDefault();const form=$("depositForm"),button=form.querySelector("button[type=submit]");button.disabled=true;
-    message($("depositMessage"),"جارٍ إرسال طلب الإيداع...");
+    message($("depositMessage"),"جارٍ تجهيز صورة الإثبات وإرسال الطلب...");
     try{
-      const payload=new FormData();payload.append("amount",$("depositAmount").value);payload.append("proof",$("depositProof").files[0]);
+      const original=$("depositProof").files[0];
+      if(!original)throw new Error("اختر صورة إثبات التحويل أولاً.");
+      if(!/^image\\/(jpeg|png|webp)$/i.test(original.type))throw new Error("صيغة الصورة غير مدعومة. استخدم JPG أو PNG أو WEBP.");
+      const bitmap=await createImageBitmap(original);
+      const scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height));
+      const canvas=document.createElement("canvas");
+      canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+      const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
+      let quality=.82,blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",quality));
+      while(blob&&blob.size>850*1024&&quality>.45){quality-=.08;blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",quality));}
+      if(!blob||blob.size>850*1024)throw new Error("تعذر ضغط الصورة إلى الحجم المسموح. اختر صورة أوضح وأصغر.");
+      const proof=new File([blob],"deposit-proof.jpg",{type:"image/jpeg"});
+      const payload=new FormData();payload.append("amount",$("depositAmount").value);payload.append("proof",proof);
       const response=await fetch("/api/wallet/deposit",{method:"POST",credentials:"same-origin",body:payload});
       const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"تعذر إرسال الطلب");
       form.reset();message($("depositMessage"),"تم إرسال طلب الإيداع. سيظهر الرصيد بعد مراجعة المدير.","success");await loadFinanceRequests();
