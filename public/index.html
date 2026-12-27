@@ -287,6 +287,11 @@
     .wallet-recipient-preview{padding:12px;margin:10px 0;border:1px solid rgba(43,201,149,.28);border-radius:11px;background:rgba(43,201,149,.07)}
     #confirmWalletTransfer:disabled{opacity:.45;cursor:not-allowed}
     @media(max-width:520px){.wallet-qr-actions{flex-direction:column}.wallet-qr-actions button{width:100%}.wallet-qr-panel{padding:13px}}
+    /* Integrate the live metals/crypto terminal into the main Trading tab. */
+    .lirtak-live-markets-shell{width:100%;margin:0;padding:0;border:0;background:#080d14;border-radius:14px;overflow:hidden}
+    #lirtakLiveMarketsFrame{display:block;width:100%;height:1450px;border:0;background:#080d14}
+    #tradingWorkspace,#paperMarketPanel{display:none!important}
+    @media(max-width:760px){#lirtakLiveMarketsFrame{height:1580px}.lirtak-live-markets-shell{margin-inline:-4px;width:calc(100% + 8px)}}
 </style>
 </head>
 <body>
@@ -378,6 +383,9 @@
         <div class="message" id="accountMessage" role="status" aria-live="polite"></div>
         </section>
         <section id="page-trading" class="app-page">
+          <section class="lirtak-live-markets-shell" aria-label="أسواق ليرتك">
+            <iframe id="lirtakLiveMarketsFrame" src="/markets.html" title="تداول الذهب والفضة والبيتكوين داخل ليرتك" loading="eager" referrerpolicy="same-origin"></iframe>
+          </section>
         <section id="tradingWorkspace" class="subpanel trade-workspace">
           <h3>التداول بالليرة</h3>
           <p class="muted">تداول الدولار مقابل الليرة ضمن سوق المنصة، مع عرض الأسعار ومؤشرات السوق ومتابعة صفقاتك من مكان واحد.</p>
