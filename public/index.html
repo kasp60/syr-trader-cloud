@@ -1448,7 +1448,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     try{
       const data=await api("/api/lirtak/virtual-capital",{headers:{}});
       $("virtualCapitalUsd").value=String(data.capitalUsd ?? 10000000000);
-      $("virtualCapitalStatus").textContent="السقف الحالي: "+Number(data.capitalUsd||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار · وضع محاكاة داخلي · غير قابل للسحب · التداول الحقيقي: متوقف";
+      $("virtualCapitalStatus").textContent="السقف الحالي: "+Number(data.capitalUsd||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار";
     }catch(error){message($("virtualCapitalMessage"),error.message,"error");}
   };
   $("virtualCapitalForm").addEventListener("submit",async event=>{
@@ -1460,7 +1460,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     button.disabled=true;
     try{
       const data=await api("/api/lirtak/virtual-capital",{method:"POST",body:JSON.stringify({capitalUsd})});
-      $("virtualCapitalStatus").textContent="السقف الحالي: "+Number(data.capitalUsd).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار · لم تتغير أرصدة الخزينة أو المستخدمين.";
+      $("virtualCapitalStatus").textContent="السقف الحالي: "+Number(data.capitalUsd).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار";
       message($("virtualCapitalMessage"),"تم حفظ رأس المال التشغيلي.","success");
     }catch(error){message($("virtualCapitalMessage"),error.message,"error");}
     finally{button.disabled=false;}
