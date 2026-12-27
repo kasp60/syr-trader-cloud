@@ -1,7 +1,8 @@
 import { ensureD1Column } from "./d1-schema.js";
 
 const PROVIDER = "https://biquote.io";
-const SYMBOLS = ["XAUUSD", "XAGUSD", "BTCUSD", "USOIL"];
+export const LIVE_PROVIDER_SYMBOLS = Object.freeze(["XAUUSD", "XAGUSD", "USOIL"]);
+const SYMBOLS = LIVE_PROVIDER_SYMBOLS;
 const LIVE_INSTRUMENT_IDS = ["xau-usd", "xag-usd", "btc-usd", "usoil-usd"];
 export const isSupportedLiveInstrument = id => LIVE_INSTRUMENT_IDS.includes(id);
 const STALE_AFTER_MS = 5 * 60 * 1000;
@@ -174,6 +175,14 @@ export async function handleLiveMarketRequest(request,env,url) {
     if(!env.MARKET_STREAM) return json({ok:false,error:"Live stream unavailable"},503);
     const stub=env.MARKET_STREAM.get(env.MARKET_STREAM.idFromName("market"));
     return stub.fetch("https://market-stream.internal/socket",{headers:request.headers});
+  }
+  if(url.pathname==="/api/lirtak/refresh-btc"&&request.method==="POST"){
+    if(request.headers.get("Origin")!==url.origin)return json({ok:false,error:"طلب غير موثوق"},403);
+    if(!env.MARKET_STREAM)return json({ok:false,error:"Live market feed unavailable"},503);
+    const stub=env.MARKET_STREAM.get(env.MARKET_STREAM.idFromName("market"));
+    const response=await stub.fetch("https://market-stream.internal/refresh-btc",{method:"POST"});
+    const result=await response.json().catch(()=>({ok:false,error:"Invalid Bybit refresh response"}));
+    return json(result,response.ok?200:502);
   }
   await ensureAccount(env.DB,user.id);
   if(url.pathname==="/api/lirtak/daily-pnl" && request.method==="GET") {

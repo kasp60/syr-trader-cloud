@@ -34,7 +34,7 @@ export class MarketStream extends DurableObject{
     this.lastHistoryAt=new Map();this.cacheLoaded=false;this.feedState=null;this.telegramState=null;
     this.stateDirty=false;this.forceStateSave=false;this.lastStateSavedAt=0;
     this.telegramDirty=false;this.pollDelayMs=POLL_MS;this.pollInFlight=false;this.nextProviderPollAt=0;
-    this.bybitSocket=null;this.bybitRetryAt=0;this.bybitRetryMs=POLL_MS;this.lastBybitMessageAt=0;this.lastBybitPingAt=0;this.lastHealthLogAt=0;this.quoteStaleState=new Map();
+    this.bybitSocket=null;this.bybitRetryAt=0;this.bybitRetryMs=POLL_MS;this.lastBybitMessageAt=0;this.lastBybitRestAt=0;this.lastBybitPingAt=0;this.lastHealthLogAt=0;this.quoteStaleState=new Map();
   }
   async ensureFeed(){const now=Date.now(),alarm=await this.ctx.storage.getAlarm();if(alarm===null||alarm>now+100)await this.ctx.storage.setAlarm(now+100);}
   activeSubscriberCount(){return this.ctx.getWebSockets().filter(socket=>socket.readyState===WebSocket.OPEN).length;}
@@ -202,6 +202,14 @@ export class MarketStream extends DurableObject{
   }
   async refreshBybitRest(){
     await this.loadQuoteCache();
+    const requestAt=Date.now();
+    if(requestAt-this.lastBybitRestAt<5000){
+      const cached=this.latestQuotes.get("btc-usd");
+      if(cached)this.broadcast({instrumentId:"btc-usd",...cached});
+      return {ok:true,instrumentId:"btc-usd",source:cached?.source||"bybit_spot_btcusdt",
+        priceMicro:cached?.midMicro||null,bidPriceMicro:cached?.bidMicro||null,askPriceMicro:cached?.askMicro||null,providerTimestamp:cached?.providerTimestamp||null,skipped:"rest-throttled"};
+    }
+    this.lastBybitRestAt=requestAt;
     const response=await fetch("https://api.bybit.com/v5/market/tickers?category=spot&symbol=BTCUSDT",{
       headers:{accept:"application/json"},signal:AbortSignal.timeout(10000)
     });
@@ -219,8 +227,11 @@ export class MarketStream extends DurableObject{
     this.feedState.quotes=Object.fromEntries(this.latestQuotes);
     await this.persistQuote(instrumentId,quote,Date.now());
     this.stateDirty=true;
-    if(different){this.broadcast({instrumentId,...quote});this.telegramDirty=true;}
-    return {ok:true,instrumentId,source:quote.source,priceMicro:quote.midMicro,providerTimestamp:quote.providerTimestamp,changed:different};
+    // Broadcast every successful REST refresh, even when the numeric price is unchanged,
+    // so clients can refresh quote freshness and status while the WebSocket is quiet.
+    this.broadcast({instrumentId,...quote});
+    if(different)this.telegramDirty=true;
+    return {ok:true,instrumentId,source:quote.source,priceMicro:quote.midMicro,bidPriceMicro:quote.bidMicro,askPriceMicro:quote.askMicro,providerTimestamp:quote.providerTimestamp,changed:different};
   }
   async cronRefreshAndFlush(){
     const refresh=await this.refreshBybitRest();
@@ -321,6 +332,21 @@ export class MarketStream extends DurableObject{
       await this.loadQuoteCache();
       const result=await this.flushTelegram(true,true);
       return Response.json(result,{status:result.ok?200:502});
+    }
+    if(url.pathname==="/refresh-btc"&&request.method==="POST"){
+      try{
+        const result=await this.refreshBybitRest();
+        if(this.stateDirty&&this.feedState){
+          this.feedState.savedAt=Date.now();
+          await this.ctx.storage.put("marketFeedState",this.feedState);
+          this.lastStateSavedAt=this.feedState.savedAt;this.stateDirty=false;this.forceStateSave=false;
+        }
+        return Response.json(result);
+      }catch(error){
+        const detail=error instanceof Error?error.message:String(error);
+        console.error("LIRTAK_BYBIT_REST_FALLBACK_ERROR",detail);
+        return Response.json({ok:false,error:detail},{status:502});
+      }
     }
     // Minute Cron: refresh BTC directly from Bybit REST before publishing Telegram.
     if(url.pathname==="/cron-refresh"&&request.method==="POST"){
