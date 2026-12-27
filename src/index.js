@@ -157,22 +157,6 @@ const ensurePaperSchema = async (db) => {
       price_micro INTEGER NOT NULL CHECK(price_micro > 0),
       updated_by TEXT REFERENCES users(id), updated_at TEXT NOT NULL
     )`),
-    db.prepare(`CREATE TABLE IF NOT EXISTS market_price_targets (
-      instrument_id TEXT PRIMARY KEY REFERENCES market_instruments(id) ON DELETE CASCADE,
-      target_price_micro INTEGER NOT NULL CHECK(target_price_micro > 0),
-      from_price_micro INTEGER NOT NULL CHECK(from_price_micro > 0),
-      transition_started_at TEXT NOT NULL,
-      transition_seconds INTEGER NOT NULL CHECK(transition_seconds BETWEEN 60 AND 86400),
-      updated_by TEXT REFERENCES users(id),
-      updated_at TEXT NOT NULL
-    )`),
-    db.prepare(`CREATE TABLE IF NOT EXISTS market_price_bands (
-      instrument_id TEXT PRIMARY KEY REFERENCES market_instruments(id) ON DELETE CASCADE,
-      lower_price_micro INTEGER NOT NULL CHECK(lower_price_micro > 0),
-      upper_price_micro INTEGER NOT NULL CHECK(upper_price_micro > lower_price_micro),
-      updated_by TEXT REFERENCES users(id),
-      updated_at TEXT NOT NULL
-    )`),
     db.prepare(`CREATE TABLE IF NOT EXISTS paper_accounts (
       user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       cash_cents INTEGER NOT NULL DEFAULT 1000000 CHECK(cash_cents >= 0),
@@ -589,36 +573,6 @@ const walletApi = async (request, env, url) => {
       closedTrades:closedTrades.results||[],tradeStats:tradeStats.results||[],unrealizedPnl});
   }
 
-  if (url.pathname === "/api/admin/market-price-band" && request.method === "GET") {
-    if(user.role!=="admin")return json({ok:false,error:"غير مصرح"},403);
-    const [saved,referenceRow]=await Promise.all([
-      env.DB.prepare("SELECT lower_price_micro AS lowerPriceMicro,upper_price_micro AS upperPriceMicro FROM market_price_bands WHERE instrument_id='syr-usd-syp'").first(),
-      env.DB.prepare("SELECT COALESCE(t.target_price_micro,CAST(ROUND(e.rate*1000000) AS INTEGER),p.price_micro) AS referencePriceMicro FROM market_instruments i LEFT JOIN market_price_targets t ON t.instrument_id=i.id LEFT JOIN exchange_rates e ON e.base_symbol='USD' AND e.quote_symbol='SYP' LEFT JOIN market_prices p ON p.instrument_id=i.id WHERE i.id='syr-usd-syp'").first()
-    ]);
-    const reference=Number(referenceRow?.referencePriceMicro||0);
-    const fallbackLower=Math.max(10_000,Math.round(reference/10_000)*10_000);
-    const lower=Number(saved?.lowerPriceMicro||fallbackLower);
-    const upper=Number(saved?.upperPriceMicro||fallbackLower+500_000);
-    return json({ok:true,configured:Boolean(saved),lowerPrice:lower/1_000_000,upperPrice:upper/1_000_000});
-  }
-
-  if (url.pathname === "/api/admin/market-price-band" && request.method === "POST") {
-    if(user.role!=="admin")return json({ok:false,error:"غير مصرح"},403);
-    if(!requireSameOrigin(request,url))return json({ok:false,error:"طلب غير موثوق"},403);
-    let body;try{body=await readJson(request);}catch{return json({ok:false,error:"بيانات الطلب غير صحيحة"},400);}
-    const lowerPrice=Number(body.lowerPrice),upperPrice=Number(body.upperPrice);
-    const validPrice=value=>Number.isFinite(value)&&value>0&&value<=1_000_000_000&&Math.abs(value*100-Math.round(value*100))<=1e-8;
-    if(!validPrice(lowerPrice)||!validPrice(upperPrice)||upperPrice<=lowerPrice)
-      return json({ok:false,error:"أدخل حدّين صحيحين، مع ترك مسافة لا تقل عن قرش واحد بينهما، وبمنزلتين عشريتين كحد أقصى."},400);
-    const lowerPriceMicro=Math.round(lowerPrice*1_000_000),upperPriceMicro=Math.round(upperPrice*1_000_000);
-    if(!Number.isSafeInteger(lowerPriceMicro)||!Number.isSafeInteger(upperPriceMicro)||upperPriceMicro<=lowerPriceMicro)
-      return json({ok:false,error:"نطاق السعر خارج الحدود المقبولة"},400);
-    const now=new Date().toISOString();
-    await env.DB.prepare("INSERT INTO market_price_bands(instrument_id,lower_price_micro,upper_price_micro,updated_by,updated_at) VALUES('syr-usd-syp',?,?,?,?) ON CONFLICT(instrument_id) DO UPDATE SET lower_price_micro=excluded.lower_price_micro,upper_price_micro=excluded.upper_price_micro,updated_by=excluded.updated_by,updated_at=excluded.updated_at")
-      .bind(lowerPriceMicro,upperPriceMicro,user.id,now).run();
-    return json({ok:true,lowerPrice:lowerPriceMicro/1_000_000,upperPrice:upperPriceMicro/1_000_000,appliesOnNextTick:true});
-  }
-
   if (url.pathname === "/api/admin/market-bot" && request.method === "POST") {
     if(user.role!=="admin")return json({ok:false,error:"غير مصرح"},403);
     if(!requireSameOrigin(request,url))return json({ok:false,error:"طلب غير موثوق"},403);
@@ -628,6 +582,7 @@ const walletApi = async (request, env, url) => {
     if(!enabled)return json({ok:false,error:"بوت السوق يعمل دائماً ولا يمكن إيقافه"},409);
     const instrument=await env.DB.prepare("SELECT id FROM market_instruments WHERE id=? AND is_active=1").bind(id).first();
     if(!instrument)return json({ok:false,error:"الأداة غير موجودة أو موقوفة"},404);
+    if(id==="syr-usd-syp")return json({ok:false,error:"سعر الدولار مقابل الليرة يُعتمد مباشرة من بطاقة تحديد سعر الصرف."},409);
     await env.DB.prepare("INSERT INTO market_bots (instrument_id,enabled,volatility_bps,drift_bps,last_tick_at,updated_by,updated_at) VALUES (?,?,?,?,NULL,?,?) ON CONFLICT(instrument_id) DO UPDATE SET enabled=excluded.enabled,volatility_bps=excluded.volatility_bps,drift_bps=excluded.drift_bps,last_tick_at=NULL,updated_by=excluded.updated_by,updated_at=excluded.updated_at").bind(id,enabled?1:0,volatility,drift,user.id,new Date().toISOString()).run();
     return json({ok:true,instrumentId:id,enabled,volatilityBps:volatility,driftBps:drift});
   }
@@ -933,7 +888,7 @@ const walletApi = async (request, env, url) => {
 
   if (url.pathname === "/api/market/rate" && request.method === "GET") {
     const rate = await env.DB.prepare(
-      "SELECT base_symbol AS baseSymbol, quote_symbol AS quoteSymbol, COALESCE((SELECT target_price_micro/1000000.0 FROM market_price_targets WHERE instrument_id='syr-usd-syp'),rate) AS rate, updated_at AS updatedAt FROM exchange_rates WHERE base_symbol='USD' AND quote_symbol='SYP' LIMIT 1"
+      "SELECT base_symbol AS baseSymbol, quote_symbol AS quoteSymbol, rate AS rate, updated_at AS updatedAt FROM exchange_rates WHERE base_symbol='USD' AND quote_symbol='SYP' LIMIT 1"
     ).first();
     return json({ ok: true, rate: rate || null });
   }
@@ -967,8 +922,6 @@ const walletApi = async (request, env, url) => {
         .bind(crypto.randomUUID(),priceMicro,now),
       env.DB.prepare("INSERT INTO exchange_rates(id,base_symbol,quote_symbol,rate,updated_by,updated_at) SELECT 'usd-syp','USD','SYP',?,?,? WHERE changes()=1 ON CONFLICT(base_symbol,quote_symbol) DO UPDATE SET rate=excluded.rate,updated_by=excluded.updated_by,updated_at=excluded.updated_at")
         .bind(rate,user.id,now),
-      env.DB.prepare("INSERT INTO market_price_targets(instrument_id,target_price_micro,from_price_micro,transition_started_at,transition_seconds,updated_by,updated_at) SELECT 'syr-usd-syp',?,?,?,60,?,? WHERE changes()=1 ON CONFLICT(instrument_id) DO UPDATE SET target_price_micro=excluded.target_price_micro,from_price_micro=excluded.from_price_micro,transition_started_at=excluded.transition_started_at,transition_seconds=60,updated_by=excluded.updated_by,updated_at=excluded.updated_at")
-        .bind(priceMicro,priceMicro,now,user.id,now),
       env.DB.prepare("INSERT INTO market_bots(instrument_id,enabled,volatility_bps,drift_bps,updated_by,updated_at) SELECT 'syr-usd-syp',0,80,0,?,? WHERE changes()=1 ON CONFLICT(instrument_id) DO UPDATE SET enabled=0,updated_by=excluded.updated_by,updated_at=excluded.updated_at")
         .bind(user.id,now)
     ]);
