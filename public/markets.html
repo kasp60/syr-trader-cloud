@@ -152,6 +152,67 @@ header{background:#0B0E11!important;backdrop-filter:none!important;-webkit-backd
 .positions-tab{min-height:42px;border:1px solid transparent;border-radius:8px;background:transparent;color:#aeb7c2;font-weight:800;font-size:13px}
 .positions-tab.active{background:#c9a96e22;border-color:#c9a96e;color:#f2d7a5}
 #positionsPanel,#historyPanel{margin-top:8px!important}
+
+/* Binance-inspired two-column futures ticket and live quote ladder */
+.futures-trade-grid{display:grid;grid-template-columns:minmax(0,58fr) minmax(0,42fr);gap:8px;align-items:stretch;margin:5px 7px 8px}
+.futures-trade-grid>.order-panel{margin:0!important;min-width:0;padding:10px!important}
+.orderbook-panel{margin:0!important;min-width:0;padding:10px 8px!important;background:#0e151d!important;border:1px solid #263542!important}
+.orderbook-head{display:flex;justify-content:space-between;align-items:flex-start;gap:5px;margin-bottom:9px}
+.orderbook-head>div{display:grid;gap:3px}.orderbook-head b{font-size:13px;color:#e7edf4}.orderbook-head small{font-size:9px;color:#8593a2}
+.book-market-state{display:flex;align-items:center;gap:4px;color:#0ecb81;white-space:nowrap}.book-market-state i{width:6px;height:6px;border-radius:50%;background:#0ecb81}.book-market-state small{font-size:9px}
+.book-meta{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:7px 0;border-top:1px solid #23313e;border-bottom:1px solid #23313e;margin-bottom:8px}
+.book-meta>div{display:grid;gap:3px}.book-meta small{font-size:9px;color:#8795a4}.book-meta b{font-size:10px;color:#d5dde6;direction:ltr;text-align:left}
+.book-columns{display:flex;justify-content:space-between;color:#788898;font-size:9px;padding:3px 1px 5px}
+.book-asks,.book-bids{display:grid;gap:3px}
+.book-row{height:22px;position:relative;display:flex;align-items:center;justify-content:space-between;padding:0 5px;overflow:hidden;font-size:10px;font-variant-numeric:tabular-nums}
+.book-row:before{content:"";position:absolute;inset:0 auto 0 0;width:var(--depth,35%);opacity:.16;pointer-events:none}
+.book-row.ask{color:#f36d7c}.book-row.ask:before{background:#f6465d}
+.book-row.bid{color:#22c98b}.book-row.bid:before{background:#0ecb81}
+.book-row>*{position:relative;z-index:1}.book-row .book-level{color:#8795a4;font-size:9px}
+.book-live-price{display:grid;justify-items:center;gap:2px;padding:9px 0;margin:5px 0;border-top:1px solid #263542;border-bottom:1px solid #263542}
+.book-live-price small{font-size:9px;color:#8b98a6}.book-live-price strong{font-size:clamp(17px,4vw,23px);font-weight:850;direction:ltr;font-variant-numeric:tabular-nums;color:#0ecb81}
+.book-live-price strong.down{color:#f6465d}.book-live-price span{font-size:9px;color:#8b98a6;direction:ltr}
+.book-empty{font-size:10px;text-align:center;color:#748392;padding:10px 0}
+.book-pressure{margin-top:9px;padding-top:8px;border-top:1px solid #263542}
+.book-pressure-label{display:flex;justify-content:space-between;gap:2px;font-size:8px;color:#9aa7b4}.book-pressure-label b{font-size:8px;color:#d0d8e0}
+.book-pressure-track{display:flex;height:5px;overflow:hidden;border-radius:6px;margin:6px 0;background:#28333d}.book-pressure-track span:first-child{width:50%;background:#0ecb81}.book-pressure-track span:last-child{width:50%;background:#f6465d}
+.book-pressure>small{font-size:8px;line-height:1.4;color:#72808e;display:block}
+.order-panel .order-title h3{font-size:14px!important}.order-panel .eyebrow{font-size:9px}
+.order-panel .direction-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.order-panel .direction-tab{min-width:0;min-height:43px!important}
+.order-panel .order-summary .summary-row{gap:3px;font-size:10px}
+.order-panel .summary-row b{font-size:10px}
+.order-panel .tp-sl-toggle{font-size:10px;gap:4px}
+.order-panel .tp-sl-fields{grid-template-columns:1fr;gap:6px;padding:7px 0}
+.order-panel .tp-sl-fields label{font-size:9px}
+.order-panel .tp-sl-fields input{height:36px;font-size:11px}
+.order-panel .execute-trade{font-size:12px!important;padding-inline:5px!important}
+.order-panel .order-footnote{font-size:8px;line-height:1.5}
+.chart-panel{margin:7px 7px 8px!important}
+#instrumentView>.positions-tabs{margin:8px 7px!important}
+@media(max-width:700px){
+ .futures-trade-grid{grid-template-columns:minmax(0,58fr) minmax(0,42fr);gap:5px;margin:4px 5px 7px}
+ .futures-trade-grid>.order-panel{padding:8px 6px!important}
+ .orderbook-panel{padding:8px 5px!important}
+ .book-row{height:21px;padding:0 3px;font-size:9px}
+ .book-live-price strong{font-size:16px}
+ .order-panel .field-heading label,.order-panel .field-unit{font-size:10px}
+ .order-panel .amount-wrap input{min-width:0;width:100%;font-size:14px!important;padding:0 5px}
+ .order-panel .quick-percent button,.order-panel .leverage-chip{font-size:9px!important;min-width:0}
+ .order-panel .order-summary{padding:7px 5px!important}
+ .order-panel .summary-title{font-size:10px}
+ .order-panel .summary-row{font-size:9px!important}
+ .order-panel .summary-row b{font-size:9px!important}
+ .order-panel .tp-sl-toggle label{font-size:9px}
+ .order-panel .execute-trade{min-height:40px!important}
+ .chart-panel .chart{height:300px!important;min-height:300px!important}
+}
+@media(max-width:350px){
+ .futures-trade-grid{grid-template-columns:minmax(0,56fr) minmax(0,44fr);gap:4px}
+ .book-row{font-size:8px}
+ .book-row .book-level{font-size:8px}
+ .order-panel .quick-percent{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 </style></head><body>
 <header id="marketsTopbar"><button type="button" id="topBack" onclick="headerBack()" aria-label="رجوع">‹ رجوع</button><span class="topbar-connection"><i class="status-dot"></i><small id="topConnection">جارٍ الاتصال…</small></span><strong id="topAsset">الأسواق</strong></header>
 <main>
@@ -168,7 +229,7 @@ header{background:#0B0E11!important;backdrop-filter:none!important;-webkit-backd
 </section>
 <section id="instrumentView" class="hidden">
   <div class="instrument-heading compact-instrument-heading"><div><h2 id="selectedName">—</h2><span id="instrumentState" class="status">—</span></div><div class="instrument-price"><small>السعر الحالي</small><strong id="selectedPrice">—</strong></div></div>
-  <div class="panel chart-panel"><div class="chart-heading"><b>Chart · الرسم البياني</b><span class="muted" id="chartHeadingStatus">شموع مجمّعة من قراءات السوق</span></div><div class="chart-tools"><div class="chart-ranges" aria-label="الفواصل الزمنية"><button type="button" data-range="15m" class="range-btn" onclick="setChartRange('15m',this)">15د</button><button type="button" data-range="1h" class="range-btn active" onclick="setChartRange('1h',this)">1س</button><button type="button" data-range="4h" class="range-btn" onclick="setChartRange('4h',this)">4س</button><button type="button" data-range="1d" class="range-btn" onclick="setChartRange('1d',this)">1ي</button><button type="button" data-range="live" class="range-btn" onclick="setChartRange('live',this)">لحظي</button><button type="button" data-range="5s" class="range-btn" onclick="setChartRange('5s',this)">5ث</button></div><div class="chart-zoom-controls"><button type="button" onclick="zoomChart(1.25)" aria-label="تكبير الشارت">＋</button><button type="button" onclick="zoomChart(.8)" aria-label="تصغير الشارت">−</button><button type="button" onclick="resetChartView()" aria-label="إعادة ضبط الشارت">إعادة ضبط</button></div><span class="chart-unit">شموع · USD</span></div><div id="chart" class="chart" role="img" aria-label="الرسم البياني للشموع السعرية"></div><div class="chart-legend"><span class="candle-up">شموع صاعدة</span><span class="candle-down">شموع هابطة</span><span class="ma7">MA7</span><span class="ma25">MA25</span></div><div class="chart-meta"><div class="chart-stat"><small>أعلى سعر ظاهر</small><b id="chartHigh">—</b></div><div class="chart-stat"><small>أدنى سعر ظاهر</small><b id="chartLow">—</b></div><div class="chart-stat"><small>التغير ضمن البيانات</small><b id="chartChange">—</b></div><div class="chart-stat"><small>عدد القراءات</small><b id="chartPoints">—</b></div></div></div>
+  <div class="futures-trade-grid">
   <div class="panel order-panel" id="orderPanel">
     <div class="order-title"><div><span class="eyebrow">LIRTAK FUTURES</span><h3>فتح صفقة</h3></div><span class="order-live"><i></i> تداول داخلي</span></div>
     <div class="direction-tabs" role="group" aria-label="اتجاه الصفقة">
@@ -192,7 +253,11 @@ header{background:#0B0E11!important;backdrop-filter:none!important;-webkit-backd
       </div>
       <select id="leverage" aria-label="الرافعة المالية"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="5">5×</option><option value="10">10×</option><option value="15">15×</option><option value="20">20×</option></select>
     </div>
-    <div class="tp-sl-fields" id="tpSlFields">
+    <div class="tp-sl-toggle">
+      <label for="tpSlEnabled">تفعيل جني الأرباح / وقف الخسارة (TP/SL)</label>
+      <input id="tpSlEnabled" type="checkbox" onchange="toggleTpSlFields(this.checked)">
+    </div>
+    <div class="tp-sl-fields hidden" id="tpSlFields">
       <label for="orderTakeProfit">جني الأرباح (TP)<input id="orderTakeProfit" type="number" min="0" step="any" inputmode="decimal" placeholder="اختياري"></label>
       <label for="orderStopLoss">وقف الخسارة (SL)<input id="orderStopLoss" type="number" min="0" step="any" inputmode="decimal" placeholder="اختياري"></label>
     </div>
@@ -208,6 +273,27 @@ header{background:#0B0E11!important;backdrop-filter:none!important;-webkit-backd
     <div class="status" id="message" role="status" aria-live="polite"></div>
     <div class="order-footnote">الهامش يُحجز من رصيد المحفظة، والرافعة تحدد حجم الصفقة.</div>
   </div>
+    <aside class="panel orderbook-panel" aria-label="دفتر الأسعار المرجعي">
+      <div class="orderbook-head">
+        <div><b>دفتر الأسعار</b><small>مستويات سعرية مرجعية</small></div>
+        <span class="book-market-state"><i id="bookStatusDot"></i><small id="bookStatus">جارٍ الاتصال</small></span>
+      </div>
+      <div class="book-meta">
+        <div><small>معدل التمويل</small><b id="bookFunding">غير متاح</b></div>
+        <div><small>العد التنازلي</small><b id="bookCountdown">—</b></div>
+      </div>
+      <div class="book-columns"><span>السعر (USD)</span><span>المستوى</span></div>
+      <div class="book-asks" id="bookAsks"><div class="book-empty">بانتظار السعر</div></div>
+      <div class="book-live-price"><small>السعر الحي</small><strong id="bookMidPrice">—</strong><span id="bookSpread">السبريد —</span></div>
+      <div class="book-bids" id="bookBids"><div class="book-empty">بانتظار السعر</div></div>
+      <div class="book-pressure">
+        <div class="book-pressure-label"><span>ضغط الشراء</span><b id="bookPressure">غير متاح</b><span>ضغط البيع</span></div>
+        <div class="book-pressure-track"><span></span><span></span></div>
+        <small>أحجام الأوامر غير متوفرة من مصدر الأسعار الحالي.</small>
+      </div>
+    </aside>
+  </div>
+  <div class="panel chart-panel"><div class="chart-heading"><b>Chart · الرسم البياني</b><span class="muted" id="chartHeadingStatus">شموع مجمّعة من قراءات السوق</span></div><div class="chart-tools"><div class="chart-ranges" aria-label="الفواصل الزمنية"><button type="button" data-range="15m" class="range-btn" onclick="setChartRange('15m',this)">15د</button><button type="button" data-range="1h" class="range-btn active" onclick="setChartRange('1h',this)">1س</button><button type="button" data-range="4h" class="range-btn" onclick="setChartRange('4h',this)">4س</button><button type="button" data-range="1d" class="range-btn" onclick="setChartRange('1d',this)">1ي</button><button type="button" data-range="live" class="range-btn" onclick="setChartRange('live',this)">لحظي</button><button type="button" data-range="5s" class="range-btn" onclick="setChartRange('5s',this)">5ث</button></div><div class="chart-zoom-controls"><button type="button" onclick="zoomChart(1.25)" aria-label="تكبير الشارت">＋</button><button type="button" onclick="zoomChart(.8)" aria-label="تصغير الشارت">−</button><button type="button" onclick="resetChartView()" aria-label="إعادة ضبط الشارت">إعادة ضبط</button></div><span class="chart-unit">شموع · USD</span></div><div id="chart" class="chart" role="img" aria-label="الرسم البياني للشموع السعرية"></div><div class="chart-legend"><span class="candle-up">شموع صاعدة</span><span class="candle-down">شموع هابطة</span><span class="ma7">MA7</span><span class="ma25">MA25</span></div><div class="chart-meta"><div class="chart-stat"><small>أعلى سعر ظاهر</small><b id="chartHigh">—</b></div><div class="chart-stat"><small>أدنى سعر ظاهر</small><b id="chartLow">—</b></div><div class="chart-stat"><small>التغير ضمن البيانات</small><b id="chartChange">—</b></div><div class="chart-stat"><small>عدد القراءات</small><b id="chartPoints">—</b></div></div></div>
   <div class="positions-tabs" role="tablist" aria-label="الصفقات">
     <button type="button" class="positions-tab active" id="positionsTab" role="tab" aria-selected="true" onclick="showTradeTab('positions')">الصفقات المفتوحة</button>
     <button type="button" class="positions-tab" id="historyTab" role="tab" aria-selected="false" onclick="showTradeTab('history')">سجل الصفقات</button>
@@ -237,7 +323,7 @@ function showInstrument(id,fromPop=false){if(!names[id])return;selected=id;$("to
 function selectInstrument(id){showInstrument(id)}
 function renderQuotes(rows){for(const q of rows){quotes[q.id]=q;const p=$("price-"+q.id),s=$("state-"+q.id);if(p)p.textContent=q.midMicro?money(q.midMicro/1e6):"—";if(s){s.textContent=q.stale?(q.source==="biquote_closed"?"السوق مغلق — آخر سعر محفوظ":"السعر قديم — التداول متوقف"):"متصل · "+new Date(q.providerTimestamp).toLocaleTimeString("ar-SY");s.className="status "+(q.stale?"stale":"up")}}const current=quotes[selected];if(current&&$("selectedPrice")){$("selectedPrice").textContent=current.midMicro?money(current.midMicro/1e6):"—";$("instrumentState").textContent=current.stale?"السوق مغلق — التداول بآخر سعر محفوظ متاح":"السعر متاح للتداول";$("instrumentState").className="status "+(current.stale?"stale":"up")}}
 let availableBalanceUsd=0,selectedTradeDirection="long",openPositionsCache=[],activePositionModal=null,feeSettings={standardFeeBps:5,hedgeOpenFeeBps:25,hedgeHoldingFeeBps:1,hedgeIntervalSeconds:28800};
-async function refresh(){try{const d=await api("/api/lirtak/market");renderQuotes(d.quotes);drawChart();if(d.feeSettings)feeSettings={...feeSettings,...d.feeSettings};availableBalanceUsd=Number(d.account.balanceCents||0)/100;$("balance").textContent=money(availableBalanceUsd)+" USD";updateOrderSummary();$("connection").textContent=d.quotes.some(q=>!q.stale)?"بيانات المصدر متاحة":"آخر الأسعار المحفوظة";$("topConnection").textContent=d.quotes.some(q=>!q.stale)?"متصل":"آخر سعر";$("connection").className="status";await loadPositions();}catch(e){$("connection").textContent=e.message}}
+async function refresh(){try{const d=await api("/api/lirtak/market");renderQuotes(d.quotes);renderOrderBook();drawChart();if(d.feeSettings)feeSettings={...feeSettings,...d.feeSettings};availableBalanceUsd=Number(d.account.balanceCents||0)/100;$("balance").textContent=money(availableBalanceUsd)+" USD";updateOrderSummary();$("connection").textContent=d.quotes.some(q=>!q.stale)?"بيانات المصدر متاحة":"آخر الأسعار المحفوظة";$("topConnection").textContent=d.quotes.some(q=>!q.stale)?"متصل":"آخر سعر";$("connection").className="status";await loadPositions();}catch(e){$("connection").textContent=e.message}}
 async function loadHistory(){const instrumentId=selected,token=++historyRequestToken;history=[];historyInstrumentId=instrumentId;if(candleSeries){candleSeries.setData([]);ma7Series.setData([]);ma25Series.setData([])}drawChart();try{const d=await api("/api/lirtak/history?instrumentId="+encodeURIComponent(instrumentId));if(token!==historyRequestToken||selected!==instrumentId)return;history=Array.isArray(d.history)?d.history:[];historyInstrumentId=instrumentId;drawChart()}catch(e){if(token===historyRequestToken)$("message").textContent=e.message}}
 let chartInterval="1h",chartZoom=1,chartInstance=null,candleSeries=null,ma7Series=null,ma25Series=null,liveAreaSeries=null,lastCandles=[],historyInstrumentId=null,historyRequestToken=0,liveChartTicks=[];
 function ensureLightweightChart(){
@@ -327,6 +413,10 @@ function updateOrderSummary(){
  const feeNode=$("summaryFee");if(feeNode)feeNode.textContent=money(fee/100)+" USD";
  const warning=$("hedgeFeeWarning");if(warning)warning.classList.toggle("hidden",!hedge);
 }
+function toggleTpSlFields(enabled){
+ $("tpSlFields").classList.toggle("hidden",!enabled);
+ if(!enabled){$("orderTakeProfit").value="";$("orderStopLoss").value="";}
+}
 function showTradeTab(tab){
  const positions=tab==="positions";
  $("positionsPanel").classList.toggle("hidden",!positions);
@@ -337,7 +427,7 @@ function showTradeTab(tab){
  $("historyTab").setAttribute("aria-selected",String(!positions));
 }
 async function openTrade(direction){
- const button=$("executeTrade"),tp=$("orderTakeProfit").value.trim(),sl=$("orderStopLoss").value.trim();
+ const button=$("executeTrade"),enabled=$("tpSlEnabled").checked,tp=enabled?$("orderTakeProfit").value.trim():"",sl=enabled?$("orderStopLoss").value.trim():"";
  button.disabled=true;
  try{
   const d=await api("/api/lirtak/order",{method:"POST",body:JSON.stringify({instrumentId:selected,direction,marginUsd:Number($("margin").value),leverage:Number($("leverage").value),takeProfit:tp||null,stopLoss:sl||null,idempotencyKey:crypto.randomUUID()})});$("message").textContent="تم تنفيذ الصفقة بنجاح";await loadPositions();await refresh()}catch(e){$("message").textContent=e.message;try{await loadPositions()}catch{}}finally{button.disabled=false}}
