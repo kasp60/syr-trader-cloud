@@ -181,7 +181,8 @@ export async function handleLiveMarketRequest(request,env,url) {
       FROM live_market_instruments i LEFT JOIN live_market_quotes q ON q.instrument_id=i.id WHERE i.is_active=1 ORDER BY i.id`)
       .bind(STALE_AFTER_MS/1000).all();
     const account=await getWalletAccount(env.DB,user.id);
-    return json({ok:true,provider:"Biquote indicative feed",account,quotes:rows.results||[],staleAfterSeconds:300});
+    const feeSettings=await env.DB.prepare("SELECT standard_fee_bps AS standardFeeBps,hedge_open_fee_bps AS hedgeOpenFeeBps,hedge_holding_fee_bps AS hedgeHoldingFeeBps,hedge_interval_seconds AS hedgeIntervalSeconds FROM lirtak_fee_settings WHERE id=1").first().catch(()=>null);
+    return json({ok:true,provider:"Biquote indicative feed",account,feeSettings:feeSettings||{standardFeeBps:5,hedgeOpenFeeBps:25,hedgeHoldingFeeBps:1,hedgeIntervalSeconds:28800},quotes:rows.results||[],staleAfterSeconds:300});
   }
   if(url.pathname==="/api/lirtak/history" && request.method==="GET") {
     const id=String(url.searchParams.get("instrumentId")||"");
@@ -193,7 +194,7 @@ export async function handleLiveMarketRequest(request,env,url) {
     let rows;
     try {
       rows=await env.DB.prepare(`SELECT t.id,t.instrument_id,t.direction,t.margin_cents AS marginCents,t.leverage,t.quantity_micro AS quantityMicro,
-        t.entry_price_micro AS entryPriceMicro,t.take_profit_micro AS takeProfitMicro,t.stop_loss_micro AS stopLossMicro,t.opened_at AS openedAt,i.symbol,i.name,q.bid_micro AS bidMicro,q.ask_micro AS askMicro,q.mid_micro AS midMicro,q.provider_timestamp AS providerTimestamp,q.source
+        t.entry_price_micro AS entryPriceMicro,t.take_profit_micro AS takeProfitMicro,t.stop_loss_micro AS stopLossMicro,t.open_fee_cents AS openFeeCents,t.close_fee_cents AS closeFeeCents,t.hedge_fee_cents AS hedgeFeeCents,t.opened_at AS openedAt,i.symbol,i.name,q.bid_micro AS bidMicro,q.ask_micro AS askMicro,q.mid_micro AS midMicro,q.provider_timestamp AS providerTimestamp,q.source
         FROM demo_trades t JOIN live_market_instruments i ON i.id=t.instrument_id
         LEFT JOIN live_market_quotes q ON q.instrument_id=t.instrument_id WHERE t.user_id=? AND t.status='open' ORDER BY t.opened_at DESC`).bind(user.id).all();
     } catch(error) {
@@ -212,13 +213,17 @@ export async function handleLiveMarketRequest(request,env,url) {
       const move=trade.direction==="long"?exit-Number(trade.entryPriceMicro):Number(trade.entryPriceMicro)-exit;
       const raw=(BigInt(trade.marginCents)*BigInt(trade.leverage)*BigInt(move))/BigInt(trade.entryPriceMicro);
       const minPnl=-BigInt(trade.marginCents),maxPnl=BigInt(Number.MAX_SAFE_INTEGER)-BigInt(trade.marginCents);
-      const pnl=Number(raw<minPnl?minPnl:raw>maxPnl?maxPnl:raw),credit=Number(trade.marginCents)+pnl,now=new Date().toISOString();
+      const pnl=Number(raw<minPnl?minPnl:raw>maxPnl?maxPnl:raw),grossCredit=Number(trade.marginCents)+pnl,now=new Date().toISOString();
       const wallet=await env.DB.prepare("SELECT w.id FROM wallets w JOIN assets a ON a.id=w.asset_id WHERE w.user_id=? AND a.symbol='USD'").bind(user.id).first();
       if(!wallet) continue;
+      const feeSettings=await env.DB.prepare("SELECT standard_fee_bps AS standardFeeBps FROM lirtak_fee_settings WHERE id=1").first();
+      if(!feeSettings) continue;
+      const closeNotional=Number(trade.marginCents)*Number(trade.leverage),closeRate=Number(feeSettings.standardFeeBps),closeFee=Math.min(grossCredit,Math.ceil(closeNotional*closeRate/10000)),credit=grossCredit-closeFee;
       const settled=await env.DB.batch([
         env.DB.prepare("UPDATE wallets SET balance_minor=balance_minor+?,updated_at=? WHERE id=? AND balance_minor<=9007199254740991-? AND EXISTS(SELECT 1 FROM demo_trades WHERE id=? AND user_id=? AND status='open')").bind(credit,now,wallet.id,credit,trade.id,user.id),
-        env.DB.prepare("UPDATE demo_trades SET status='closed',closed_at=?,exit_price_micro=?,pnl_cents=? WHERE id=? AND user_id=? AND status='open' AND changes()=1").bind(now,exit,pnl,trade.id,user.id),
-        env.DB.prepare("INSERT INTO ledger_entries(id,wallet_id,entry_type,amount_minor,idempotency_key,created_by,note) SELECT ?,?,'credit',?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),wallet.id,credit,"lirtak-trade:"+trade.id+":settlement",user.id,"إغلاق تلقائي بسبب بلوغ TP/SL")
+        env.DB.prepare("UPDATE demo_trades SET status='closed',closed_at=?,exit_price_micro=?,pnl_cents=?,close_fee_cents=? WHERE id=? AND user_id=? AND status='open' AND changes()=1").bind(now,exit,pnl,closeFee,trade.id,user.id),
+        env.DB.prepare("INSERT INTO ledger_entries(id,wallet_id,entry_type,amount_minor,idempotency_key,created_by,note) SELECT ?,?,'credit',?,?,?,? WHERE changes()=1 AND ?>0").bind(crypto.randomUUID(),wallet.id,credit,"lirtak-trade:"+trade.id+":settlement",user.id,"إغلاق تلقائي بسبب بلوغ TP/SL بعد رسوم الإغلاق",credit),
+        env.DB.prepare("INSERT INTO lirtak_fee_events(id,user_id,trade_id,fee_type,amount_cents,notional_cents,rate_bps,idempotency_key,created_at) SELECT ?,?,?,'close',?,?,?,?,? WHERE EXISTS(SELECT 1 FROM demo_trades WHERE id=? AND user_id=? AND status='closed' AND close_fee_cents>0) AND NOT EXISTS(SELECT 1 FROM lirtak_fee_events WHERE idempotency_key=?)").bind(crypto.randomUUID(),user.id,trade.id,closeFee,closeNotional,closeRate,"lirtak-fee:"+trade.id+":close",now,trade.id,user.id,"lirtak-fee:"+trade.id+":close")
       ]);
       if(!settled?.[1]?.meta?.changes) continue;
       trade._autoClosed=true;
@@ -236,10 +241,11 @@ export async function handleLiveMarketRequest(request,env,url) {
       return {...t,currentPriceMicro:mid||Number(mark),pnlCents};
     });
     const history=await env.DB.prepare(`SELECT t.id,t.direction,t.margin_cents AS marginCents,t.leverage,t.entry_price_micro AS entryPriceMicro,
-      t.exit_price_micro AS exitPriceMicro,t.pnl_cents AS pnlCents,t.opened_at AS openedAt,t.closed_at AS closedAt,i.symbol
+      t.exit_price_micro AS exitPriceMicro,t.pnl_cents AS pnlCents,t.open_fee_cents AS openFeeCents,t.close_fee_cents AS closeFeeCents,t.hedge_fee_cents AS hedgeFeeCents,t.opened_at AS openedAt,t.closed_at AS closedAt,i.symbol
       FROM demo_trades t JOIN live_market_instruments i ON i.id=t.instrument_id WHERE t.user_id=? AND t.status='closed' ORDER BY t.closed_at DESC LIMIT 50`).bind(user.id).all();
     const account=await getWalletAccount(env.DB,user.id);
-    return json({ok:true,account,open,history:history.results||[]});
+    const feeTotals=await env.DB.prepare("SELECT COALESCE(SUM(amount_cents),0) AS totalFeesCents FROM lirtak_fee_events").first().catch(()=>({totalFeesCents:0}));
+    return json({ok:true,account,open,history:history.results||[],platformFeeRevenueCents:Number(feeTotals?.totalFeesCents||0)});
   }
   if(url.pathname==="/api/lirtak/order" && request.method==="POST") {
     if(request.headers.get("Origin")!==url.origin) return json({ok:false,error:"طلب غير موثوق"},403);
@@ -261,23 +267,32 @@ export async function handleLiveMarketRequest(request,env,url) {
     const quantityMicro=Number(quantityBig);
     const wallet=await env.DB.prepare("SELECT w.id FROM wallets w JOIN assets a ON a.id=w.asset_id WHERE w.user_id=? AND a.symbol='USD'").bind(user.id).first();
     if(!wallet) return json({ok:false,error:"محفظة الدولار غير موجودة"},409);
+    const feeSettings=await env.DB.prepare("SELECT standard_fee_bps AS standardFeeBps,hedge_open_fee_bps AS hedgeOpenFeeBps FROM lirtak_fee_settings WHERE id=1").first();
+    if(!feeSettings) return json({ok:false,error:"إعدادات الرسوم غير مفعلة؛ طبّق ترحيل قاعدة البيانات 0007"},503);
+    const opposite=await env.DB.prepare("SELECT id FROM demo_trades WHERE user_id=? AND instrument_id=? AND direction<>? AND status='open' LIMIT 1").bind(user.id,instrumentId,direction).first();
+    const isHedge=Boolean(opposite),feeRateBps=Number(isHedge?feeSettings.hedgeOpenFeeBps:feeSettings.standardFeeBps);
+    const openFeeCents=Math.ceil(notionalCents*feeRateBps/10000);
+    const totalDebit=marginCents+openFeeCents;
+    if(!Number.isSafeInteger(totalDebit)||totalDebit<=0) return json({ok:false,error:"قيمة الهامش والرسوم خارج النطاق"},400);
     const id=crypto.randomUUID(),now=new Date().toISOString();
     let result;
     try {
       result=await env.DB.batch([
-        env.DB.prepare("UPDATE wallets SET balance_minor=balance_minor-?,updated_at=? WHERE id=? AND balance_minor>=?").bind(marginCents,now,wallet.id,marginCents),
-        env.DB.prepare(`INSERT INTO demo_trades(id,user_id,instrument_id,direction,margin_cents,leverage,quantity_micro,entry_price_micro,status,opened_at,idempotency_key)
-          SELECT ?,?,?,?,?,?,?,?,'open',?,? WHERE changes()=1`).bind(id,user.id,instrumentId,direction,marginCents,leverage,quantityMicro,price,now,key),
+        env.DB.prepare("UPDATE wallets SET balance_minor=balance_minor-?,updated_at=? WHERE id=? AND balance_minor>=?").bind(totalDebit,now,wallet.id,totalDebit),
+        env.DB.prepare(`INSERT INTO demo_trades(id,user_id,instrument_id,direction,margin_cents,leverage,quantity_micro,entry_price_micro,status,opened_at,idempotency_key,open_fee_cents)
+          SELECT ?,?,?,?,?,?,?,?,'open',?,?,? WHERE changes()=1`).bind(id,user.id,instrumentId,direction,marginCents,leverage,quantityMicro,price,now,key,openFeeCents),
         env.DB.prepare("INSERT INTO ledger_entries(id,wallet_id,entry_type,amount_minor,idempotency_key,created_by,note) SELECT ?,?,'debit',?,?,?,? WHERE changes()=1")
-          .bind(crypto.randomUUID(),wallet.id,marginCents,"lirtak-trade:"+id+":margin",user.id,"حجز هامش صفقة "+(direction==="long"?"شراء":"بيع"))
+          .bind(crypto.randomUUID(),wallet.id,totalDebit,"lirtak-trade:"+id+":margin-and-open-fee",user.id,"حجز الهامش ورسوم فتح الصفقة"),
+        env.DB.prepare("INSERT INTO lirtak_fee_events(id,user_id,trade_id,fee_type,amount_cents,notional_cents,rate_bps,idempotency_key,created_at) SELECT ?,?,?,'open',?,?,?,?,? WHERE changes()=1")
+          .bind(crypto.randomUUID(),user.id,id,openFeeCents,notionalCents,feeRateBps,"lirtak-fee:"+id+":open",now)
       ]);
     } catch(error) {
       const duplicate=await env.DB.prepare("SELECT id FROM demo_trades WHERE user_id=? AND idempotency_key=?").bind(user.id,key).first();
       if(duplicate) return json({ok:false,error:"تم استلام هذا الأمر مسبقاً"},409);
       throw error;
     }
-    if(!result?.[0]?.meta?.changes||!result?.[1]?.meta?.changes) return json({ok:false,error:"رصيد محفظة الدولار غير كافٍ للهامش"},409);
-    return json({ok:true,tradeId:id,entryPriceMicro:price,marginCents,leverage,quantityMicro});
+    if(!result?.[0]?.meta?.changes||!result?.[1]?.meta?.changes) return json({ok:false,error:"الرصيد غير كافٍ للهامش ورسوم فتح الصفقة"},409);
+    return json({ok:true,tradeId:id,entryPriceMicro:price,marginCents,leverage,quantityMicro,openFeeCents,hedge:isHedge,feeRateBps});
   }
   if(url.pathname==="/api/lirtak/position-leverage" && request.method==="POST") {
     if(request.headers.get("Origin")!==url.origin) return json({ok:false,error:"طلب غير موثوق"},403);
@@ -323,14 +338,68 @@ export async function handleLiveMarketRequest(request,env,url) {
     const pnl=Number(raw<minPnl?minPnl:raw>maxPnl?maxPnl:raw);
     const wallet=await env.DB.prepare("SELECT w.id FROM wallets w JOIN assets a ON a.id=w.asset_id WHERE w.user_id=? AND a.symbol='USD'").bind(user.id).first();
     if(!wallet) return json({ok:false,error:"محفظة الدولار غير موجودة"},409);
-    const credit=Number(trade.margin_cents)+pnl,now=new Date().toISOString();
+    const grossCredit=Number(trade.margin_cents)+pnl,now=new Date().toISOString();
+    const feeSettings=await env.DB.prepare("SELECT standard_fee_bps AS standardFeeBps FROM lirtak_fee_settings WHERE id=1").first();
+    if(!feeSettings) return json({ok:false,error:"إعدادات الرسوم غير مفعلة؛ طبّق ترحيل قاعدة البيانات 0007"},503);
+    const closeNotional=Number(trade.margin_cents)*Number(trade.leverage),closeFeeRateBps=Number(feeSettings.standardFeeBps);
+    const closeFeeCents=Math.min(grossCredit,Math.ceil(closeNotional*closeFeeRateBps/10000));
+    const credit=grossCredit-closeFeeCents;
     const result=await env.DB.batch([
       env.DB.prepare("UPDATE wallets SET balance_minor=balance_minor+?,updated_at=? WHERE id=? AND balance_minor<=9007199254740991-? AND EXISTS(SELECT 1 FROM demo_trades WHERE id=? AND user_id=? AND status='open')").bind(credit,now,wallet.id,credit,id,user.id),
-      env.DB.prepare("UPDATE demo_trades SET status='closed',closed_at=?,exit_price_micro=?,pnl_cents=? WHERE id=? AND user_id=? AND status='open' AND changes()=1").bind(now,exit,pnl,id,user.id),
-      env.DB.prepare("INSERT INTO ledger_entries(id,wallet_id,entry_type,amount_minor,idempotency_key,created_by,note) SELECT ?,?,'credit',?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),wallet.id,credit,"lirtak-trade:"+id+":settlement",user.id,"تسوية صفقة مغلقة")
+      env.DB.prepare("UPDATE demo_trades SET status='closed',closed_at=?,exit_price_micro=?,pnl_cents=?,close_fee_cents=? WHERE id=? AND user_id=? AND status='open' AND changes()=1").bind(now,exit,pnl,closeFeeCents,id,user.id),
+      env.DB.prepare("INSERT INTO ledger_entries(id,wallet_id,entry_type,amount_minor,idempotency_key,created_by,note) SELECT ?,?,'credit',?,?,?,? WHERE changes()=1 AND ?>0").bind(crypto.randomUUID(),wallet.id,credit,"lirtak-trade:"+id+":settlement",user.id,"تسوية الصفقة بعد خصم رسوم الإغلاق",credit),
+      env.DB.prepare("INSERT INTO lirtak_fee_events(id,user_id,trade_id,fee_type,amount_cents,notional_cents,rate_bps,idempotency_key,created_at) SELECT ?,?,?,'close',?,?,?,?,? WHERE changes()=1 AND ?>0").bind(crypto.randomUUID(),user.id,id,closeFeeCents,closeNotional,closeFeeRateBps,"lirtak-fee:"+id+":close",now,id,user.id,"lirtak-fee:"+id+":close")
     ]);
     if(!result?.[1]?.meta?.changes) return json({ok:false,error:"تعذر إغلاق الصفقة؛ حدّث القائمة وحاول مجدداً"},409);
-    return json({ok:true,tradeId:id,exitPriceMicro:exit,pnlCents:pnl,creditedCents:credit});
+    return json({ok:true,tradeId:id,exitPriceMicro:exit,pnlCents:pnl,closeFeeCents,creditedCents:credit});
   }
   return json({ok:false,error:"المسار غير موجود"},404);
+}
+
+
+/**
+ * Collect periodic hedge holding fees. Called by the Worker's minute cron.
+ * Fees are charged only while an opposite open position exists on the same instrument.
+ * The deterministic slot key makes retries idempotent.
+ */
+export async function collectLirtakHedgeHoldingFees(env) {
+  const db=env.DB;
+  const settings=await db.prepare("SELECT hedge_holding_fee_bps AS rateBps,hedge_interval_seconds AS intervalSeconds FROM lirtak_fee_settings WHERE id=1").first();
+  if(!settings) return {processed:0,reason:"fee migration 0007 not applied"};
+  const rateBps=Number(settings.rateBps||0),intervalSeconds=Number(settings.intervalSeconds||28800);
+  if(rateBps<=0||intervalSeconds<3600) return {processed:0};
+  const due=await db.prepare(`SELECT t.id,t.user_id AS userId,t.margin_cents AS marginCents,t.leverage,t.instrument_id AS instrumentId,
+    w.id AS walletId,COALESCE(t.hedge_fee_last_at,t.opened_at) AS anchorAt
+    FROM demo_trades t
+    JOIN wallets w ON w.user_id=t.user_id
+    JOIN assets a ON a.id=w.asset_id AND a.symbol='USD'
+    WHERE t.status='open'
+      AND julianday(COALESCE(t.hedge_fee_last_at,t.opened_at)) <= julianday('now') - (? / 86400.0)
+      AND EXISTS(SELECT 1 FROM demo_trades o WHERE o.user_id=t.user_id AND o.instrument_id=t.instrument_id
+        AND o.direction<>t.direction AND o.status='open')`).bind(intervalSeconds).all();
+  let processed=0;
+  for(const trade of (due.results||[])){
+    const notional=Number(trade.marginCents)*Number(trade.leverage);
+    const fee=Math.max(1,Math.ceil(notional*rateBps/10000));
+    if(!Number.isSafeInteger(fee)||fee<=0) continue;
+    const key="lirtak-fee:"+trade.id+":hedge:"+trade.anchorAt;
+    const chargedAt=new Date().toISOString();
+    const result=await db.batch([
+      db.prepare(`UPDATE wallets SET balance_minor=balance_minor-?,updated_at=? WHERE id=? AND balance_minor>=?
+        AND NOT EXISTS(SELECT 1 FROM lirtak_fee_events WHERE idempotency_key=?)
+        AND EXISTS(SELECT 1 FROM demo_trades t WHERE t.id=? AND t.status='open'
+          AND julianday(COALESCE(t.hedge_fee_last_at,t.opened_at)) <= julianday('now') - (? / 86400.0)
+          AND EXISTS(SELECT 1 FROM demo_trades o WHERE o.user_id=t.user_id AND o.instrument_id=t.instrument_id
+            AND o.direction<>t.direction AND o.status='open'))`)
+        .bind(fee,chargedAt,trade.walletId,fee,key,trade.id,intervalSeconds),
+      db.prepare("INSERT INTO lirtak_fee_events(id,user_id,trade_id,fee_type,amount_cents,notional_cents,rate_bps,idempotency_key,created_at) SELECT ?,?,?,'hedge_holding',?,?,?,?,? WHERE changes()=1")
+        .bind(crypto.randomUUID(),trade.userId,trade.id,fee,notional,rateBps,key,chargedAt),
+      db.prepare("UPDATE demo_trades SET hedge_fee_cents=hedge_fee_cents+?,hedge_fee_last_at=? WHERE id=? AND status='open' AND changes()=1")
+        .bind(fee,chargedAt,trade.id),
+      db.prepare("INSERT INTO ledger_entries(id,wallet_id,entry_type,amount_minor,idempotency_key,created_by,note) SELECT ?,?,'debit',?,?,?,'رسوم إبقاء تحوط دورية' WHERE changes()=1")
+        .bind(crypto.randomUUID(),trade.walletId,fee,key+":ledger",trade.userId)
+    ]);
+    if(result?.[3]?.meta?.changes) processed++;
+  }
+  return {processed};
 }
