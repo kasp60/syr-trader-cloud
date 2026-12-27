@@ -720,7 +720,7 @@ setInterval(()=>{
   if(!result?.ok||!Number.isSafeInteger(Number(result.priceMicro))||Number(result.priceMicro)<=0)return;
   const q=quotes["btc-usd"]||(quotes["btc-usd"]={id:"btc-usd",symbol:"BTC/USD"});
   q.midMicro=Number(result.priceMicro);q.providerTimestamp=result.providerTimestamp||new Date().toISOString();
-  q.bidMicro=Math.round(Number(result.priceMicro)*0.9995);q.askMicro=Math.round(Number(result.priceMicro)*1.0005);
+  q.bidMicro=Number(result.bidPriceMicro||result.priceMicro);q.askMicro=Number(result.askPriceMicro||result.priceMicro);
   q.source=result.source||"bybit_spot_btcusdt";q.stale=false;lastSocketQuoteAt=Date.now();
   renderQuotes(Object.values(quotes));renderOrderBook();updateOpenPositionMarks("btc-usd",q.bidMicro,q.askMicro);
   if(selected==="btc-usd"){
