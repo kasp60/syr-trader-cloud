@@ -190,10 +190,19 @@ export async function handleLiveMarketRequest(request,env,url) {
     return json({ok:true,history:(rows.results||[]).reverse()});
   }
   if(url.pathname==="/api/lirtak/positions" && request.method==="GET") {
-    const rows=await env.DB.prepare(`SELECT t.id,t.instrument_id,t.direction,t.margin_cents AS marginCents,t.leverage,t.quantity_micro AS quantityMicro,
-      t.entry_price_micro AS entryPriceMicro,t.take_profit_micro AS takeProfitMicro,t.stop_loss_micro AS stopLossMicro,t.opened_at AS openedAt,i.symbol,i.name,q.bid_micro AS bidMicro,q.ask_micro AS askMicro,q.mid_micro AS midMicro,q.provider_timestamp AS providerTimestamp,q.source
-      FROM demo_trades t JOIN live_market_instruments i ON i.id=t.instrument_id
-      LEFT JOIN live_market_quotes q ON q.instrument_id=t.instrument_id WHERE t.user_id=? AND t.status='open' ORDER BY t.opened_at DESC`).bind(user.id).all();
+    let rows;
+    try {
+      rows=await env.DB.prepare(`SELECT t.id,t.instrument_id,t.direction,t.margin_cents AS marginCents,t.leverage,t.quantity_micro AS quantityMicro,
+        t.entry_price_micro AS entryPriceMicro,t.take_profit_micro AS takeProfitMicro,t.stop_loss_micro AS stopLossMicro,t.opened_at AS openedAt,i.symbol,i.name,q.bid_micro AS bidMicro,q.ask_micro AS askMicro,q.mid_micro AS midMicro,q.provider_timestamp AS providerTimestamp,q.source
+        FROM demo_trades t JOIN live_market_instruments i ON i.id=t.instrument_id
+        LEFT JOIN live_market_quotes q ON q.instrument_id=t.instrument_id WHERE t.user_id=? AND t.status='open' ORDER BY t.opened_at DESC`).bind(user.id).all();
+    } catch(error) {
+      // Keep the positions screen readable while migration 0006 is pending.
+      rows=await env.DB.prepare(`SELECT t.id,t.instrument_id,t.direction,t.margin_cents AS marginCents,t.leverage,t.quantity_micro AS quantityMicro,
+        t.entry_price_micro AS entryPriceMicro,NULL AS takeProfitMicro,NULL AS stopLossMicro,t.opened_at AS openedAt,i.symbol,i.name,q.bid_micro AS bidMicro,q.ask_micro AS askMicro,q.mid_micro AS midMicro,q.provider_timestamp AS providerTimestamp,q.source
+        FROM demo_trades t JOIN live_market_instruments i ON i.id=t.instrument_id
+        LEFT JOIN live_market_quotes q ON q.instrument_id=t.instrument_id WHERE t.user_id=? AND t.status='open' ORDER BY t.opened_at DESC`).bind(user.id).all();
+    }
     // Auto-settle TP/SL when a fresh market quote crosses a saved trigger.
     for (const trade of (rows.results||[])) {
       const exit=Number(trade.direction==="long"?(trade.bidMicro||trade.midMicro||0):(trade.askMicro||trade.midMicro||0));
