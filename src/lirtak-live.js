@@ -239,19 +239,22 @@ export async function handleLiveMarketRequest(request,env,url) {
     return json({ok:true,history:(rows.results||[]).reverse()});
   }
   if(url.pathname==="/api/lirtak/positions" && request.method==="GET") {
-    let rows;
-    try {
-      rows=await env.DB.prepare(`SELECT t.id,t.instrument_id,t.direction,t.margin_cents AS marginCents,t.leverage,t.quantity_micro AS quantityMicro,
-        t.entry_price_micro AS entryPriceMicro,t.take_profit_micro AS takeProfitMicro,t.stop_loss_micro AS stopLossMicro,t.open_fee_cents AS openFeeCents,t.close_fee_cents AS closeFeeCents,t.hedge_fee_cents AS hedgeFeeCents,t.opened_at AS openedAt,i.symbol,i.name,q.bid_micro AS bidMicro,q.ask_micro AS askMicro,q.mid_micro AS midMicro,q.provider_timestamp AS providerTimestamp,q.source
-        FROM demo_trades t JOIN live_market_instruments i ON i.id=t.instrument_id
-        LEFT JOIN live_market_quotes q ON q.instrument_id=t.instrument_id WHERE t.user_id=? AND t.status='open' ORDER BY t.opened_at DESC`).bind(user.id).all();
-    } catch(error) {
-      // Keep the positions screen readable while migration 0006 is pending.
-      rows=await env.DB.prepare(`SELECT t.id,t.instrument_id,t.direction,t.margin_cents AS marginCents,t.leverage,t.quantity_micro AS quantityMicro,
-        t.entry_price_micro AS entryPriceMicro,NULL AS takeProfitMicro,NULL AS stopLossMicro,t.opened_at AS openedAt,i.symbol,i.name,q.bid_micro AS bidMicro,q.ask_micro AS askMicro,q.mid_micro AS midMicro,q.provider_timestamp AS providerTimestamp,q.source
-        FROM demo_trades t JOIN live_market_instruments i ON i.id=t.instrument_id
-        LEFT JOIN live_market_quotes q ON q.instrument_id=t.instrument_id WHERE t.user_id=? AND t.status='open' ORDER BY t.opened_at DESC`).bind(user.id).all();
-    }
+    // Keep the GET path compatible with databases that predate optional trade fields.
+    // These additions are idempotent and do not alter balances or historical records.
+    for (const [column,definition] of [
+      ["take_profit_micro","INTEGER"],["stop_loss_micro","INTEGER"],
+      ["open_fee_cents","INTEGER NOT NULL DEFAULT 0"],["close_fee_cents","INTEGER NOT NULL DEFAULT 0"],
+      ["hedge_fee_cents","INTEGER NOT NULL DEFAULT 0"],["hedge_fee_last_at","TEXT"]
+    ]) await ensureD1Column(env.DB,"demo_trades",column,definition);
+    const rows=await env.DB.prepare(`SELECT t.id,t.instrument_id,t.direction,t.margin_cents AS marginCents,t.leverage,t.quantity_micro AS quantityMicro,
+      t.entry_price_micro AS entryPriceMicro,t.take_profit_micro AS takeProfitMicro,t.stop_loss_micro AS stopLossMicro,
+      COALESCE(t.open_fee_cents,0) AS openFeeCents,COALESCE(t.close_fee_cents,0) AS closeFeeCents,
+      COALESCE(t.hedge_fee_cents,0) AS hedgeFeeCents,t.opened_at AS openedAt,i.symbol,i.name,
+      q.bid_micro AS bidMicro,q.ask_micro AS askMicro,q.mid_micro AS midMicro,
+      q.provider_timestamp AS providerTimestamp,q.source
+      FROM demo_trades t JOIN live_market_instruments i ON i.id=t.instrument_id
+      LEFT JOIN live_market_quotes q ON q.instrument_id=t.instrument_id
+      WHERE t.user_id=? AND t.status='open' ORDER BY t.opened_at DESC`).bind(user.id).all();
     // Auto-settle TP/SL when a fresh market quote crosses a saved trigger.
     for (const trade of (rows.results||[])) {
       const exit=Number(trade.direction==="long"?(trade.bidMicro||trade.midMicro||0):(trade.askMicro||trade.midMicro||0));
@@ -276,9 +279,27 @@ export async function handleLiveMarketRequest(request,env,url) {
       if(!settled?.[1]?.meta?.changes) continue;
       trade._autoClosed=true;
     }
+    const open=(rows.results||[]).filter(trade=>!trade._autoClosed).map(trade=>{
+      const entry=Number(trade.entryPriceMicro||0);
+      const mark=Number(trade.direction==="long"?(trade.bidMicro||trade.midMicro||0):(trade.askMicro||trade.midMicro||0));
+      let pnlCents=null;
+      if(Number.isSafeInteger(entry)&&entry>0&&Number.isSafeInteger(mark)&&mark>0&&
+         Number.isSafeInteger(Number(trade.marginCents))&&Number(trade.marginCents)>0&&
+         Number.isSafeInteger(Number(trade.leverage))&&Number(trade.leverage)>0) {
+        const move=BigInt(trade.direction==="long"?mark-entry:entry-mark);
+        const raw=(BigInt(trade.marginCents)*BigInt(trade.leverage)*move)/BigInt(entry);
+        const floor=-BigInt(trade.marginCents),ceiling=BigInt(Number.MAX_SAFE_INTEGER);
+        pnlCents=Number(raw<floor?floor:raw>ceiling?ceiling:raw)-
+          Number(trade.openFeeCents||0)-Number(trade.hedgeFeeCents||0);
+      }
+      return {...trade,pnlCents,currentPriceMicro:mark>0?mark:null};
+    });
     const history=await env.DB.prepare(`SELECT t.id,t.direction,t.margin_cents AS marginCents,t.leverage,t.entry_price_micro AS entryPriceMicro,
-      t.exit_price_micro AS exitPriceMicro,t.pnl_cents AS pnlCents,t.open_fee_cents AS openFeeCents,t.close_fee_cents AS closeFeeCents,t.hedge_fee_cents AS hedgeFeeCents,t.opened_at AS openedAt,t.closed_at AS closedAt,i.symbol
-      FROM demo_trades t JOIN live_market_instruments i ON i.id=t.instrument_id WHERE t.user_id=? AND t.status='closed' ORDER BY t.closed_at DESC LIMIT 50`).bind(user.id).all();
+      t.exit_price_micro AS exitPriceMicro,t.pnl_cents AS pnlCents,COALESCE(t.open_fee_cents,0) AS openFeeCents,
+      COALESCE(t.close_fee_cents,0) AS closeFeeCents,COALESCE(t.hedge_fee_cents,0) AS hedgeFeeCents,
+      t.opened_at AS openedAt,t.closed_at AS closedAt,i.symbol
+      FROM demo_trades t JOIN live_market_instruments i ON i.id=t.instrument_id
+      WHERE t.user_id=? AND t.status='closed' ORDER BY t.closed_at DESC LIMIT 50`).bind(user.id).all();
     const account=await getWalletAccount(env.DB,user.id);
     const feeTotals=await env.DB.prepare("SELECT COALESCE(SUM(amount_cents),0) AS totalFeesCents FROM lirtak_fee_events").first().catch(()=>({totalFeesCents:0}));
     return json({ok:true,account,open,history:history.results||[],platformFeeRevenueCents:Number(feeTotals?.totalFeesCents||0)});
