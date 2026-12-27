@@ -1980,7 +1980,6 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
   });
   $("closeReceiveQr").addEventListener("click",()=>$("receiveQrPanel").classList.add("hidden"));
   $("closeSendScreen").addEventListener("click",()=>{closeWalletScanner();$("sendQrPanel").classList.add("hidden");});
-  $("openAccountQr").addEventListener("click",()=>$("openReceiveQr").click());
   const startWalletScanner=async()=>{
     if(!("BarcodeDetector" in window)||!navigator.mediaDevices?.getUserMedia){
       $("walletScannerWrap").classList.add("hidden");
