@@ -39,13 +39,9 @@ export default {
       catch (error) {
         const detail = error instanceof Error ? error.message : String(error);
         console.error("LIRTAK_LIVE_API_ERROR", { path: url.pathname, message: detail, stack: error?.stack || null });
-        const payload = {ok:false,error:"حدث خطأ داخلي في سوق ليرتك"};
-        // Expose the real GET failure to diagnose positions/account refresh errors.
-        if (url.pathname === "/api/lirtak/positions" && request.method === "GET") {
-          payload.error = detail;
-          payload.message = detail;
-        }
-        // Keep the existing order-route diagnostic.
+        // API clients need the actual exception to diagnose D1/SQL failures;
+        // never replace a caught Worker exception with a generic Arabic message.
+        const payload = {ok:false,error:detail,message:detail};
         if (url.pathname === "/api/lirtak/order") payload.debugError = detail;
         return new Response(JSON.stringify(payload),{status:500,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
       }
