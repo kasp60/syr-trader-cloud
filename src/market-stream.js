@@ -7,7 +7,7 @@ const SYMBOLS=["XAUUSD","XAGUSD","USOIL"];
 const INSTRUMENTS={
   XAUUSD:{id:"xau-usd"},XAGUSD:{id:"xag-usd"},USOIL:{id:"usoil-usd"}
 };
-const POLL_MS=2000,IDLE_POLL_MS=10000,PERSIST_MS=10000,HISTORY_MS=60000,TELEGRAM_EDIT_MS=10000;
+const POLL_MS=2000,IDLE_POLL_MS=10000,PERSIST_MS=10000,HISTORY_MS=60000,TELEGRAM_EDIT_MS=15000;
 
 function normalizeTicks(payload){
   const source=payload?.items??payload?.ticks??payload?.data??payload;
@@ -124,39 +124,47 @@ export class MarketStream extends DurableObject{
     });
     return response.json();
   }
-  async flushTelegram(){
+  async flushTelegram(force=false){
     const chatId=String(this.env.TELEGRAM_CHANNEL_ID||"").trim();
-    if(!chatId||this.latestQuotes.size===0)return;
+    if(!chatId)return {ok:false,error:"TELEGRAM_CHANNEL_ID is missing"};
+    if(this.latestQuotes.size===0)return {ok:false,error:"No market quotes are available yet"};
     const state=await this.loadTelegramState(),now=Date.now();
-    if(state.chatId!==chatId){Object.assign(state,{chatId,messageId:0,text:"",lastEditAt:0,retryAt:0});}
-    if(now<Number(state.retryAt||0))return;
+    if(state.chatId!==chatId)Object.assign(state,{chatId,messageId:0,text:"",lastEditAt:0,retryAt:0});
+    if(now<Number(state.retryAt||0))return {ok:false,error:"Telegram rate-limit backoff is active",retryAt:state.retryAt};
     const text=this.telegramText();
-    if(state.messageId&&text===state.text){this.telegramDirty=false;return;}
-    if(state.messageId&&now-Number(state.lastEditAt||0)<TELEGRAM_EDIT_MS)return;
+    if(state.messageId&&text===state.text&&!force){this.telegramDirty=false;return {ok:true,skipped:"unchanged",messageId:state.messageId};}
+    if(state.messageId&&!force&&now-Number(state.lastEditAt||0)<TELEGRAM_EDIT_MS)return {ok:true,skipped:"edit-throttled",messageId:state.messageId};
     try{
-      if(!state.messageId){
-        const sent=await this.telegramCall("sendMessage",{chat_id:chatId,text,parse_mode:"HTML",disable_web_page_preview:true});
-        if(!sent.ok||!sent.result?.message_id)throw Object.assign(new Error(sent.description||"Telegram send failed"),{telegram:sent});
-        state.messageId=Number(sent.result.message_id);state.text=text;state.lastEditAt=now;
-        this.forceStateSave=true;
+      let method=state.messageId?"editMessageText":"sendMessage";
+      let result=await this.telegramCall(method,state.messageId
+        ?{chat_id:chatId,message_id:state.messageId,text,parse_mode:"HTML",disable_web_page_preview:true}
+        :{chat_id:chatId,text,parse_mode:"HTML",disable_web_page_preview:true});
+      if(!result.ok&&state.messageId&&Number(result.error_code)===400&&/message to edit not found|message_id_invalid/i.test(String(result.description||""))){
+        state.messageId=0;state.text="";
+        method="sendMessage";
+        result=await this.telegramCall(method,{chat_id:chatId,text,parse_mode:"HTML",disable_web_page_preview:true});
+      }
+      if(!result.ok&&!String(result.description||"").toLowerCase().includes("message is not modified"))
+        throw Object.assign(new Error(result.description||"Telegram "+method+" failed"),{telegram:result});
+      if(method==="sendMessage"){
+        if(!result.result?.message_id)throw Object.assign(new Error("Telegram send succeeded without message_id"),{telegram:result});
+        state.messageId=Number(result.result.message_id);
         try{
           const pin=await this.telegramCall("pinChatMessage",{chat_id:chatId,message_id:state.messageId,disable_notification:true});
           if(!pin.ok)console.error("LIRTAK_TELEGRAM_PIN_ERROR",pin.description||"pin failed");
         }catch(error){console.error("LIRTAK_TELEGRAM_PIN_ERROR",String(error));}
-      }else{
-        const edited=await this.telegramCall("editMessageText",{chat_id:chatId,message_id:state.messageId,text,
-          parse_mode:"HTML",disable_web_page_preview:true});
-        if(!edited.ok&&!String(edited.description||"").toLowerCase().includes("message is not modified")){
-          if(Number(edited.error_code)===400&&/message to edit not found|message_id_invalid/i.test(String(edited.description||""))){
-            state.messageId=0;state.text="";
-          }else throw Object.assign(new Error(edited.description||"Telegram edit failed"),{telegram:edited});
-        }else{state.text=text;state.lastEditAt=now;}
       }
-      state.retryAt=0;this.stateDirty=true;this.telegramDirty=false;
+      state.text=text;state.lastEditAt=now;state.retryAt=0;this.stateDirty=true;this.telegramDirty=false;
+      this.forceStateSave=true;
+      return {ok:true,method,messageId:state.messageId,telegram:result};
     }catch(error){
-      const retryAfter=Number(error?.telegram?.parameters?.retry_after||0);
+      const telegram=error?.telegram||null;
+      const retryAfter=Number(telegram?.parameters?.retry_after||0);
       state.retryAt=now+Math.max(10,retryAfter)*1000;this.stateDirty=true;
-      console.error("LIRTAK_TELEGRAM_MARKET_ERROR",error instanceof Error?error.message:String(error));
+      const rawError=error instanceof Error?error.message:String(error),errorCode=Number(telegram?.error_code||0)||null;
+      const detail={error:errorCode?"Telegram API "+errorCode+": "+rawError:rawError,errorCode,retryAfter:retryAfter||null};
+      console.error("LIRTAK_TELEGRAM_MARKET_ERROR",JSON.stringify(detail));
+      return {ok:false,...detail,retryAt:state.retryAt};
     }
   }
   async ensureBinanceStream(){
@@ -248,9 +256,11 @@ export class MarketStream extends DurableObject{
     try{
       if(active){await this.ensureBinanceStream();this.pollDelayMs=POLL_MS;}
       else{this.closeBinanceStream();this.pollDelayMs=IDLE_POLL_MS;}
-      await this.pollProvider();await this.flushTelegram();
-    }
-    catch(error){console.error("LIRTAK_MARKET_FEED_ERROR",error instanceof Error?error.message:String(error));}
+    }catch(error){console.error("LIRTAK_MARKET_FEED_SETUP_ERROR",error instanceof Error?error.message:String(error));}
+    try{await this.pollProvider();}
+    catch(error){console.error("LIRTAK_MARKET_PROVIDER_POLL_ERROR",error instanceof Error?error.message:String(error));}
+    try{await this.flushTelegram();}
+    catch(error){console.error("LIRTAK_TELEGRAM_FLUSH_UNHANDLED",error instanceof Error?error.message:String(error));}
     finally{
       this.broadcastQuoteStatus();
       if(this.stateDirty&&this.feedState&&(this.forceStateSave||Date.now()-this.lastStateSavedAt>=PERSIST_MS)){
@@ -267,6 +277,11 @@ export class MarketStream extends DurableObject{
   async fetch(request){
     const url=new URL(request.url);
     if(url.pathname==="/start-feed"&&request.method==="POST"){await this.ensureFeed();return Response.json({ok:true,nextPollMs:POLL_MS});}
+    if(url.pathname==="/telegram-test"&&request.method==="POST"){
+      await this.loadQuoteCache();
+      const result=await this.flushTelegram(true);
+      return Response.json(result,{status:result.ok?200:502});
+    }
     if(request.method==="GET"&&request.headers.get("Upgrade")?.toLowerCase()==="websocket"){
       this.quoteStaleState.clear();
       await this.ensureFeed();const pair=new WebSocketPair(),[client,server]=Object.values(pair);

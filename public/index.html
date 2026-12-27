@@ -652,6 +652,8 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
               <div class="form-actions"><button class="primary" type="button" id="saveRateButton">اعتماد السعر الآن</button></div>
               <div id="approvedRate" class="notice" role="status" aria-live="polite">السعر المعتمد حالياً: جارٍ التحميل...</div>
               <div class="message" id="rateMessage" role="status" aria-live="polite"></div>
+              <div class="form-actions"><button type="button" id="telegramTestButton">اختبار نشر تيليجرام الآن</button></div>
+              <div class="message" id="telegramTestMessage" role="status" aria-live="polite"></div>
             </section>
 
             <section class="subpanel admin-compact-card" id="platformReservePanel">
@@ -1883,6 +1885,17 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     finally{button.disabled=false;}
   });
 
+  $("telegramTestButton").addEventListener("click",async()=>{
+    const button=$("telegramTestButton"),status=$("telegramTestMessage");
+    button.disabled=true;message(status,"جارٍ اختبار إرسال تحديث الأسعار إلى قناة تيليجرام...");
+    try{
+      const result=await api("/api/admin/telegram-test",{method:"POST",body:JSON.stringify({})});
+      if(result.skipped==="unchanged")message(status,"تيليجرام يعمل؛ السعر لم يتغير والرسالة الحالية محدثة بالفعل.","success");
+      else if(result.skipped==="edit-throttled")message(status,"تيليجرام يعمل؛ تم احترام مهلة التحديث لتجنب الحظر.","success");
+      else message(status,"نجح اختبار تيليجرام — "+(result.method==="sendMessage"?"تم إرسال رسالة جديدة":"تم تعديل الرسالة المثبتة")+" (رقم الرسالة: "+(result.messageId||"—")+").","success");
+    }catch(error){message(status,"فشل اختبار تيليجرام: "+error.message,"error");}
+    finally{button.disabled=false;}
+  });
   $("paperOrderForm").addEventListener("submit", async event => {
     event.preventDefault();
     const button=$("paperOrderForm").querySelector("button[type=submit]"); button.disabled=true;
