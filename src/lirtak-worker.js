@@ -37,8 +37,12 @@ export default {
     if (url.pathname.startsWith("/api/lirtak/")) {
       try { return await handleLiveMarketRequest(request, env, url); }
       catch (error) {
-        console.error("LIRTAK_LIVE_API_ERROR", error instanceof Error ? error.message : String(error));
-        return new Response(JSON.stringify({ok:false,error:"حدث خطأ داخلي في سوق ليرتك"}),{status:500,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
+        const detail = error instanceof Error ? error.message : String(error);
+        console.error("LIRTAK_LIVE_API_ERROR", { path: url.pathname, message: detail, stack: error?.stack || null });
+        const payload = {ok:false,error:"حدث خطأ داخلي في سوق ليرتك"};
+        // Temporary, order-route-only diagnostic so failures before INSERT are visible.
+        if (url.pathname === "/api/lirtak/order") payload.debugError = detail;
+        return new Response(JSON.stringify(payload),{status:500,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
       }
     }
     return legacy.fetch(request, env, ctx);
