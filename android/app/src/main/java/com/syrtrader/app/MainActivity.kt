@@ -3,6 +3,9 @@ package com.syrtrader.app
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.content.ContentValues
+import android.provider.MediaStore
+import android.os.Build
 import android.os.Bundle
 import android.webkit.CookieManager
 import android.webkit.ValueCallback
@@ -17,6 +20,8 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private val filePickerRequest = 701
+    private val cameraCaptureRequest = 702
+    private var pendingCameraUri: Uri? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,9 +69,34 @@ class MainActivity : Activity() {
                 filePathCallback?.onReceiveValue(null)
                 filePathCallback = callback
                 return try {
+                    if (params.isCaptureEnabled) {
+                        val cameraIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                        if (cameraIntent.resolveActivity(packageManager) != null) {
+                            val values = ContentValues().apply {
+                                put(MediaStore.Images.Media.DISPLAY_NAME, "lirtak-qr-${System.currentTimeMillis()}.jpg")
+                                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/LIRTAK")
+                                }
+                            }
+                            pendingCameraUri = contentResolver.insert(
+                                MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
+                            )
+                            val outputUri = pendingCameraUri
+                            if (outputUri != null) {
+                                cameraIntent.putExtra(MediaStore.EXTRA_OUTPUT, outputUri)
+                                cameraIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                                cameraIntent.clipData = android.content.ClipData.newRawUri("LIRTAK camera output", outputUri)
+                                startActivityForResult(cameraIntent, cameraCaptureRequest)
+                                return true
+                            }
+                        }
+                    }
                     startActivityForResult(params.createIntent(), filePickerRequest)
                     true
                 } catch (_: Exception) {
+                    pendingCameraUri?.let { contentResolver.delete(it, null, null) }
+                    pendingCameraUri = null
                     filePathCallback = null
                     false
                 }
@@ -95,7 +125,16 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Android API, retained for broad device compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == filePickerRequest) {
+        if (requestCode == cameraCaptureRequest) {
+            val capturedUri = pendingCameraUri
+            val hasImage = resultCode == RESULT_OK && capturedUri != null && try {
+                contentResolver.openFileDescriptor(capturedUri, "r")?.use { it.statSize > 0 } == true
+            } catch (_: Exception) { false }
+            filePathCallback?.onReceiveValue(if (hasImage) arrayOf(capturedUri!!) else null)
+            if (!hasImage) capturedUri?.let { contentResolver.delete(it, null, null) }
+            pendingCameraUri = null
+            filePathCallback = null
+        } else if (requestCode == filePickerRequest) {
             val result = if (resultCode == RESULT_OK) {
                 WebChromeClient.FileChooserParams.parseResult(resultCode, data)
             } else null
