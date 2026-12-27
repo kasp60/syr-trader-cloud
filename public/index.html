@@ -319,7 +319,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     .admin-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;position:sticky;top:0;z-index:5;padding:8px 0 12px;background:var(--panel,#101b2b)}
     .admin-tabs button{min-width:0;padding:11px 6px;border:1px solid var(--line);border-radius:11px;background:rgba(255,255,255,.035);color:var(--muted);font-size:12px;font-weight:700;white-space:normal}
     .admin-tabs button.active{background:rgba(201,169,110,.14);border-color:rgba(201,169,110,.55);color:var(--text,#fff)}
-    .admin-tab-panel{display:none;gap:12px}.admin-tab-panel.active{display:grid}
+    .admin-tab-panel{display:none;gap:12px}.admin-tab-panel.active{display:grid}.admin-tab-panel[hidden]{display:none!important}
     .admin-compact-card{margin:0!important;padding:14px!important;min-width:0}
     .admin-compact-card h3{margin:0 0 12px!important;font-size:15px}
     .admin-compact-form{display:grid;grid-template-columns:1fr;gap:7px}
@@ -583,6 +583,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
               <div id="virtualCapitalStatus" class="muted" role="status">جارٍ تحميل رأس المال...</div>
               <div id="virtualCapitalMessage" class="message" role="status" aria-live="polite"></div>
               </div>
+            </section>
           </section>
 
           <section id="adminTabFinance" class="admin-tab-panel" data-admin-panel="finance" role="tabpanel" hidden>
@@ -1337,10 +1338,23 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     }catch(error){$("chartUpdated").textContent=error.message;}
     finally{tradingChartRefreshBusy=false;}
   };
-  document.querySelectorAll("[data-admin-tab]").forEach(button=>button.addEventListener("click",()=>{
+  const loadAdminTab = async selected => {
+    if(!window.__syrIsAdmin)return;
+    if(selected==="price"){
+      await Promise.all([loadPlatformReserve(),loadVirtualCapital()]);
+    }else if(selected==="finance"){
+      await loadAdminFinanceRequests();
+    }else if(selected==="users"){
+      await Promise.all([loadAdminUsers(),loadAdminWallets()]);
+    }else if(selected==="records"){
+      await loadPlatformReserve();
+    }
+  };
+  document.querySelectorAll("[data-admin-tab]").forEach(button=>button.addEventListener("click",async()=>{
     const selected=button.dataset.adminTab;
     document.querySelectorAll("[data-admin-tab]").forEach(item=>{const active=item===button;item.classList.toggle("active",active);item.setAttribute("aria-selected",String(active));});
     document.querySelectorAll("[data-admin-panel]").forEach(panel=>{const active=panel.dataset.adminPanel===selected;panel.classList.toggle("active",active);panel.hidden=!active;});
+    await loadAdminTab(selected);
   }));
   let activeAppPage="dashboard";
   const marketsFrame=$("lirtakLiveMarketsFrame");
