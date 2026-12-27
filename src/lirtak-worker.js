@@ -51,9 +51,16 @@ export default {
     if (legacy.scheduled) ctx.waitUntil(Promise.resolve(legacy.scheduled(controller,env,ctx)));
     if (env.MARKET_STREAM) {
       const id=env.MARKET_STREAM.idFromName("market");
-      ctx.waitUntil(env.MARKET_STREAM.get(id).fetch("https://market-stream.internal/start-feed",{method:"POST"})
-        .then(response=>{if(!response.ok)throw new Error("market feed start failed: "+response.status);})
-        .catch(error=>console.error("LIRTAK_MARKET_FEED_START_ERROR",String(error))));
+      const stub=env.MARKET_STREAM.get(id);
+      ctx.waitUntil((async()=>{
+        const started=await stub.fetch("https://market-stream.internal/start-feed",{method:"POST"});
+        if(!started.ok)throw new Error("market feed start failed: "+started.status);
+        // Independent one-minute fallback in addition to the Durable Object alarm.
+        const flushed=await stub.fetch("https://market-stream.internal/telegram-flush",{method:"POST"});
+        const result=await flushed.json().catch(()=>({ok:false,error:"Invalid Telegram flush response"}));
+        if(!flushed.ok||!result.ok)console.error("LIRTAK_TELEGRAM_CRON_FLUSH_FAILED",result);
+        else console.log("LIRTAK_TELEGRAM_CRON_FLUSH",result);
+      })().catch(error=>console.error("LIRTAK_MARKET_FEED_START_ERROR",String(error))));
     }
     ctx.waitUntil(collectLirtakHedgeHoldingFees(env).then(stats=>console.log("LIRTAK_HEDGE_FEES",stats)).catch(error=>console.error("LIRTAK_HEDGE_FEES_ERROR",String(error))));
   }

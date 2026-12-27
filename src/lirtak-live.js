@@ -305,8 +305,13 @@ export async function handleLiveMarketRequest(request,env,url) {
     const prior=await env.DB.prepare("SELECT id FROM demo_trades WHERE user_id=? AND idempotency_key=?").bind(user.id,key).first();
     if(prior) return json({ok:false,error:"تم استلام هذا الأمر مسبقاً"},409);
     const quote=await getQuote(env.DB,instrumentId);
-    if(!quote||!quote.midMicro||(quote.source!=="biquote_closed"&&Number(quote.ageSeconds)>300)) return json({ok:false,error:"السعر غير متاح؛ لم تُفتح الصفقة"},409);
+    const quoteMid=Number(quote?.midMicro),quoteAge=Number(quote?.ageSeconds);
+    if(!quote||!Number.isSafeInteger(quoteMid)||quoteMid<=0||
+      (quote.source!=="biquote_closed"&&(!Number.isFinite(quoteAge)||quoteAge<0||quoteAge>300)))
+      return json({ok:false,error:"السعر غير متاح أو قديم؛ لم تُفتح الصفقة"},409);
     const price=direction==="long"?Number(quote.askMicro):Number(quote.bidMicro);
+    if(!Number.isSafeInteger(price)||price<=0)
+      return json({ok:false,error:"سعر العرض أو الطلب غير صالح؛ لم تُفتح الصفقة"},409);
     const marginCents=Math.round(margin*100),notionalCents=marginCents*leverage;
     if(!Number.isSafeInteger(notionalCents)||notionalCents<=0) return json({ok:false,error:"قيمة الصفقة خارج النطاق"},400);
     const quantityBig=(BigInt(notionalCents)*10000000000n)/BigInt(price);
@@ -323,7 +328,12 @@ export async function handleLiveMarketRequest(request,env,url) {
     if(!feeSettings) return json({ok:false,error:"إعدادات الرسوم غير مفعلة؛ طبّق ترحيل قاعدة البيانات 0007"},503);
     const opposite=await env.DB.prepare("SELECT id FROM demo_trades WHERE user_id=? AND instrument_id=? AND direction<>? AND status='open' LIMIT 1").bind(user.id,instrumentId,direction).first();
     const isHedge=Boolean(opposite),feeRateBps=Number(isHedge?feeSettings.hedgeOpenFeeBps:feeSettings.standardFeeBps);
+    // A zero fee is a valid admin setting; do not create a fee-event row for zero.
+    if(!Number.isSafeInteger(feeRateBps)||feeRateBps<0||feeRateBps>(isHedge?500:100))
+      return json({ok:false,error:"إعداد نسبة الرسوم غير صالح؛ لم تُفتح الصفقة"},503);
     const openFeeCents=Math.ceil(notionalCents*feeRateBps/10000);
+    if(!Number.isSafeInteger(openFeeCents)||openFeeCents<0)
+      return json({ok:false,error:"تعذر حساب رسوم فتح الصفقة"},400);
     const totalDebit=marginCents+openFeeCents;
     if(!Number.isSafeInteger(totalDebit)||totalDebit<=0) return json({ok:false,error:"قيمة الهامش والرسوم خارج النطاق"},400);
     const id=crypto.randomUUID(),now=new Date().toISOString();
@@ -335,8 +345,8 @@ export async function handleLiveMarketRequest(request,env,url) {
           SELECT ?,?,?,?,?,?,?,?,'open',?,?,?,?,? WHERE changes()=1`).bind(id,user.id,instrumentId,direction,marginCents,leverage,quantityMicro,price,now,key,openFeeCents,tpMicro,slMicro),
         env.DB.prepare("INSERT INTO ledger_entries(id,wallet_id,entry_type,amount_minor,idempotency_key,created_by,note) SELECT ?,?,'debit',?,?,?,? WHERE changes()=1")
           .bind(crypto.randomUUID(),wallet.id,totalDebit,"lirtak-trade:"+id+":margin-and-open-fee",user.id,"حجز الهامش ورسوم فتح الصفقة"),
-        env.DB.prepare("INSERT INTO lirtak_fee_events(id,user_id,trade_id,fee_type,amount_cents,notional_cents,rate_bps,idempotency_key,created_at) SELECT ?,?,?,'open',?,?,?,?,? WHERE changes()=1")
-          .bind(crypto.randomUUID(),user.id,id,openFeeCents,notionalCents,feeRateBps,"lirtak-fee:"+id+":open",now)
+        env.DB.prepare("INSERT INTO lirtak_fee_events(id,user_id,trade_id,fee_type,amount_cents,notional_cents,rate_bps,idempotency_key,created_at) SELECT ?,?,?,'open',?,?,?,?,? WHERE changes()=1 AND ?>0 AND ?>0")
+          .bind(crypto.randomUUID(),user.id,id,openFeeCents,notionalCents,feeRateBps,"lirtak-fee:"+id+":open",now,openFeeCents,feeRateBps)
       ]);
     } catch(error) {
       const detail=error instanceof Error?error.message:String(error);
