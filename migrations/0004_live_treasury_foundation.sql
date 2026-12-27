@@ -11,7 +11,11 @@ CREATE TABLE IF NOT EXISTS lirtak_live_settings (
 );
 
 INSERT OR IGNORE INTO lirtak_live_settings(setting_key, setting_value)
-VALUES ('live_trading_enabled', '0');
+VALUES
+  ('live_trading_enabled', '0'),
+  -- Internal market-maker exposure ceiling: USD 10,000,000,000 in cents.
+  -- This is an operational limit, not a funded cash balance or withdrawable asset.
+  ('internal_market_maker_limit_minor', '1000000000000');
 
 CREATE TABLE IF NOT EXISTS lirtak_treasury_accounts (
   id TEXT PRIMARY KEY,
