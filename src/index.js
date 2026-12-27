@@ -428,6 +428,21 @@ const settleLiquidatedTrades = async (db) => {
 const walletApi = async (request, env, url) => {
   const user = await currentUser(request, env.DB);
   if (!user || user.status !== "active") return json({ ok: false, error: "غير مسجل الدخول" }, 401);
+  if(url.pathname==="/api/admin/telegram-test"&&request.method==="POST"){
+    if(user.role!=="admin")return json({ok:false,error:"غير مصرح"},403);
+    if(!requireSameOrigin(request,url))return json({ok:false,error:"طلب غير موثوق"},403);
+    if(!env.MARKET_STREAM)return json({ok:false,error:"خدمة بث الأسعار غير متاحة"},503);
+    try{
+      const id=env.MARKET_STREAM.idFromName("market");
+      const response=await env.MARKET_STREAM.get(id).fetch("https://market-stream.internal/telegram-test",{method:"POST"});
+      let result;try{result=await response.json();}catch{result={ok:false,error:"تعذر قراءة استجابة خدمة تيليجرام"};}
+      return json(result,response.status);
+    }catch(error){
+      const detail=error instanceof Error?error.message:String(error);
+      console.error("LIRTAK_TELEGRAM_TEST_ROUTE_ERROR",detail);
+      return json({ok:false,error:"تعذر الاتصال بخدمة تيليجرام",detail},502);
+    }
+  }
   if (url.pathname === "/api/market/stream") {
     if (request.method !== "GET" || request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
       return json({ok:false,error:"WebSocket upgrade required"},426);
