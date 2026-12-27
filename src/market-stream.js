@@ -20,7 +20,7 @@ function validTick(tick,now=Date.now()){
   const bid=Number(tick?.bid),ask=Number(tick?.ask),mid=Number(tick?.mid);
   const providerAt=Date.parse(String(tick?.timestamp||tick?.lastQuoteAt||""));
   if(!Number.isFinite(bid)||!Number.isFinite(ask)||!Number.isFinite(mid)||bid<=0||ask<bid||mid<=0||
-    !isFreshProviderTimestamp(new Date(providerAt).toISOString(),now))return null;
+    !Number.isFinite(providerAt)||!isFreshProviderTimestamp(new Date(providerAt).toISOString(),now))return null;
   const bidMicro=Math.round(bid*1e6),askMicro=Math.round(ask*1e6),midMicro=Math.round(mid*1e6);
   if(![bidMicro,askMicro,midMicro].every(Number.isSafeInteger)||bidMicro<=0||askMicro<bidMicro||midMicro<=0)return null;
   return {bidMicro,askMicro,midMicro,providerTimestamp:new Date(providerAt).toISOString(),
@@ -212,7 +212,7 @@ export class MarketStream extends DurableObject{
       for(const symbol of SYMBOLS){
         const instrument=INSTRUMENTS[symbol],quote=validTick(bySymbol.get(symbol),now);if(!quote)continue;
         const previous=this.latestQuotes.get(instrument.id);
-        if(!isPlausibleMove(previous,quote)){console.warn("LIRTAK_MARKET_OUTLIER_REJECTED",instrument.id,quote.midMicro,previous?.midMicro);continue;}
+        if(!isPlausibleQuoteMove(previous?.midMicro,quote.midMicro)){console.warn("LIRTAK_MARKET_OUTLIER_REJECTED",instrument.id,quote.midMicro,previous?.midMicro);continue;}
         const different=!previous||previous.bidMicro!==quote.bidMicro||previous.askMicro!==quote.askMicro||previous.midMicro!==quote.midMicro;
         this.latestQuotes.set(instrument.id,quote);
         await this.persistQuote(instrument.id,quote,now);
