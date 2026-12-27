@@ -330,7 +330,43 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     .admin-summary-grid{margin:0 0 10px!important;grid-template-columns:repeat(2,minmax(0,1fr))}
     .admin-summary-grid .performance-card{min-height:68px;padding:10px}
     @media(max-width:520px){.admin-tabs{gap:5px}.admin-tabs button{font-size:11px;padding:10px 3px}.admin-compact-card{padding:11px!important}}
-</style>
+
+    /* Mobile safe-area header, clearer LIRTAK branding, and single-line account email. */
+    @media(max-width:760px){
+      header{
+        padding-block-start:calc(env(safe-area-inset-top, 24px) + 12px)!important;
+      }
+      .lirtak-mark{
+        width:44px;
+        height:44px;
+        border:1px solid rgba(255,239,205,.55);
+        box-shadow:0 0 0 2px rgba(201,169,110,.12),0 6px 22px rgba(201,169,110,.28);
+        font-size:27px;
+      }
+      .lirtak-wordmark strong{
+        font-size:19px;
+        color:#fff5e3;
+        text-shadow:0 1px 10px rgba(201,169,110,.22);
+      }
+      .lirtak-wordmark small{
+        font-size:10px;
+        letter-spacing:3.2px;
+        color:#e0c18a;
+      }
+    }
+    #accountEmail{
+      display:block;
+      max-width:100%;
+      direction:ltr;
+      text-align:right;
+      white-space:nowrap;
+      word-break:keep-all;
+      overflow-wrap:normal;
+      font-size:clamp(9px,2.8vw,11px);
+      letter-spacing:-.25px;
+    }
+
+  </style>
 </head>
 <body>
   <div id="pullRefreshIndicator" role="status" aria-live="polite">جاري تحديث البيانات...</div>
