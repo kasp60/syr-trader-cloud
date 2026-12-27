@@ -315,6 +315,19 @@ body.trading-mode>main>.app-welcome-eyebrow,body.trading-mode>main>.app-welcome-
 body.trading-mode #accountPanel.trading-fullscreen{margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
 body.trading-mode #page-trading{margin:0!important;padding:0!important}
 body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!important;border-radius:0!important}
+
+    .admin-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;position:sticky;top:0;z-index:5;padding:8px 0 12px;background:var(--panel,#101b2b)}
+    .admin-tabs button{min-width:0;padding:11px 6px;border:1px solid var(--line);border-radius:11px;background:rgba(255,255,255,.035);color:var(--muted);font-size:12px;font-weight:700;white-space:normal}
+    .admin-tabs button.active{background:rgba(201,169,110,.14);border-color:rgba(201,169,110,.55);color:var(--text,#fff)}
+    .admin-tab-panel{display:none;gap:12px}.admin-tab-panel.active{display:grid}
+    .admin-compact-card{margin:0!important;padding:14px!important;min-width:0}
+    .admin-compact-card h3{margin:0 0 12px!important;font-size:15px}
+    .admin-compact-form{display:grid;grid-template-columns:1fr;gap:7px}
+    .admin-compact-form label{margin-top:3px}
+    .admin-confirm-line{display:flex;align-items:center;gap:8px;font-size:12px}
+    .admin-summary-grid{margin:0 0 10px!important;grid-template-columns:repeat(2,minmax(0,1fr))}
+    .admin-summary-grid .performance-card{min-height:68px;padding:10px}
+    @media(max-width:520px){.admin-tabs{gap:5px}.admin-tabs button{font-size:11px;padding:10px 3px}.admin-compact-card{padding:11px!important}}
 </style>
 </head>
 <body>
@@ -489,59 +502,100 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
         </section>
         <section id="page-admin" class="app-page">
         <section id="adminPanel" class="subpanel hidden">
-          <h3>نظرة عامة</h3>
-          <div class="performance-grid">
-            <div class="performance-card"><span>طلبات إيداع معلّقة</span><strong id="adminPendingDeposits">—</strong></div>
-            <div class="performance-card"><span>طلبات سحب معلّقة</span><strong id="adminPendingWithdrawals">—</strong></div>
-            <div class="performance-card"><span>إجمالي المستخدمين</span><strong id="adminUsersCount">—</strong></div>
-            <div class="performance-card"><span>حالة محرك السوق</span><strong style="color:#0ecb81">يعمل دائماً</strong></div>
-          </div>
-          <section class="subpanel" id="adminDailyMarketEvent" style="margin:14px 0">
-            <h3>الحركة اليومية للسوق</h3>
-            <div class="performance-grid">
-              <div class="performance-card"><span>الحالة</span><strong id="adminDailyEventStatus">—</strong></div>
-              <div class="performance-card"><span>موعد البداية المحلي</span><strong id="adminDailyEventTime">—</strong></div>
-              <div class="performance-card"><span>العدّ التنازلي</span><strong id="adminDailyEventCountdown">—</strong></div>
-            </div>
-            <p class="muted">الموعد حسب توقيت جهازك، ومدة الحركة المجدولة نحو 8 دقائق.</p>
-          </section>
-          <h3 style="margin-top:22px">طلبات الإيداع والسحب</h3><p class="muted">راجع إثبات الإيداع قبل الاعتماد، ونفّذ السحب قبل تأكيده.</p><div id="adminFinanceRequests" class="muted">جارٍ تحميل الطلبات...</div>
-          <h3>إدارة المستخدمين</h3>
-          <p class="muted">يمكنك تفعيل الحسابات الموقوفة أو إيقاف حساب مستخدم. لا يمكن إيقاف حسابك الحالي أو آخر مدير نشط.</p>
-          <div id="adminUsersList" class="muted">جارٍ تحميل المستخدمين...</div>
+          <nav class="admin-tabs" role="tablist" aria-label="أقسام الإدارة">
+            <button type="button" class="active" data-admin-tab="price" role="tab" aria-selected="true">السعر والسيولة</button>
+            <button type="button" data-admin-tab="finance" role="tab" aria-selected="false">الإيداع والسحب</button>
+            <button type="button" data-admin-tab="users" role="tab" aria-selected="false">المستخدمون والمحافظ</button>
+            <button type="button" data-admin-tab="records" role="tab" aria-selected="false">السجلات</button>
+          </nav>
 
-          <section class="subpanel" id="platformReservePanel">
-            <h3>احتياطي المنصة</h3>
-            <p class="muted">يموّل المدير هذا الاحتياطي من مصدر خارجي. لا يُخصم أي مبلغ من محافظ الأعضاء. سجّل مرجع التمويل وملاحظته لكل إضافة.</p>
-            <div id="platformReserveBalances" class="performance-grid"><div class="muted">جارٍ تحميل أرصدة الاحتياطي...</div></div>
-            <form id="platformReserveForm">
-              <label for="reserveAsset">عملة التمويل</label>
-              <select id="reserveAsset"><option value="SYP">ليرة</option><option value="USD">دولار</option></select>
-              <label for="reserveAmount">مبلغ التمويل</label>
-              <input id="reserveAmount" type="number" min="0.01" step="0.01" required>
-              <label for="reserveReference">مرجع التمويل الخارجي</label>
-              <input id="reserveReference" maxlength="120" required placeholder="رقم حوالة أو مرجع إيداع">
-              <label for="reserveNote">ملاحظة ومصدر التمويل</label>
-              <input id="reserveNote" maxlength="240" required placeholder="مصدر الأموال وتفاصيلها">
-              <label><input id="reserveFundingConfirmed" type="checkbox" required> أؤكد أن التمويل وصل فعلياً من المصدر الخارجي المذكور.</label>
-              <div class="form-actions"><button class="primary" type="submit">إضافة إلى الاحتياطي</button></div>
-            </form>
-            <div id="platformReserveMessage" class="message" role="status"></div>
-            <h4>سجل تمويل الاحتياطي</h4><div id="platformReserveMovements" class="muted">لا توجد حركات مسجلة.</div><h4>حركات الاحتياطي وتسويات الصفقات</h4><div id="platformReserveLedger" class="muted">لا توجد تسويات مسجلة.</div>
+          <section id="adminTabPrice" class="admin-tab-panel active" data-admin-panel="price" role="tabpanel">
+            <section class="subpanel admin-compact-card" id="exchangeRateAdmin">
+              <h3>تحديد سعر الصرف</h3>
+              <label for="exchangeRateInput">السعر الجديد (ليرة لكل دولار)</label>
+              <input id="exchangeRateInput" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="مثال: 155.00" required>
+              <div class="form-actions"><button class="primary" type="button" id="saveRateButton">اعتماد السعر الآن</button></div>
+              <div id="approvedRate" class="notice" role="status" aria-live="polite">السعر المعتمد حالياً: جارٍ التحميل...</div>
+              <div class="message" id="rateMessage" role="status" aria-live="polite"></div>
+            </section>
+
+            <section class="subpanel admin-compact-card" id="platformReservePanel">
+              <h3>احتياطي المنصة</h3>
+              <div id="platformReserveBalances" class="performance-grid"><div class="muted">جارٍ تحميل أرصدة الاحتياطي...</div></div>
+              <form id="platformReserveForm" class="admin-compact-form">
+                <label for="reserveAsset">عملة التمويل</label>
+                <select id="reserveAsset"><option value="SYP">ليرة</option><option value="USD">دولار</option></select>
+                <label for="reserveAmount">مبلغ التمويل</label>
+                <input id="reserveAmount" type="number" min="0.01" step="0.01" required>
+                <label for="reserveReference">مرجع التمويل</label>
+                <input id="reserveReference" maxlength="120" required placeholder="رقم الحوالة أو المرجع">
+                <label for="reserveNote">مصدر التمويل</label>
+                <input id="reserveNote" maxlength="240" required placeholder="المصدر أو ملاحظة مختصرة">
+                <label class="admin-confirm-line"><input id="reserveFundingConfirmed" type="checkbox" required> تأكيد وصول التمويل من المصدر المذكور</label>
+                <div class="form-actions"><button class="primary" type="submit">إضافة إلى الاحتياطي</button></div>
+              </form>
+              <div id="platformReserveMessage" class="message" role="status"></div>
+            </section>
+
+            <section class="subpanel admin-compact-card" id="virtualCapitalPanel">
+              <h3>رأس المال التشغيلي</h3>
+              <form id="virtualCapitalForm" class="admin-compact-form">
+                <label for="virtualCapitalUsd">السقف بالدولار</label>
+                <input id="virtualCapitalUsd" type="number" min="0" max="10000000000" step="0.01" value="10000000000" required>
+                <div class="form-actions"><button class="primary" id="saveVirtualCapitalButton" type="submit">حفظ رأس المال</button></div>
+              </form>
+              <div id="virtualCapitalStatus" class="muted" role="status">جارٍ تحميل رأس المال...</div>
+              <div id="virtualCapitalMessage" class="message" role="status" aria-live="polite"></div>
+            </section>
           </section>
-          <h3 style="margin-top:22px">إدارة المحافظ</h3>
-          <div id="adminWalletList" class="muted">جارٍ تحميل المحافظ...</div>
-          <form id="adjustForm">
-            <label for="targetWallet">المحفظة</label>
-            <select id="targetWallet" required></select>
-            <label for="adjustType">نوع الحركة</label>
-            <select id="adjustType"><option value="credit">إضافة رصيد</option><option value="debit">خصم رصيد</option></select>
-            <label for="adjustAmount">المبلغ حسب عملة المحفظة</label>
-            <input id="adjustAmount" type="number" min="0.01" step="0.01" required>
-            <label for="adjustNote">ملاحظة الحركة</label>
-            <input id="adjustNote" maxlength="240" placeholder="سبب التعديل">
-            <div class="form-actions"><button class="primary" type="submit">تأكيد الحركة</button></div>
-          </form>
+
+          <section id="adminTabFinance" class="admin-tab-panel" data-admin-panel="finance" role="tabpanel" hidden>
+            <div class="performance-grid admin-summary-grid">
+              <div class="performance-card"><span>إيداعات معلّقة</span><strong id="adminPendingDeposits">—</strong></div>
+              <div class="performance-card"><span>سحوبات معلّقة</span><strong id="adminPendingWithdrawals">—</strong></div>
+            </div>
+            <section class="subpanel admin-compact-card">
+              <h3>طلبات الإيداع والسحب المعلّقة</h3>
+              <div id="adminFinanceRequests" class="muted">جارٍ تحميل الطلبات...</div>
+            </section>
+          </section>
+
+          <section id="adminTabUsers" class="admin-tab-panel" data-admin-panel="users" role="tabpanel" hidden>
+            <div class="performance-grid admin-summary-grid">
+              <div class="performance-card"><span>إجمالي المستخدمين</span><strong id="adminUsersCount">—</strong></div>
+            </div>
+            <section class="subpanel admin-compact-card">
+              <h3>المستخدمون</h3>
+              <div id="adminUsersList" class="muted">جارٍ تحميل المستخدمين...</div>
+            </section>
+            <section class="subpanel admin-compact-card">
+              <h3>أرصدة المحافظ</h3>
+              <div id="adminWalletList" class="muted">جارٍ تحميل المحافظ...</div>
+              <form id="adjustForm" class="admin-compact-form">
+                <label for="targetWallet">المحفظة</label>
+                <select id="targetWallet" required></select>
+                <label for="adjustType">نوع الحركة</label>
+                <select id="adjustType"><option value="credit">إضافة رصيد</option><option value="debit">خصم رصيد</option></select>
+                <label for="adjustAmount">المبلغ حسب عملة المحفظة</label>
+                <input id="adjustAmount" type="number" min="0.01" step="0.01" required>
+                <label for="adjustNote">ملاحظة الحركة</label>
+                <input id="adjustNote" maxlength="240" placeholder="سبب التعديل">
+                <div class="form-actions"><button class="primary" type="submit">تأكيد الحركة</button></div>
+              </form>
+            </section>
+          </section>
+
+          <section id="adminTabRecords" class="admin-tab-panel" data-admin-panel="records" role="tabpanel" hidden>
+            <section class="subpanel admin-compact-card">
+              <h3>سجل تمويل الاحتياطي</h3>
+              <div id="platformReserveMovements" class="muted">لا توجد حركات مسجلة.</div>
+            </section>
+            <section class="subpanel admin-compact-card">
+              <h3>حركات التسويات</h3>
+              <div id="platformReserveLedger" class="muted">لا توجد تسويات مسجلة.</div>
+            </section>
+          </section>
+
           <div class="hidden" aria-hidden="true">
           <h3 style="margin-top:22px">إدارة أدوات السوق التجريبي</h3>
           <form id="instrumentForm">
@@ -550,11 +604,11 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
             <div class="form-actions"><button type="submit">إضافة أداة</button></div>
           </form>
           <h3 style="margin-top:16px">الأدوات المسجلة</h3><div id="adminMarketInstruments" class="muted">جارٍ تحميل الأدوات...</div><section class="subpanel"><h3>بوتات حركة السوق</h3>
-<p class="muted">توليد حركة سعر تلقائية على الخادم، كل دقيقة، بشكل مستقل عن جلسات المستخدمين.</p>
-<form id="marketBotForm"><label for="botInstrument">الأداة</label><select id="botInstrument" required></select>
-<label for="botVolatility">قوة التذبذب (نقاط أساس)</label><input id="botVolatility" type="number" min="1" max="2000" value="80" required>
-<label for="botDrift">الميل السعري (من -500 إلى 500 نقطة أساس)</label><input id="botDrift" type="number" min="-500" max="500" value="0" required>
-<div class="form-actions"><button type="submit">حفظ وتشغيل البوت</button><button type="button" id="stopBotButton" disabled title="البوت يعمل دائماً">البوت يعمل دائماً</button></div></form><div id="botAdminMessage" class="message" role="status"></div></section>
+          <p class="muted">توليد حركة سعر تلقائية على الخادم، كل دقيقة، بشكل مستقل عن جلسات المستخدمين.</p>
+          <form id="marketBotForm"><label for="botInstrument">الأداة</label><select id="botInstrument" required></select>
+          <label for="botVolatility">قوة التذبذب (نقاط أساس)</label><input id="botVolatility" type="number" min="1" max="2000" value="80" required>
+          <label for="botDrift">الميل السعري (من -500 إلى 500 نقطة أساس)</label><input id="botDrift" type="number" min="-500" max="500" value="0" required>
+          <div class="form-actions"><button type="submit">حفظ وتشغيل البوت</button><button type="button" id="stopBotButton" disabled title="البوت يعمل دائماً">البوت يعمل دائماً</button></div></form><div id="botAdminMessage" class="message" role="status"></div></section>
           <form id="marketPriceForm">
             <label for="priceInstrument">الأداة</label><select id="priceInstrument" required></select>
             <label for="marketPrice">السعر بالدولار</label><input id="marketPrice" type="number" min="0.000001" step="0.000001" required>
@@ -562,26 +616,6 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
           </form>
           <div id="marketAdminMessage" class="message" role="status" aria-live="polite"></div>
           </div>
-          <section class="subpanel" id="exchangeRateAdmin" style="margin-top:22px">
-            <h3>تحديد سعر الصرف</h3>
-            <p class="muted">أدخل السعر المعتمد: كم ليرة تساوي دولاراً واحداً؟</p>
-            <label for="exchangeRateInput">السعر الجديد (ليرة)</label>
-            <input id="exchangeRateInput" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="مثال: 155.00" required>
-            <div class="form-actions"><button class="primary" type="button" id="saveRateButton">اعتماد السعر الآن</button></div>
-            <div id="approvedRate" class="notice" role="status" aria-live="polite">السعر المعتمد حالياً: جارٍ التحميل...</div>
-            <div class="message" id="rateMessage" role="status" aria-live="polite"></div>
-          </section>
-          <section class="subpanel" id="virtualCapitalPanel" style="margin:14px 0">
-            <h3>رأس المال التشغيلي الافتراضي</h3>
-            <p class="muted">سقف داخلي للمحاكاة فقط، وليس رصيداً ممولاً أو قابلاً للسحب، ولا يغيّر أرصدة المستخدمين أو يفعّل التداول الحقيقي.</p>
-            <form id="virtualCapitalForm">
-              <label for="virtualCapitalUsd">السقف بالدولار</label>
-              <input id="virtualCapitalUsd" type="number" min="0" max="10000000000" step="0.01" value="10000000000" required>
-              <div class="form-actions"><button class="primary" id="saveVirtualCapitalButton" type="submit">حفظ السقف الافتراضي</button></div>
-            </form>
-            <div id="virtualCapitalStatus" class="muted" role="status">جارٍ تحميل السقف...</div>
-            <div id="virtualCapitalMessage" class="message" role="status" aria-live="polite"></div>
-          </section>
           <div class="message" id="adminMessage" role="status" aria-live="polite"></div>
         </section>
         </section>
