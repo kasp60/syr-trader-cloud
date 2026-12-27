@@ -13,7 +13,7 @@ const json = (data, status = 200, headers = {}) =>
       "x-content-type-options": "nosniff",
       "x-frame-options": "DENY",
       "referrer-policy": "strict-origin-when-cross-origin",
-      "permissions-policy": "camera=(), microphone=(), geolocation=()",
+      "permissions-policy": "camera=(self), microphone=(), geolocation=()",
       ...headers
     }
   });
