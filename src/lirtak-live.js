@@ -240,7 +240,8 @@ export async function handleLiveMarketRequest(request,env,url) {
       t.exit_price_micro AS exitPriceMicro,t.pnl_cents AS pnlCents,t.open_fee_cents AS openFeeCents,t.close_fee_cents AS closeFeeCents,t.hedge_fee_cents AS hedgeFeeCents,t.opened_at AS openedAt,t.closed_at AS closedAt,i.symbol
       FROM demo_trades t JOIN live_market_instruments i ON i.id=t.instrument_id WHERE t.user_id=? AND t.status='closed' ORDER BY t.closed_at DESC LIMIT 50`).bind(user.id).all();
     const account=await getWalletAccount(env.DB,user.id);
-    return json({ok:true,account,open,history:history.results||[]});
+    const feeTotals=await env.DB.prepare("SELECT COALESCE(SUM(amount_cents),0) AS totalFeesCents FROM lirtak_fee_events").first().catch(()=>({totalFeesCents:0}));
+    return json({ok:true,account,open,history:history.results||[],platformFeeRevenueCents:Number(feeTotals?.totalFeesCents||0)});
   }
   if(url.pathname==="/api/lirtak/order" && request.method==="POST") {
     if(request.headers.get("Origin")!==url.origin) return json({ok:false,error:"طلب غير موثوق"},403);
@@ -333,14 +334,20 @@ export async function handleLiveMarketRequest(request,env,url) {
     const pnl=Number(raw<minPnl?minPnl:raw>maxPnl?maxPnl:raw);
     const wallet=await env.DB.prepare("SELECT w.id FROM wallets w JOIN assets a ON a.id=w.asset_id WHERE w.user_id=? AND a.symbol='USD'").bind(user.id).first();
     if(!wallet) return json({ok:false,error:"محفظة الدولار غير موجودة"},409);
-    const credit=Number(trade.margin_cents)+pnl,now=new Date().toISOString();
+    const grossCredit=Number(trade.margin_cents)+pnl,now=new Date().toISOString();
+    const feeSettings=await env.DB.prepare("SELECT standard_fee_bps AS standardFeeBps FROM lirtak_fee_settings WHERE id=1").first();
+    if(!feeSettings) return json({ok:false,error:"إعدادات الرسوم غير مفعلة؛ طبّق ترحيل قاعدة البيانات 0007"},503);
+    const closeNotional=Number(trade.margin_cents)*Number(trade.leverage),closeFeeRateBps=Number(feeSettings.standardFeeBps);
+    const closeFeeCents=Math.min(grossCredit,Math.ceil(closeNotional*closeFeeRateBps/10000));
+    const credit=grossCredit-closeFeeCents;
     const result=await env.DB.batch([
       env.DB.prepare("UPDATE wallets SET balance_minor=balance_minor+?,updated_at=? WHERE id=? AND balance_minor<=9007199254740991-? AND EXISTS(SELECT 1 FROM demo_trades WHERE id=? AND user_id=? AND status='open')").bind(credit,now,wallet.id,credit,id,user.id),
-      env.DB.prepare("UPDATE demo_trades SET status='closed',closed_at=?,exit_price_micro=?,pnl_cents=? WHERE id=? AND user_id=? AND status='open' AND changes()=1").bind(now,exit,pnl,id,user.id),
-      env.DB.prepare("INSERT INTO ledger_entries(id,wallet_id,entry_type,amount_minor,idempotency_key,created_by,note) SELECT ?,?,'credit',?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),wallet.id,credit,"lirtak-trade:"+id+":settlement",user.id,"تسوية صفقة مغلقة")
+      env.DB.prepare("UPDATE demo_trades SET status='closed',closed_at=?,exit_price_micro=?,pnl_cents=?,close_fee_cents=? WHERE id=? AND user_id=? AND status='open' AND changes()=1").bind(now,exit,pnl,closeFeeCents,id,user.id),
+      env.DB.prepare("INSERT INTO ledger_entries(id,wallet_id,entry_type,amount_minor,idempotency_key,created_by,note) SELECT ?,?,'credit',?,?,?,? WHERE changes()=1 AND ?>0").bind(crypto.randomUUID(),wallet.id,credit,"lirtak-trade:"+id+":settlement",user.id,"تسوية الصفقة بعد خصم رسوم الإغلاق",credit),
+      env.DB.prepare("INSERT INTO lirtak_fee_events(id,user_id,trade_id,fee_type,amount_cents,notional_cents,rate_bps,idempotency_key,created_at) SELECT ?,?,?,'close',?,?,?,?,? WHERE changes()=1 AND ?>0").bind(crypto.randomUUID(),user.id,id,closeFeeCents,closeNotional,closeFeeRateBps,"lirtak-fee:"+id+":close",now,closeFeeCents)
     ]);
     if(!result?.[1]?.meta?.changes) return json({ok:false,error:"تعذر إغلاق الصفقة؛ حدّث القائمة وحاول مجدداً"},409);
-    return json({ok:true,tradeId:id,exitPriceMicro:exit,pnlCents:pnl,creditedCents:credit});
+    return json({ok:true,tradeId:id,exitPriceMicro:exit,pnlCents:pnl,closeFeeCents,creditedCents:credit});
   }
   return json({ok:false,error:"المسار غير موجود"},404);
 }
