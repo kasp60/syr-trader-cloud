@@ -161,7 +161,8 @@ export class MarketStream extends DurableObject{
       const telegram=error?.telegram||null;
       const retryAfter=Number(telegram?.parameters?.retry_after||0);
       state.retryAt=now+Math.max(10,retryAfter)*1000;this.stateDirty=true;
-      const detail={error:error instanceof Error?error.message:String(error),errorCode:Number(telegram?.error_code||0)||null,retryAfter:retryAfter||null};
+      const rawError=error instanceof Error?error.message:String(error),errorCode=Number(telegram?.error_code||0)||null;
+      const detail={error:errorCode?"Telegram API "+errorCode+": "+rawError:rawError,errorCode,retryAfter:retryAfter||null};
       console.error("LIRTAK_TELEGRAM_MARKET_ERROR",JSON.stringify(detail));
       return {ok:false,...detail,retryAt:state.retryAt};
     }
