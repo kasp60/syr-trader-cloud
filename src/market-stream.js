@@ -1,10 +1,11 @@
 import { DurableObject } from "cloudflare:workers";
 import { marketQuote } from "./reserve-risk.js";
+import { normalizeBinanceTicker } from "./market-feed.js";
 
 const PROVIDER_URL="https://biquote.io/api/latest";
-const SYMBOLS=["XAUUSD","XAGUSD","BTCUSD","USOIL"];
+const SYMBOLS=["XAUUSD","XAGUSD","USOIL"];
 const INSTRUMENTS={
-  XAUUSD:{id:"xau-usd"},XAGUSD:{id:"xag-usd"},BTCUSD:{id:"btc-usd"},USOIL:{id:"usoil-usd"}
+  XAUUSD:{id:"xau-usd"},XAGUSD:{id:"xag-usd"},USOIL:{id:"usoil-usd"}
 };
 const POLL_MS=2000,PERSIST_MS=10000,HISTORY_MS=60000,TELEGRAM_EDIT_MS=10000;
 
@@ -32,6 +33,7 @@ export class MarketStream extends DurableObject{
     this.lastHistoryAt=new Map();this.cacheLoaded=false;this.feedState=null;this.telegramState=null;
     this.stateDirty=false;this.forceStateSave=false;this.lastStateSavedAt=0;
     this.telegramDirty=false;this.pollDelayMs=POLL_MS;this.pollInFlight=false;
+    this.binanceSocket=null;this.binanceRetryAt=0;this.binanceRetryMs=POLL_MS;this.lastBinanceMessageAt=0;
   }
   async ensureFeed(){if(await this.ctx.storage.getAlarm()===null)await this.ctx.storage.setAlarm(Date.now()+100);}
   async loadQuoteCache(){
@@ -151,6 +153,47 @@ export class MarketStream extends DurableObject{
       console.error("LIRTAK_TELEGRAM_MARKET_ERROR",error instanceof Error?error.message:String(error));
     }
   }
+  async ensureBinanceStream(){
+    const now=Date.now(),socket=this.binanceSocket;
+    if(socket&&(socket.readyState===WebSocket.OPEN||socket.readyState===WebSocket.CONNECTING)){
+      if(socket.readyState===WebSocket.OPEN&&now-this.lastBinanceMessageAt>15000){
+        try{socket.close(4000,"Binance feed stale");}catch{}
+        this.binanceSocket=null;
+      }else return;
+    }
+    if(now<this.binanceRetryAt)return;
+    try{
+      const next=new WebSocket("wss://stream.binance.com:9443/ws/btcusdt@ticker");
+      this.binanceSocket=next;
+      next.addEventListener("open",()=>{this.binanceRetryMs=POLL_MS;this.lastBinanceMessageAt=Date.now();});
+      next.addEventListener("message",event=>{
+        this.lastBinanceMessageAt=Date.now();
+        this.ctx.waitUntil(this.handleBinanceMessage(event.data).catch(error=>
+          console.error("LIRTAK_BINANCE_MESSAGE_ERROR",String(error))));
+      });
+      next.addEventListener("close",()=>{
+        if(this.binanceSocket===next)this.binanceSocket=null;
+        this.binanceRetryAt=Date.now()+this.binanceRetryMs;
+        this.binanceRetryMs=Math.min(30000,this.binanceRetryMs*2);
+      });
+      next.addEventListener("error",()=>{try{next.close();}catch{}});
+    }catch(error){
+      this.binanceSocket=null;this.binanceRetryAt=now+this.binanceRetryMs;
+      this.binanceRetryMs=Math.min(30000,this.binanceRetryMs*2);
+      console.error("LIRTAK_BINANCE_CONNECT_ERROR",String(error));
+    }
+  }
+  async handleBinanceMessage(data){
+    const raw=typeof data==="string"?data:data instanceof ArrayBuffer?new TextDecoder().decode(data):String(data);
+    const quote=normalizeBinanceTicker(JSON.parse(raw));if(!quote)return;
+    await this.loadQuoteCache();
+    const instrumentId="btc-usd",previous=this.latestQuotes.get(instrumentId);
+    const different=!previous||previous.bidMicro!==quote.bidMicro||previous.askMicro!==quote.askMicro||previous.midMicro!==quote.midMicro;
+    this.latestQuotes.set(instrumentId,quote);
+    await this.persistQuote(instrumentId,quote,Date.now());
+    if(different){this.broadcast({instrumentId,...quote});this.telegramDirty=true;this.stateDirty=true;}
+    if(this.stateDirty)this.feedState.quotes=Object.fromEntries(this.latestQuotes);
+  }
   async pollProvider(){
     if(this.pollInFlight)return;this.pollInFlight=true;
     try{
@@ -178,7 +221,7 @@ export class MarketStream extends DurableObject{
     }finally{this.pollInFlight=false;}
   }
   async alarm(){
-    try{await this.pollProvider();await this.flushTelegram();}
+    try{await this.ensureBinanceStream();await this.pollProvider();await this.flushTelegram();}
     catch(error){console.error("LIRTAK_MARKET_FEED_ERROR",error instanceof Error?error.message:String(error));}
     finally{
       if(this.stateDirty&&this.feedState&&(this.forceStateSave||Date.now()-this.lastStateSavedAt>=PERSIST_MS)){
