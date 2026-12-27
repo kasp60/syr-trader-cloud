@@ -34,7 +34,7 @@ export class MarketStream extends DurableObject{
     this.lastHistoryAt=new Map();this.cacheLoaded=false;this.feedState=null;this.telegramState=null;
     this.stateDirty=false;this.forceStateSave=false;this.lastStateSavedAt=0;
     this.telegramDirty=false;this.pollDelayMs=POLL_MS;this.pollInFlight=false;
-    this.binanceSocket=null;this.binanceRetryAt=0;this.binanceRetryMs=POLL_MS;this.lastBinanceMessageAt=0;this.lastHealthLogAt=0;
+    this.binanceSocket=null;this.binanceRetryAt=0;this.binanceRetryMs=POLL_MS;this.lastBinanceMessageAt=0;this.lastHealthLogAt=0;this.quoteStaleState=new Map();
   }
   async ensureFeed(){const now=Date.now(),alarm=await this.ctx.storage.getAlarm();if(alarm===null||alarm>now+100)await this.ctx.storage.setAlarm(now+100);}
   activeSubscriberCount(){return this.ctx.getWebSockets().filter(socket=>socket.readyState===WebSocket.OPEN).length;}
@@ -232,6 +232,17 @@ export class MarketStream extends DurableObject{
       this.pollDelayMs=POLL_MS;
     }finally{this.pollInFlight=false;}
   }
+  broadcastQuoteStatus(){
+    const now=Date.now();
+    for(const [instrumentId,quote] of this.latestQuotes){
+      const updatedAt=Date.parse(quote.providerTimestamp),ageMs=Number.isFinite(updatedAt)?Math.max(0,now-updatedAt):Number.POSITIVE_INFINITY;
+      const stale=ageMs>15000;
+      if(this.quoteStaleState.get(instrumentId)===stale)continue;
+      this.quoteStaleState.set(instrumentId,stale);
+      const message=JSON.stringify({type:"market_status",instrumentId,stale,ageMs,source:quote.source,updatedAt:quote.providerTimestamp});
+      for(const socket of this.ctx.getWebSockets())try{if(socket.readyState===WebSocket.OPEN)socket.send(message);}catch{}
+    }
+  }
   async alarm(){
     const active=this.activeSubscriberCount()>0;
     try{
@@ -241,6 +252,7 @@ export class MarketStream extends DurableObject{
     }
     catch(error){console.error("LIRTAK_MARKET_FEED_ERROR",error instanceof Error?error.message:String(error));}
     finally{
+      this.broadcastQuoteStatus();
       if(this.stateDirty&&this.feedState&&(this.forceStateSave||Date.now()-this.lastStateSavedAt>=PERSIST_MS)){
         try{
           this.feedState.savedAt=Date.now();
