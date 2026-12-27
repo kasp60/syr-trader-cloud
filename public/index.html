@@ -292,7 +292,20 @@
     #lirtakLiveMarketsFrame{display:block;width:100%;height:1450px;border:0;background:#080d14}
     #tradingWorkspace,#paperMarketPanel{display:none!important}
     @media(max-width:760px){#lirtakLiveMarketsFrame{height:1580px}.lirtak-live-markets-shell{margin-inline:-4px;width:calc(100% + 8px)}}
-</style>
+
+/* Dedicated, full-screen trading page */
+#accountPanel.trading-fullscreen{padding:0!important;border-radius:0!important;border:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
+#accountPanel.trading-fullscreen>h2,#accountPanel.trading-fullscreen>.app-nav{display:none!important}
+#accountPanel.trading-fullscreen>#page-trading{display:block!important;margin:0!important;padding:0!important;width:100%;min-height:calc(100dvh - 78px)}
+#accountPanel.trading-fullscreen>#page-trading>.trade-page-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;margin:0 0 12px;background:linear-gradient(110deg,#101e30,#142b3d);border:1px solid rgba(255,255,255,.09);border-radius:15px}
+.trade-page-top>div{display:grid;gap:3px}.trade-page-top strong{font-size:19px;color:#f3f7fc}.trade-page-kicker{font-size:10px;letter-spacing:1.5px;color:#35e3c1;font-weight:800}.trade-page-live{font-size:11px;color:#35e3a0;white-space:nowrap}
+.trade-back-button{background:rgba(255,255,255,.07)!important;border:1px solid rgba(255,255,255,.12)!important;color:#dce8f5!important;border-radius:10px!important;padding:10px 12px!important;font-size:12px!important;white-space:nowrap}
+.other-markets-link{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 15px;margin:0 0 12px;border:1px solid rgba(53,227,193,.2);border-radius:12px;background:rgba(40,217,176,.055);color:#dce8f5;text-decoration:none;font-size:13px}.other-markets-link span{color:#35e3c1;font-weight:800;white-space:nowrap}
+#accountPanel.trading-fullscreen #tradingWorkspace{margin-top:0!important;padding:12px!important;border-radius:15px!important;background:rgba(10,19,31,.96)!important}
+#accountPanel.trading-fullscreen #tradingWorkspace>h3{font-size:18px;margin:0 0 5px}
+@media(max-width:760px){#accountPanel.trading-fullscreen{padding:0!important}#accountPanel.trading-fullscreen>#page-trading{min-height:calc(100dvh - 72px)}#accountPanel.trading-fullscreen>#page-trading>.trade-page-top{padding:11px 10px;margin-bottom:9px}.trade-page-top strong{font-size:16px}.trade-back-button{padding:9px!important;font-size:11px!important}.other-markets-link{padding:11px;font-size:12px}#accountPanel.trading-fullscreen #tradingWorkspace{padding:9px!important}}
+
+  </style>
 </head>
 <body>
   <div id="pullRefreshIndicator" role="status" aria-live="polite">جاري تحديث البيانات...</div>
@@ -383,9 +396,8 @@
         <div class="message" id="accountMessage" role="status" aria-live="polite"></div>
         </section>
         <section id="page-trading" class="app-page">
-          <section class="lirtak-live-markets-shell" aria-label="أسواق ليرتك">
-            <iframe id="lirtakLiveMarketsFrame" src="/markets.html" title="تداول الذهب والفضة والبيتكوين داخل ليرتك" loading="eager" referrerpolicy="same-origin"></iframe>
-          </section>
+          <div class="trade-page-top"><button type="button" id="leaveTradingPage" class="trade-back-button">← العودة إلى الرئيسية</button><div><span class="trade-page-kicker">LIRTAK MARKETS</span><strong>منصة التداول</strong></div><span class="trade-page-live">● السوق</span></div>
+          <a class="other-markets-link" href="/markets.html">أسواق الذهب والفضة والبيتكوين <span>فتح الأسواق ←</span></a>
         <section id="tradingWorkspace" class="subpanel trade-workspace">
           <h3>التداول بالليرة</h3>
           <p class="muted">تداول الدولار مقابل الليرة ضمن سوق المنصة، مع عرض الأسعار ومؤشرات السوق ومتابعة صفقاتك من مكان واحد.</p>
@@ -1249,7 +1261,7 @@
     }catch(error){$("chartUpdated").textContent=error.message;}
     finally{tradingChartRefreshBusy=false;}
   };
-  document.querySelectorAll("[data-app-page]").forEach(button=>button.addEventListener("click",()=>{const page=button.dataset.appPage;document.querySelectorAll(".app-page").forEach(section=>section.classList.toggle("active",section.id==="page-"+page));document.querySelectorAll("[data-app-page]").forEach(item=>{if(item===button)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current");});if(page==="trading"){loadPaperMarket();loadPaperHistory();loadTradingChart();}if(page==="wallet"){loadLedger();loadFinanceRequests();}if(page==="admin"&&window.__syrIsAdmin){loadAdminUsers();loadAdminWallets();loadAdminMarketInstruments();loadAdminFinanceRequests();loadPlatformReserve();loadMarketPriceBand();}}));
+  document.querySelectorAll("[data-app-page]").forEach(button=>button.addEventListener("click",()=>{const page=button.dataset.appPage;document.querySelectorAll(".app-page").forEach(section=>section.classList.toggle("active",section.id==="page-"+page));document.querySelectorAll("[data-app-page]").forEach(item=>{if(item===button)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current");});$("accountPanel").classList.toggle("trading-fullscreen",page==="trading");if(page==="trading"){loadPaperMarket();loadPaperHistory();loadTradingChart();window.scrollTo({top:0,behavior:"instant"});}else if(page==="wallet"){loadLedger();loadFinanceRequests();}else if(page==="admin"&&window.__syrIsAdmin){loadAdminUsers();loadAdminWallets();loadAdminMarketInstruments();loadAdminFinanceRequests();loadPlatformReserve();loadMarketPriceBand();}}));
   const updateAdminDailyEvent=()=>{
     if(!window.__syrIsAdmin)return;
     const status=$("adminDailyEventStatus"),time=$("adminDailyEventTime"),countdown=$("adminDailyEventCountdown");
@@ -1284,6 +1296,7 @@
   $("quickDeposit")?.addEventListener("click",()=>{document.querySelector('[data-app-page="wallet"]').click();$("depositAmount")?.focus();});
   $("quickWithdraw")?.addEventListener("click",()=>{document.querySelector('[data-app-page="wallet"]').click();$("withdrawAmount")?.focus();});
   $("quickTrade")?.addEventListener("click",()=>document.querySelector('[data-app-page="trading"]').click());
+  $("leaveTradingPage")?.addEventListener("click",()=>document.querySelector('[data-app-page="dashboard"]').click());
   document.querySelectorAll("[data-trade-tab]").forEach(button=>button.addEventListener("click",()=>{const v=button.dataset.tradeTab;document.querySelectorAll("[data-trade-tab]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));$("tradeTerminalView").classList.toggle("active",v==="terminal");$("tradePositionsView").classList.toggle("active",v==="positions");}));
   document.querySelectorAll("[data-chart-range]").forEach(button=>button.addEventListener("click",()=>{chartRangeMs=({"1m":60000,"5m":300000,"15m":900000,"1h":3600000,"1d":86400000})[button.dataset.chartRange]||60000;document.querySelectorAll("[data-chart-range]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));drawMarketChart(latestChartPoints);}));
   document.querySelectorAll("[data-chart-count]").forEach(button=>button.addEventListener("click",()=>{chartVisibleCount=Number(button.dataset.chartCount)||60;document.querySelectorAll("[data-chart-count]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));drawMarketChart(latestChartPoints);}));
