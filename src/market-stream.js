@@ -7,7 +7,7 @@ const SYMBOLS=["XAUUSD","XAGUSD","USOIL"];
 const INSTRUMENTS={
   XAUUSD:{id:"xau-usd"},XAGUSD:{id:"xag-usd"},USOIL:{id:"usoil-usd"}
 };
-const POLL_MS=2000,IDLE_POLL_MS=10000,PERSIST_MS=10000,HISTORY_MS=60000,TELEGRAM_EDIT_MS=15000;
+const POLL_MS=2000,IDLE_POLL_MS=10000,PERSIST_MS=10000,HISTORY_MS=60000,TELEGRAM_SEND_CHECK_MS=15000;
 
 function normalizeTicks(payload){
   const source=payload?.items??payload?.ticks??payload?.data??payload;
@@ -45,7 +45,7 @@ export class MarketStream extends DurableObject{
   async loadQuoteCache(){
     if(this.cacheLoaded)return;
     this.feedState=await this.ctx.storage.get("marketFeedState")||{
-      quotes:{},lastPersistAt:{},lastHistoryAt:{},savedAt:0,telegram:{chatId:"",messageId:0,text:"",lastEditAt:0,retryAt:0}
+      quotes:{},lastPersistAt:{},lastHistoryAt:{},savedAt:0,telegram:{chatId:"",messageId:0,text:"",lastSentAt:0,retryAt:0}
     };
     this.lastStateSavedAt=Number(this.feedState.savedAt||0);
     for(const [id,quote] of Object.entries(this.feedState.quotes||{}))this.latestQuotes.set(id,quote);
@@ -102,7 +102,7 @@ export class MarketStream extends DurableObject{
   async loadTelegramState(){
     await this.loadQuoteCache();
     if(!this.telegramState)this.telegramState=this.feedState.telegram||
-      (this.feedState.telegram={chatId:"",messageId:0,text:"",lastEditAt:0,retryAt:0});
+      (this.feedState.telegram={chatId:"",messageId:0,text:"",lastSentAt:0,retryAt:0});
     return this.telegramState;
   }
   telegramText(now=Date.now()){
@@ -133,41 +133,27 @@ export class MarketStream extends DurableObject{
     if(!bypassRetry&&now<Number(state.retryAt||0))return {ok:false,error:"Telegram rate-limit backoff is active",retryAt:state.retryAt};
     const text=this.telegramText(now);
     if(state.messageId&&text===state.text&&!force){this.telegramDirty=false;return {ok:true,skipped:"unchanged",messageId:state.messageId};}
-    if(state.messageId&&!force&&now-Number(state.lastEditAt||0)<TELEGRAM_EDIT_MS)return {ok:true,skipped:"edit-throttled",messageId:state.messageId};
     try{
-      let method=state.messageId?"editMessageText":"sendMessage";
-      let result=await this.telegramCall(method,state.messageId
-        ?{chat_id:chatId,message_id:state.messageId,text,parse_mode:"HTML",disable_web_page_preview:true}
-        :{chat_id:chatId,text,parse_mode:"HTML",disable_web_page_preview:true});
-      let editFailure=null;
-      // Any real edit failure falls back to a fresh channel post. Telegram's
-      // "message is not modified" response is the only benign no-op.
-      if(!result.ok&&method==="editMessageText"&&!/message is not modified/i.test(String(result.description||""))){
-        editFailure=result;
-        method="sendMessage";
-        result=await this.telegramCall(method,{chat_id:chatId,text,parse_mode:"HTML",disable_web_page_preview:true});
-      }
-      if(!result.ok&&!String(result.description||"").toLowerCase().includes("message is not modified"))
-        throw Object.assign(new Error(result.description||"Telegram "+method+" failed"),{telegram:result,editTelegram:editFailure});
-      if(method==="sendMessage"){
-        if(!result.result?.message_id)throw Object.assign(new Error("Telegram send succeeded without message_id"),{telegram:result});
-        state.messageId=Number(result.result.message_id);
-        try{
-          const pin=await this.telegramCall("pinChatMessage",{chat_id:chatId,message_id:state.messageId,disable_notification:true});
-          if(!pin.ok)console.error("LIRTAK_TELEGRAM_PIN_ERROR",pin.description||"pin failed");
-        }catch(error){console.error("LIRTAK_TELEGRAM_PIN_ERROR",String(error));}
-      }
-      state.text=text;state.lastEditAt=now;state.retryAt=0;this.stateDirty=true;this.telegramDirty=false;
+      // Every changed market update is published as a new channel message.
+      // Never edit or pin prior posts; keep their history visible in the channel.
+      const result=await this.telegramCall("sendMessage",{
+        chat_id:chatId,text,parse_mode:"HTML",disable_web_page_preview:true
+      });
+      if(!result.ok)throw Object.assign(new Error(result.description||"Telegram sendMessage failed"),{telegram:result});
+      if(!result.result?.message_id)
+        throw Object.assign(new Error("Telegram send succeeded without message_id"),{telegram:result});
+      state.messageId=Number(result.result.message_id);
+      state.text=text;state.lastSentAt=now;state.retryAt=0;this.stateDirty=true;this.telegramDirty=false;
       this.forceStateSave=true;
-      return {ok:true,method,messageId:state.messageId,telegram:result,editTelegram:editFailure};
+      return {ok:true,method:"sendMessage",messageId:state.messageId,telegram:result};
     }catch(error){
-      const telegram=error?.telegram||null,editTelegram=error?.editTelegram||null;
-      const retryAfter=Number(telegram?.parameters?.retry_after||editTelegram?.parameters?.retry_after||0);
+      const telegram=error?.telegram||null;
+      const retryAfter=Number(telegram?.parameters?.retry_after||0);
       state.retryAt=now+Math.max(10,retryAfter)*1000;this.stateDirty=true;
       const rawError=error instanceof Error?error.message:String(error),errorCode=Number(telegram?.error_code||0)||null;
       const detail={error:errorCode?"Telegram API "+errorCode+": "+rawError:rawError,errorCode,retryAfter:retryAfter||null};
       console.error("LIRTAK_TELEGRAM_MARKET_ERROR",JSON.stringify(detail));
-      return {ok:false,...detail,telegram,editTelegram,retryAt:state.retryAt};
+      return {ok:false,...detail,telegram,retryAt:state.retryAt};
     }
   }
   async ensureBybitStream(){
@@ -324,7 +310,7 @@ export class MarketStream extends DurableObject{
       // Keep Telegram delivery checks independent from provider retry/backoff.
       // A provider 429 may defer the next poll, but must not defer Telegram flushing.
       const providerDelay=Math.max(0,this.nextProviderPollAt-Date.now());
-      const nextDelay=Math.max(1000,Math.min(providerDelay|| (active?POLL_MS:IDLE_POLL_MS),TELEGRAM_EDIT_MS));
+      const nextDelay=Math.max(1000,Math.min(providerDelay|| (active?POLL_MS:IDLE_POLL_MS),TELEGRAM_SEND_CHECK_MS));
       await this.ctx.storage.setAlarm(Date.now()+nextDelay);
     }
   }
