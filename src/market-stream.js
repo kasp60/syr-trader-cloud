@@ -1,69 +1,212 @@
 import { DurableObject } from "cloudflare:workers";
 import { marketQuote } from "./reserve-risk.js";
 
-export class MarketStream extends DurableObject {
-  async fetch(request) {
-    const url = new URL(request.url);
+const PROVIDER_URL="https://biquote.io/api/latest";
+const SYMBOLS=["XAUUSD","XAGUSD","BTCUSD","USOIL"];
+const INSTRUMENTS={
+  XAUUSD:{id:"xau-usd"},XAGUSD:{id:"xag-usd"},BTCUSD:{id:"btc-usd"},USOIL:{id:"usoil-usd"}
+};
+const POLL_MS=2000,PERSIST_MS=10000,HISTORY_MS=60000,TELEGRAM_EDIT_MS=10000;
 
-    if (request.method === "GET" && request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
-      if (request.method !== "GET" || request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
-        return new Response("WebSocket upgrade required", { status: 426 });
-      }
-      const pair = new WebSocketPair();
-      const [client, server] = Object.values(pair);
-      this.ctx.acceptWebSocket(server);
-      return new Response(null, { status: 101, webSocket: client });
-    }
+function normalizeTicks(payload){
+  const source=payload?.items??payload?.ticks??payload?.data??payload;
+  if(Array.isArray(source))return source.filter(t=>t&&typeof t==="object");
+  if(!source||typeof source!=="object")return [];
+  return Object.entries(source).filter(([,v])=>v&&typeof v==="object"&&!Array.isArray(v))
+    .map(([key,v])=>({...v,symbol:v.symbol??key}));
+}
+function validTick(tick,now=Date.now()){
+  const bid=Number(tick?.bid),ask=Number(tick?.ask),mid=Number(tick?.mid);
+  const providerAt=Date.parse(String(tick?.timestamp||tick?.lastQuoteAt||""));
+  if(!Number.isFinite(bid)||!Number.isFinite(ask)||!Number.isFinite(mid)||bid<=0||ask<bid||mid<=0||
+    !Number.isFinite(providerAt)||providerAt>now+30000)return null;
+  const bidMicro=Math.round(bid*1e6),askMicro=Math.round(ask*1e6),midMicro=Math.round(mid*1e6);
+  if(![bidMicro,askMicro,midMicro].every(Number.isSafeInteger)||bidMicro<=0||askMicro<bidMicro||midMicro<=0)return null;
+  return {bidMicro,askMicro,midMicro,providerTimestamp:new Date(providerAt).toISOString(),
+    source:String(tick.marketState||"").toLowerCase()==="closed"||tick.stale===true?"biquote_closed":"biquote"};
+}
 
-    if (url.pathname === "/publish" && request.method === "POST") {
-      let update;
-      try { update = await request.json(); } catch {
-        return new Response("Invalid JSON", { status: 400 });
-      }
-      const instrumentId = String(update?.instrumentId || "");
-      const priceMicro = Number(update?.priceMicro);
-      const updatedAt = String(update?.updatedAt || "");
-      if (!instrumentId || instrumentId.length > 80 || !Number.isSafeInteger(priceMicro) ||
-          priceMicro <= 0 || !Number.isFinite(Date.parse(updatedAt))) {
-        return new Response("Invalid market update", { status: 400 });
-      }
-      const message = JSON.stringify({
-        type: "market_price", instrumentId, priceMicro, updatedAt,
-        bidPriceMicro: Number(marketQuote(priceMicro, "bid")),
-        askPriceMicro: Number(marketQuote(priceMicro, "ask"))
+export class MarketStream extends DurableObject{
+  constructor(ctx,env){
+    super(ctx,env);this.env=env;this.latestQuotes=new Map();this.lastPersistAt=new Map();
+    this.lastHistoryAt=new Map();this.cacheLoaded=false;this.feedState=null;this.telegramState=null;
+    this.stateDirty=false;this.telegramDirty=false;this.pollDelayMs=POLL_MS;this.pollInFlight=false;
+  }
+  async ensureFeed(){if(await this.ctx.storage.getAlarm()===null)await this.ctx.storage.setAlarm(Date.now()+100);}
+  async loadQuoteCache(){
+    if(this.cacheLoaded)return;
+    this.feedState=await this.ctx.storage.get("marketFeedState")||{
+      quotes:{},lastPersistAt:{},lastHistoryAt:{},telegram:{chatId:"",messageId:0,text:"",lastEditAt:0,retryAt:0}
+    };
+    for(const [id,quote] of Object.entries(this.feedState.quotes||{}))this.latestQuotes.set(id,quote);
+    for(const [id,at] of Object.entries(this.feedState.lastPersistAt||{}))this.lastPersistAt.set(id,Number(at)||0);
+    for(const [id,at] of Object.entries(this.feedState.lastHistoryAt||{}))this.lastHistoryAt.set(id,Number(at)||0);
+    if(this.latestQuotes.size===0&&this.env.DB){
+      const rows=await this.env.DB.prepare(`SELECT instrument_id AS instrumentId,bid_micro AS bidMicro,ask_micro AS askMicro,
+        mid_micro AS midMicro,provider_timestamp AS providerTimestamp,received_at AS receivedAt,source
+        FROM live_market_quotes WHERE instrument_id IN ('xau-usd','xag-usd','btc-usd','usoil-usd')`).all();
+      for(const row of rows.results||[])this.latestQuotes.set(row.instrumentId,{
+        bidMicro:Number(row.bidMicro),askMicro:Number(row.askMicro),midMicro:Number(row.midMicro),
+        providerTimestamp:row.providerTimestamp,receivedAt:row.receivedAt,source:row.source
       });
-      let sent = 0;
-      for (const socket of this.ctx.getWebSockets()) {
-        try {
-          if (socket.readyState === WebSocket.OPEN) {
-            socket.send(message);
-            sent++;
-          }
-        } catch {
-          try { socket.close(1011, "Broadcast failed"); } catch {}
-        }
+      this.feedState.quotes=Object.fromEntries(this.latestQuotes);
+      this.stateDirty=true;
+    }
+    this.cacheLoaded=true;
+  }
+  broadcast(update){
+    const message=JSON.stringify({type:"market_price",instrumentId:update.instrumentId,priceMicro:update.midMicro,
+      bidPriceMicro:update.bidMicro,askPriceMicro:update.askMicro,updatedAt:update.providerTimestamp});
+    let sent=0;
+    for(const socket of this.ctx.getWebSockets()){
+      try{if(socket.readyState===WebSocket.OPEN){socket.send(message);sent++;}}
+      catch{try{socket.close(1011,"Broadcast failed");}catch{}}
+    }
+    return sent;
+  }
+  async persistQuote(instrumentId,quote,now){
+    if(!this.env.DB)return;
+    if(now-(this.lastPersistAt.get(instrumentId)||0)<PERSIST_MS)return false;
+    this.lastPersistAt.set(instrumentId,now);
+    this.feedState.lastPersistAt[instrumentId]=now;
+    this.stateDirty=true;
+    const receivedAt=new Date(now).toISOString();
+    const statements=[this.env.DB.prepare(`INSERT INTO live_market_quotes(instrument_id,bid_micro,ask_micro,mid_micro,provider_timestamp,received_at,source)
+      VALUES(?,?,?,?,?,?,?) ON CONFLICT(instrument_id) DO UPDATE SET bid_micro=excluded.bid_micro,ask_micro=excluded.ask_micro,
+      mid_micro=excluded.mid_micro,provider_timestamp=excluded.provider_timestamp,received_at=excluded.received_at,source=excluded.source
+      WHERE excluded.provider_timestamp>=live_market_quotes.provider_timestamp`)
+      .bind(instrumentId,quote.bidMicro,quote.askMicro,quote.midMicro,quote.providerTimestamp,receivedAt,quote.source)];
+    if(now-(this.lastHistoryAt.get(instrumentId)||0)>=HISTORY_MS){
+      statements.push(this.env.DB.prepare(`INSERT INTO live_market_history(id,instrument_id,bid_micro,ask_micro,mid_micro,provider_timestamp,received_at)
+        VALUES(?,?,?,?,?,?,?)`).bind(crypto.randomUUID(),instrumentId,quote.bidMicro,quote.askMicro,quote.midMicro,quote.providerTimestamp,receivedAt));
+      this.lastHistoryAt.set(instrumentId,now);
+      this.feedState.lastHistoryAt[instrumentId]=now;
+      this.stateDirty=true;
+    }
+    try{await this.env.DB.batch(statements);return true;}
+    catch(error){
+      this.lastPersistAt.set(instrumentId,0);this.feedState.lastPersistAt[instrumentId]=0;
+      console.error("LIRTAK_MARKET_PERSIST_ERROR",instrumentId,String(error));return false;
+    }
+  }
+  async loadTelegramState(){
+    await this.loadQuoteCache();
+    if(!this.telegramState)this.telegramState=this.feedState.telegram||
+      (this.feedState.telegram={chatId:"",messageId:0,text:"",lastEditAt:0,retryAt:0});
+    return this.telegramState;
+  }
+  telegramText(){
+    const specs=[["xau-usd","🟡 الذهب (XAU/USD)",2],["xag-usd","⚪ الفضة (XAG/USD)",3],
+      ["btc-usd","🟠 البيتكوين (BTC/USD)",2],["usoil-usd","🛢️ النفط الخام (USOIL/USD)",2]];
+    const lines=["📊 أسعار الأسواق العالمية | LIRTAK","━━━━━━━━━━━━━━"];
+    for(const [id,label,digits] of specs){
+      const value=Number(this.latestQuotes.get(id)?.midMicro||0);
+      lines.push(label,value>0?(value/1e6).toLocaleString("en-US",{minimumFractionDigits:digits,maximumFractionDigits:digits}):"—","");
+    }
+    lines.push("━━━━━━━━━━━━━━",'📲 <a href="https://t.me/syriatrader_app">قناة ليرتك</a>');
+    return lines.join("\n");
+  }
+  async telegramCall(method,payload){
+    const token=String(this.env.TELEGRAM_BOT_TOKEN||"").trim();
+    if(!token)throw new Error("Telegram bot token missing");
+    const response=await fetch(`https://api.telegram.org/bot${token}/${method}`,{
+      method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(10000)
+    });
+    return response.json();
+  }
+  async flushTelegram(){
+    const chatId=String(this.env.TELEGRAM_CHANNEL_ID||"").trim();
+    if(!chatId||this.latestQuotes.size===0)return;
+    const state=await this.loadTelegramState(),now=Date.now();
+    if(state.chatId!==chatId){Object.assign(state,{chatId,messageId:0,text:"",lastEditAt:0,retryAt:0});}
+    if(now<Number(state.retryAt||0))return;
+    const text=this.telegramText();
+    if(state.messageId&&text===state.text){this.telegramDirty=false;return;}
+    if(state.messageId&&now-Number(state.lastEditAt||0)<TELEGRAM_EDIT_MS)return;
+    try{
+      if(!state.messageId){
+        const sent=await this.telegramCall("sendMessage",{chat_id:chatId,text,parse_mode:"HTML",disable_web_page_preview:true});
+        if(!sent.ok||!sent.result?.message_id)throw Object.assign(new Error(sent.description||"Telegram send failed"),{telegram:sent});
+        state.messageId=Number(sent.result.message_id);state.text=text;state.lastEditAt=now;
+        try{
+          const pin=await this.telegramCall("pinChatMessage",{chat_id:chatId,message_id:state.messageId,disable_notification:true});
+          if(!pin.ok)console.error("LIRTAK_TELEGRAM_PIN_ERROR",pin.description||"pin failed");
+        }catch(error){console.error("LIRTAK_TELEGRAM_PIN_ERROR",String(error));}
+      }else{
+        const edited=await this.telegramCall("editMessageText",{chat_id:chatId,message_id:state.messageId,text,
+          parse_mode:"HTML",disable_web_page_preview:true});
+        if(!edited.ok&&!String(edited.description||"").toLowerCase().includes("message is not modified")){
+          if(Number(edited.error_code)===400&&/message to edit not found|message_id_invalid/i.test(String(edited.description||""))){
+            state.messageId=0;state.text="";
+          }else throw Object.assign(new Error(edited.description||"Telegram edit failed"),{telegram:edited});
+        }else{state.text=text;state.lastEditAt=now;}
       }
-      return Response.json({ ok: true, sent });
-    }
-
-    return new Response("Not found", { status: 404 });
-  }
-
-  webSocketMessage(socket, message) {
-    if (message === "ping") socket.send("pong");
-    else socket.close(1008, "Unsupported message");
-  }
-
-  webSocketClose(socket, code, reason) {
-    if (code === 1006) return;
-    if (code >= 1000 && code < 5000 && ![1004, 1005, 1015].includes(code)) {
-      socket.close(code, reason);
-    } else {
-      socket.close();
+      state.retryAt=0;this.stateDirty=true;this.telegramDirty=false;
+    }catch(error){
+      const retryAfter=Number(error?.telegram?.parameters?.retry_after||0);
+      state.retryAt=now+Math.max(10,retryAfter)*1000;this.stateDirty=true;
+      console.error("LIRTAK_TELEGRAM_MARKET_ERROR",error instanceof Error?error.message:String(error));
     }
   }
-
-  webSocketError(socket) {
-    try { socket.close(1011, "WebSocket error"); } catch {}
+  async pollProvider(){
+    if(this.pollInFlight)return;this.pollInFlight=true;
+    try{
+      await this.loadQuoteCache();
+      const url=new URL(PROVIDER_URL);for(const symbol of SYMBOLS)url.searchParams.append("symbols",symbol);
+      const response=await fetch(url,{headers:{accept:"application/json"},signal:AbortSignal.timeout(10000)});
+      if(!response.ok){
+        const retryAfter=Number(response.headers.get("retry-after")||0);
+        this.pollDelayMs=response.status===429?Math.max(POLL_MS,retryAfter*1000):Math.min(30000,Math.max(POLL_MS,this.pollDelayMs*2));
+        throw new Error("Biquote HTTP "+response.status);
+      }
+      const ticks=normalizeTicks(await response.json()),bySymbol=new Map(ticks.map(t=>[String(t.symbol||"").toUpperCase(),t]));
+      const now=Date.now();let changed=false;
+      for(const symbol of SYMBOLS){
+        const instrument=INSTRUMENTS[symbol],quote=validTick(bySymbol.get(symbol),now);if(!quote)continue;
+        const previous=this.latestQuotes.get(instrument.id);
+        const different=!previous||previous.bidMicro!==quote.bidMicro||previous.askMicro!==quote.askMicro||previous.midMicro!==quote.midMicro;
+        this.latestQuotes.set(instrument.id,quote);
+        await this.persistQuote(instrument.id,quote,now);
+        if(different){this.broadcast({instrumentId:instrument.id,...quote});changed=true;this.stateDirty=true;}
+      }
+      if(changed)this.telegramDirty=true;
+      if(this.stateDirty)this.feedState.quotes=Object.fromEntries(this.latestQuotes);
+      this.pollDelayMs=POLL_MS;
+    }finally{this.pollInFlight=false;}
   }
+  async alarm(){
+    try{await this.pollProvider();await this.flushTelegram();}
+    catch(error){console.error("LIRTAK_MARKET_FEED_ERROR",error instanceof Error?error.message:String(error));}
+    finally{
+      if(this.stateDirty&&this.feedState){
+        try{await this.ctx.storage.put("marketFeedState",this.feedState);this.stateDirty=false;}
+        catch(error){console.error("LIRTAK_MARKET_STATE_SAVE_ERROR",String(error));}
+      }
+      await this.ctx.storage.setAlarm(Date.now()+Math.max(POLL_MS,Math.min(60000,Number(this.pollDelayMs||POLL_MS))));
+    }
+  }
+  async fetch(request){
+    const url=new URL(request.url);
+    if(url.pathname==="/start-feed"&&request.method==="POST"){await this.ensureFeed();return Response.json({ok:true,nextPollMs:POLL_MS});}
+    if(request.method==="GET"&&request.headers.get("Upgrade")?.toLowerCase()==="websocket"){
+      await this.ensureFeed();const pair=new WebSocketPair(),[client,server]=Object.values(pair);
+      this.ctx.acceptWebSocket(server);return new Response(null,{status:101,webSocket:client});
+    }
+    if(url.pathname==="/publish"&&request.method==="POST"){
+      let update;try{update=await request.json();}catch{return new Response("Invalid JSON",{status:400});}
+      const instrumentId=String(update?.instrumentId||""),priceMicro=Number(update?.priceMicro),updatedAt=String(update?.updatedAt||"");
+      if(!instrumentId||instrumentId.length>80||!Number.isSafeInteger(priceMicro)||priceMicro<=0||!Number.isFinite(Date.parse(updatedAt)))
+        return new Response("Invalid market update",{status:400});
+      this.broadcast({instrumentId,midMicro:priceMicro,providerTimestamp:updatedAt,
+        bidMicro:Number(marketQuote(priceMicro,"bid")),askMicro:Number(marketQuote(priceMicro,"ask"))});
+      return Response.json({ok:true});
+    }
+    return new Response("Not found",{status:404});
+  }
+  webSocketMessage(socket,message){if(message==="ping")socket.send("pong");else socket.close(1008,"Unsupported message");}
+  webSocketClose(socket,code,reason){
+    if(code===1006)return;
+    if(code>=1000&&code<5000&&![1004,1005,1015].includes(code))socket.close(code,reason);else socket.close();
+  }
+  webSocketError(socket){try{socket.close(1011,"WebSocket error");}catch{}}
 }

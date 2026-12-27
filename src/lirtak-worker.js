@@ -1,5 +1,5 @@
 import legacy from "./index.js";
-import { handleLiveMarketRequest, refreshLiveQuotes, collectLirtakHedgeHoldingFees } from "./lirtak-live.js";
+import { handleLiveMarketRequest, collectLirtakHedgeHoldingFees } from "./lirtak-live.js";
 import { handleLirtakTreasuryStatus } from "./lirtak-treasury-status.js";
 import { handleLirtakLiveEngine } from "./lirtak-live-engine.js";
 import { handleLirtakVirtualCapital } from "./lirtak-virtual-capital.js";
@@ -45,7 +45,12 @@ export default {
   },
   async scheduled(controller, env, ctx) {
     if (legacy.scheduled) ctx.waitUntil(Promise.resolve(legacy.scheduled(controller,env,ctx)));
-    ctx.waitUntil(refreshLiveQuotes(env).then(stats=>console.log("LIRTAK_LIVE_QUOTES",stats)).catch(error=>console.error("LIRTAK_LIVE_FEED_ERROR",String(error))));
+    if (env.MARKET_STREAM) {
+      const id=env.MARKET_STREAM.idFromName("market");
+      ctx.waitUntil(env.MARKET_STREAM.get(id).fetch("https://market-stream.internal/start-feed",{method:"POST"})
+        .then(response=>{if(!response.ok)throw new Error("market feed start failed: "+response.status);})
+        .catch(error=>console.error("LIRTAK_MARKET_FEED_START_ERROR",String(error))));
+    }
     ctx.waitUntil(collectLirtakHedgeHoldingFees(env).then(stats=>console.log("LIRTAK_HEDGE_FEES",stats)).catch(error=>console.error("LIRTAK_HEDGE_FEES_ERROR",String(error))));
   }
 };
