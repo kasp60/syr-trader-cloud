@@ -323,6 +323,8 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     .admin-compact-card{margin:0!important;padding:14px!important;min-width:0}
     .admin-compact-card h3{margin:0 0 12px!important;font-size:15px}
     .admin-compact-form{display:grid;grid-template-columns:1fr;gap:7px}
+    .admin-capital-inline{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+    .admin-capital-inline h3{margin:0 0 10px;font-size:14px}
     .admin-compact-form label{margin-top:3px}
     .admin-confirm-line{display:flex;align-items:center;gap:8px;font-size:12px}
     .admin-summary-grid{margin:0 0 10px!important;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -535,9 +537,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
                 <div class="form-actions"><button class="primary" type="submit">إضافة إلى الاحتياطي</button></div>
               </form>
               <div id="platformReserveMessage" class="message" role="status"></div>
-            </section>
-
-            <section class="subpanel admin-compact-card" id="virtualCapitalPanel">
+              <div id="virtualCapitalPanel" class="admin-capital-inline">
               <h3>رأس المال التشغيلي</h3>
               <form id="virtualCapitalForm" class="admin-compact-form">
                 <label for="virtualCapitalUsd">السقف بالدولار</label>
@@ -546,7 +546,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
               </form>
               <div id="virtualCapitalStatus" class="muted" role="status">جارٍ تحميل رأس المال...</div>
               <div id="virtualCapitalMessage" class="message" role="status" aria-live="polite"></div>
-            </section>
+              </div>
           </section>
 
           <section id="adminTabFinance" class="admin-tab-panel" data-admin-panel="finance" role="tabpanel" hidden>
@@ -911,8 +911,8 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     container.replaceChildren();
     try {
       const data = await api("/api/admin/users", { headers: {} });
-      if($("adminUsersCount"))$("adminUsersCount").textContent=String((data.users||[]).length);
       const uniqueUsers = [...new Map((data.users || []).filter(account => account && account.id).map(account => [String(account.id), account])).values()];
+      if($("adminUsersCount"))$("adminUsersCount").textContent=String(uniqueUsers.length);
       if (!uniqueUsers.length) { container.textContent = "لا يوجد مستخدمون."; return; }
       uniqueUsers.forEach((account) => {
         const row = document.createElement("div");
