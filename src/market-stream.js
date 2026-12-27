@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { marketQuote } from "./reserve-risk.js";
-import { normalizeBinanceTicker } from "./market-feed.js";
+import { normalizeBinanceTicker, isFreshProviderTimestamp, isPlausibleQuoteMove } from "./market-feed.js";
 
 const PROVIDER_URL="https://biquote.io/api/latest";
 const SYMBOLS=["XAUUSD","XAGUSD","USOIL"];
@@ -20,18 +20,13 @@ function validTick(tick,now=Date.now()){
   const bid=Number(tick?.bid),ask=Number(tick?.ask),mid=Number(tick?.mid);
   const providerAt=Date.parse(String(tick?.timestamp||tick?.lastQuoteAt||""));
   if(!Number.isFinite(bid)||!Number.isFinite(ask)||!Number.isFinite(mid)||bid<=0||ask<bid||mid<=0||
-    !Number.isFinite(providerAt)||providerAt>now+30000||now-providerAt>30000)return null;
+    !isFreshProviderTimestamp(new Date(providerAt).toISOString(),now))return null;
   const bidMicro=Math.round(bid*1e6),askMicro=Math.round(ask*1e6),midMicro=Math.round(mid*1e6);
   if(![bidMicro,askMicro,midMicro].every(Number.isSafeInteger)||bidMicro<=0||askMicro<bidMicro||midMicro<=0)return null;
   return {bidMicro,askMicro,midMicro,providerTimestamp:new Date(providerAt).toISOString(),
     source:String(tick.marketState||"").toLowerCase()==="closed"||tick.stale===true?"biquote_closed":"biquote"};
 }
 
-function isPlausibleMove(previous,next){
-  if(!previous||!Number.isFinite(Number(previous.midMicro))||Number(previous.midMicro)<=0)return true;
-  const change=Math.abs(Number(next.midMicro)-Number(previous.midMicro))/Number(previous.midMicro);
-  return Number.isFinite(change)&&change<=0.20;
-}
 
 export class MarketStream extends DurableObject{
   constructor(ctx,env){
@@ -194,7 +189,7 @@ export class MarketStream extends DurableObject{
     const quote=normalizeBinanceTicker(JSON.parse(raw));if(!quote)return;
     await this.loadQuoteCache();
     const instrumentId="btc-usd",previous=this.latestQuotes.get(instrumentId);
-    if(!isPlausibleMove(previous,quote)){console.warn("LIRTAK_MARKET_OUTLIER_REJECTED",instrumentId,quote.midMicro,previous?.midMicro);return;}
+    if(!isPlausibleQuoteMove(previous?.midMicro,quote.midMicro)){console.warn("LIRTAK_MARKET_OUTLIER_REJECTED",instrumentId,quote.midMicro,previous?.midMicro);return;}
     const different=!previous||previous.bidMicro!==quote.bidMicro||previous.askMicro!==quote.askMicro||previous.midMicro!==quote.midMicro;
     this.latestQuotes.set(instrumentId,quote);
     await this.persistQuote(instrumentId,quote,Date.now());
