@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeProviderTicks } from "../src/lirtak-live.js";
+import { normalizeProviderTicks, isSupportedLiveInstrument } from "../src/lirtak-live.js";
 
 test("normalizes Biquote object keyed by symbol", () => {
   const ticks = normalizeProviderTicks({
@@ -31,4 +31,9 @@ test("preserves array provider responses", () => {
 test("ignores malformed provider response values", () => {
   assert.deepEqual(normalizeProviderTicks(null), []);
   assert.deepEqual(normalizeProviderTicks({ data: { error: "offline", count: 0 } }), []);
+});
+
+test("allows oil history and demo trading alongside existing instruments", () => {
+  for (const id of ["xau-usd", "xag-usd", "btc-usd", "usoil-usd"]) assert.equal(isSupportedLiveInstrument(id), true);
+  assert.equal(isSupportedLiveInstrument("unknown"), false);
 });
