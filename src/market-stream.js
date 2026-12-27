@@ -29,19 +29,29 @@ function validTick(tick,now=Date.now()){
 export class MarketStream extends DurableObject{
   constructor(ctx,env){
     super(ctx,env);this.env=env;this.latestQuotes=new Map();this.lastPersistAt=new Map();
-    this.lastHistoryAt=new Map();this.cacheLoaded=false;this.telegramState=null;
-    this.telegramDirty=false;this.pollDelayMs=POLL_MS;this.pollInFlight=false;
+    this.lastHistoryAt=new Map();this.cacheLoaded=false;this.feedState=null;this.telegramState=null;
+    this.stateDirty=false;this.telegramDirty=false;this.pollDelayMs=POLL_MS;this.pollInFlight=false;
   }
   async ensureFeed(){if(await this.ctx.storage.getAlarm()===null)await this.ctx.storage.setAlarm(Date.now()+100);}
   async loadQuoteCache(){
-    if(this.cacheLoaded||!this.env.DB)return;
-    const rows=await this.env.DB.prepare(`SELECT instrument_id AS instrumentId,bid_micro AS bidMicro,ask_micro AS askMicro,
-      mid_micro AS midMicro,provider_timestamp AS providerTimestamp,received_at AS receivedAt,source
-      FROM live_market_quotes WHERE instrument_id IN ('xau-usd','xag-usd','btc-usd','usoil-usd')`).all();
-    for(const row of rows.results||[])this.latestQuotes.set(row.instrumentId,{
-      bidMicro:Number(row.bidMicro),askMicro:Number(row.askMicro),midMicro:Number(row.midMicro),
-      providerTimestamp:row.providerTimestamp,receivedAt:row.receivedAt,source:row.source
-    });
+    if(this.cacheLoaded)return;
+    this.feedState=await this.ctx.storage.get("marketFeedState")||{
+      quotes:{},lastPersistAt:{},lastHistoryAt:{},telegram:{chatId:"",messageId:0,text:"",lastEditAt:0,retryAt:0}
+    };
+    for(const [id,quote] of Object.entries(this.feedState.quotes||{}))this.latestQuotes.set(id,quote);
+    for(const [id,at] of Object.entries(this.feedState.lastPersistAt||{}))this.lastPersistAt.set(id,Number(at)||0);
+    for(const [id,at] of Object.entries(this.feedState.lastHistoryAt||{}))this.lastHistoryAt.set(id,Number(at)||0);
+    if(this.latestQuotes.size===0&&this.env.DB){
+      const rows=await this.env.DB.prepare(`SELECT instrument_id AS instrumentId,bid_micro AS bidMicro,ask_micro AS askMicro,
+        mid_micro AS midMicro,provider_timestamp AS providerTimestamp,received_at AS receivedAt,source
+        FROM live_market_quotes WHERE instrument_id IN ('xau-usd','xag-usd','btc-usd','usoil-usd')`).all();
+      for(const row of rows.results||[])this.latestQuotes.set(row.instrumentId,{
+        bidMicro:Number(row.bidMicro),askMicro:Number(row.askMicro),midMicro:Number(row.midMicro),
+        providerTimestamp:row.providerTimestamp,receivedAt:row.receivedAt,source:row.source
+      });
+      this.feedState.quotes=Object.fromEntries(this.latestQuotes);
+      this.stateDirty=true;
+    }
     this.cacheLoaded=true;
   }
   broadcast(update){
@@ -56,8 +66,10 @@ export class MarketStream extends DurableObject{
   }
   async persistQuote(instrumentId,quote,now){
     if(!this.env.DB)return;
-    if(now-(this.lastPersistAt.get(instrumentId)||0)<PERSIST_MS)return;
+    if(now-(this.lastPersistAt.get(instrumentId)||0)<PERSIST_MS)return false;
     this.lastPersistAt.set(instrumentId,now);
+    this.feedState.lastPersistAt[instrumentId]=now;
+    this.stateDirty=true;
     const receivedAt=new Date(now).toISOString();
     const statements=[this.env.DB.prepare(`INSERT INTO live_market_quotes(instrument_id,bid_micro,ask_micro,mid_micro,provider_timestamp,received_at,source)
       VALUES(?,?,?,?,?,?,?) ON CONFLICT(instrument_id) DO UPDATE SET bid_micro=excluded.bid_micro,ask_micro=excluded.ask_micro,
@@ -68,13 +80,19 @@ export class MarketStream extends DurableObject{
       statements.push(this.env.DB.prepare(`INSERT INTO live_market_history(id,instrument_id,bid_micro,ask_micro,mid_micro,provider_timestamp,received_at)
         VALUES(?,?,?,?,?,?,?)`).bind(crypto.randomUUID(),instrumentId,quote.bidMicro,quote.askMicro,quote.midMicro,quote.providerTimestamp,receivedAt));
       this.lastHistoryAt.set(instrumentId,now);
+      this.feedState.lastHistoryAt[instrumentId]=now;
+      this.stateDirty=true;
     }
-    try{await this.env.DB.batch(statements);}
-    catch(error){this.lastPersistAt.set(instrumentId,0);console.error("LIRTAK_MARKET_PERSIST_ERROR",instrumentId,String(error));}
+    try{await this.env.DB.batch(statements);return true;}
+    catch(error){
+      this.lastPersistAt.set(instrumentId,0);this.feedState.lastPersistAt[instrumentId]=0;
+      console.error("LIRTAK_MARKET_PERSIST_ERROR",instrumentId,String(error));return false;
+    }
   }
   async loadTelegramState(){
-    if(!this.telegramState)this.telegramState=await this.ctx.storage.get("telegramMarketPost")||
-      {chatId:"",messageId:0,text:"",lastEditAt:0,retryAt:0};
+    await this.loadQuoteCache();
+    if(!this.telegramState)this.telegramState=this.feedState.telegram||
+      (this.feedState.telegram={chatId:"",messageId:0,text:"",lastEditAt:0,retryAt:0});
     return this.telegramState;
   }
   telegramText(){
@@ -123,10 +141,10 @@ export class MarketStream extends DurableObject{
           }else throw Object.assign(new Error(edited.description||"Telegram edit failed"),{telegram:edited});
         }else{state.text=text;state.lastEditAt=now;}
       }
-      state.retryAt=0;await this.ctx.storage.put("telegramMarketPost",state);this.telegramDirty=false;
+      state.retryAt=0;this.stateDirty=true;this.telegramDirty=false;
     }catch(error){
       const retryAfter=Number(error?.telegram?.parameters?.retry_after||0);
-      state.retryAt=now+Math.max(10,retryAfter)*1000;await this.ctx.storage.put("telegramMarketPost",state);
+      state.retryAt=now+Math.max(10,retryAfter)*1000;this.stateDirty=true;
       console.error("LIRTAK_TELEGRAM_MARKET_ERROR",error instanceof Error?error.message:String(error));
     }
   }
@@ -149,16 +167,23 @@ export class MarketStream extends DurableObject{
         const different=!previous||previous.bidMicro!==quote.bidMicro||previous.askMicro!==quote.askMicro||previous.midMicro!==quote.midMicro;
         this.latestQuotes.set(instrument.id,quote);
         await this.persistQuote(instrument.id,quote,now);
-        if(different){this.broadcast({instrumentId:instrument.id,...quote});changed=true;}
+        if(different){this.broadcast({instrumentId:instrument.id,...quote});changed=true;this.stateDirty=true;}
       }
       if(changed)this.telegramDirty=true;
+      if(this.stateDirty)this.feedState.quotes=Object.fromEntries(this.latestQuotes);
       this.pollDelayMs=POLL_MS;
     }finally{this.pollInFlight=false;}
   }
   async alarm(){
     try{await this.pollProvider();await this.flushTelegram();}
     catch(error){console.error("LIRTAK_MARKET_FEED_ERROR",error instanceof Error?error.message:String(error));}
-    finally{await this.ctx.storage.setAlarm(Date.now()+Math.max(POLL_MS,Math.min(60000,Number(this.pollDelayMs||POLL_MS))));}
+    finally{
+      if(this.stateDirty&&this.feedState){
+        try{await this.ctx.storage.put("marketFeedState",this.feedState);this.stateDirty=false;}
+        catch(error){console.error("LIRTAK_MARKET_STATE_SAVE_ERROR",String(error));}
+      }
+      await this.ctx.storage.setAlarm(Date.now()+Math.max(POLL_MS,Math.min(60000,Number(this.pollDelayMs||POLL_MS))));
+    }
   }
   async fetch(request){
     const url=new URL(request.url);
