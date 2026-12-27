@@ -1,3 +1,8 @@
+export function isFreshProviderTimestamp(timestamp, now = Date.now(), maxAgeMs = 30000) {
+  const providerAt = Date.parse(String(timestamp || ""));
+  return Number.isFinite(providerAt) && providerAt <= now + 30000 && now - providerAt <= maxAgeMs;
+}
+
 export function normalizeBinanceTicker(payload, now = Date.now()) {
   const tick = payload?.data ?? payload;
   if (!tick || String(tick.s || "").toUpperCase() !== "BTCUSDT") return null;
