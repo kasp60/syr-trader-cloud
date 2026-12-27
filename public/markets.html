@@ -176,7 +176,7 @@ header{background:#0B0E11!important;backdrop-filter:none!important;-webkit-backd
 .book-empty{font-size:10px;text-align:center;color:#748392;padding:10px 0}
 .book-pressure{margin-top:9px;padding-top:8px;border-top:1px solid #263542}
 .book-pressure-label{display:flex;justify-content:space-between;gap:2px;font-size:8px;color:#9aa7b4}.book-pressure-label b{font-size:8px;color:#d0d8e0}
-.book-pressure-track{display:flex;height:5px;overflow:hidden;border-radius:6px;margin:6px 0;background:#28333d}.book-pressure-track span:first-child{width:50%;background:#0ecb81}.book-pressure-track span:last-child{width:50%;background:#f6465d}
+.book-pressure-track{display:flex;height:5px;overflow:hidden;border-radius:6px;margin:6px 0;background:#28333d}.book-pressure-track span:first-child{width:50%;background:#596572}.book-pressure-track span:last-child{width:50%;background:#596572}
 .book-pressure>small{font-size:8px;line-height:1.4;color:#72808e;display:block}
 .order-panel .order-title h3{font-size:14px!important}.order-panel .eyebrow{font-size:9px}
 .order-panel .direction-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px}
@@ -276,21 +276,21 @@ header{background:#0B0E11!important;backdrop-filter:none!important;-webkit-backd
   </div>
     <aside class="panel orderbook-panel" aria-label="دفتر الأسعار المرجعي">
       <div class="orderbook-head">
-        <div><b>دفتر الأسعار</b><small>مستويات سعرية مرجعية</small></div>
+        <div><b>دفتر الأسعار</b><small>مستويات مرجعية من أفضل bid/ask</small></div>
         <span class="book-market-state"><i id="bookStatusDot"></i><small id="bookStatus">جارٍ الاتصال</small></span>
       </div>
       <div class="book-meta">
         <div><small>معدل التمويل</small><b id="bookFunding">غير متاح</b></div>
         <div><small>العد التنازلي</small><b id="bookCountdown">—</b></div>
       </div>
-      <div class="book-columns"><span>السعر (USD)</span><span>المستوى</span></div>
+      <div class="book-columns"><span>السعر (USD)</span><span>مرجعي</span></div>
       <div class="book-side-label asks-label">ASKS · عروض البيع</div><div class="book-asks" id="bookAsks"><div class="book-empty">بانتظار السعر</div></div>
       <div class="book-live-price"><small>السعر الحي</small><strong id="bookMidPrice">—</strong><span id="bookSpread">السبريد —</span></div>
       <div class="book-side-label bids-label">BIDS · طلبات الشراء</div><div class="book-bids" id="bookBids"><div class="book-empty">بانتظار السعر</div></div>
       <div class="book-pressure">
         <div class="book-pressure-label"><span>ضغط الشراء</span><b id="bookPressure">غير متاح</b><span>ضغط البيع</span></div>
         <div class="book-pressure-track"><span></span><span></span></div>
-        <small>أحجام الأوامر غير متوفرة من مصدر الأسعار الحالي.</small>
+        <small>عمق السوق وضغط الشراء/البيع غير متاحين من مصدر الأسعار الحالي؛ هذه ليست أوامر تنفيذ فعلية.</small>
       </div>
     </aside>
   </div>
