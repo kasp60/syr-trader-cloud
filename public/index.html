@@ -464,7 +464,7 @@
             <h3 style="margin-top:22px">إيداع بالدولار</h3>
             <p class="muted">أدخل المبلغ وأرفق إثبات الإيداع.</p>
             <form id="depositForm">
-              <label for="depositAmount">مبلغ الإيداع بالدولار</label><input id="depositAmount" type="number" min="0.01" step="0.01" required>
+              <label for="depositAmount">مبلغ الإيداع بالدولار</label><input id="depositAmount" type="number" min="0.01" max="10000000" step="0.01" required><small class="muted">المبلغ بالدولار، من 0.01 حتى 10,000,000 وبحد أقصى منزلتين عشريتين.</small>
               <label for="depositProof">صورة إثبات التحويل (JPG / PNG / WEBP، حتى 850 كيلوبايت)</label><input id="depositProof" type="file" accept="image/jpeg,image/png,image/webp" required>
               <div class="form-actions"><button class="primary" type="submit">إرسال طلب الإيداع</button></div>
             </form>
@@ -582,6 +582,17 @@
             </form>
             <div class="message" id="marketPriceBandMessage" role="status" aria-live="polite"></div>
           </section>
+          <section class="subpanel" id="virtualCapitalPanel" style="margin:14px 0">
+            <h3>رأس المال التشغيلي الافتراضي</h3>
+            <p class="muted">سقف داخلي للمحاكاة فقط، وليس رصيداً ممولاً أو قابلاً للسحب، ولا يغيّر أرصدة المستخدمين أو يفعّل التداول الحقيقي.</p>
+            <form id="virtualCapitalForm">
+              <label for="virtualCapitalUsd">السقف بالدولار</label>
+              <input id="virtualCapitalUsd" type="number" min="0" max="10000000000" step="0.01" value="10000000000" required>
+              <div class="form-actions"><button class="primary" id="saveVirtualCapitalButton" type="submit">حفظ السقف الافتراضي</button></div>
+            </form>
+            <div id="virtualCapitalStatus" class="muted" role="status">جارٍ تحميل السقف...</div>
+            <div id="virtualCapitalMessage" class="message" role="status" aria-live="polite"></div>
+          </section>
           <div class="message" id="adminMessage" role="status" aria-live="polite"></div>
         </section>
         </section>
@@ -660,7 +671,7 @@
     connectMarketStream();
     if (data.user.role === "admin") {
       $("adminPanel").classList.remove("hidden");
-      loadAdminUsers(); loadAdminWallets(); loadAdminMarketInstruments(); loadAdminFinanceRequests(); loadMarketPriceBand();
+      loadAdminUsers(); loadAdminWallets(); loadAdminMarketInstruments(); loadAdminFinanceRequests(); loadMarketPriceBand(); loadVirtualCapital();
     } else $("adminPanel").classList.add("hidden");
   };
   let pullStartY=0,pullStartX=0,pullTracking=false,pullReady=false,pullRefreshing=false,pullHoldTimer=null;
@@ -1310,6 +1321,28 @@
   $("stopBotButton").addEventListener("click",async()=>{const b=$("stopBotButton");b.disabled=true;try{await api("/api/admin/market-bot",{method:"POST",body:JSON.stringify({instrumentId:$("botInstrument").value,enabled:false,volatilityBps:Number($("botVolatility").value||80),driftBps:Number($("botDrift").value||0)})});message($("botAdminMessage"),"تم إيقاف البوت.","success");await loadAdminMarketInstruments();await loadTradingChart();}catch(e){message($("botAdminMessage"),e.message,"error");}finally{b.disabled=false;}});
 
   const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
+  const loadVirtualCapital = async () => {
+    if(!window.__syrIsAdmin)return;
+    try{
+      const data=await api("/api/lirtak/virtual-capital",{headers:{}});
+      $("virtualCapitalUsd").value=String(data.capitalUsd ?? 10000000000);
+      $("virtualCapitalStatus").textContent="السقف الحالي: "+Number(data.capitalUsd||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار · وضع محاكاة داخلي · غير قابل للسحب · التداول الحقيقي: متوقف";
+    }catch(error){message($("virtualCapitalMessage"),error.message,"error");}
+  };
+  $("virtualCapitalForm").addEventListener("submit",async event=>{
+    event.preventDefault();
+    const button=$("saveVirtualCapitalButton"),capitalUsd=Number($("virtualCapitalUsd").value);
+    if(!Number.isFinite(capitalUsd)||capitalUsd<0||capitalUsd>10000000000||!Number.isInteger(capitalUsd*100)){
+      message($("virtualCapitalMessage"),"أدخل سقفاً بين صفر و10 مليارات دولار، حتى منزلتين عشريتين.","error");return;
+    }
+    button.disabled=true;
+    try{
+      const data=await api("/api/lirtak/virtual-capital",{method:"POST",body:JSON.stringify({capitalUsd})});
+      $("virtualCapitalStatus").textContent="السقف الحالي: "+Number(data.capitalUsd).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار · افتراضي فقط · لم تتغير أرصدة الخزينة أو المستخدمين.";
+      message($("virtualCapitalMessage"),"تم حفظ السقف التشغيلي الافتراضي فقط.","success");
+    }catch(error){message($("virtualCapitalMessage"),error.message,"error");}
+    finally{button.disabled=false;}
+  });
   const loadMarketPriceBand = async () => {
     if(!window.__syrIsAdmin)return;
     try{

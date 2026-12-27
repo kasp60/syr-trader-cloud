@@ -1072,7 +1072,7 @@ const walletApi = async (request, env, url) => {
     const amountText=String(form.get("amount")||"");
     const amount=Number(amountText),file=form.get("proof");
     const amountMinor=Math.round(amount*100);
-    if(!/^\d+(\.\d{1,2})?$/.test(amountText)||!Number.isFinite(amount)||amount<=0||amount>10000000||!Number.isSafeInteger(amountMinor)||amountMinor<=0)return json({ok:false,error:"أدخل مبلغاً صحيحاً بالدولار حتى منزلتين عشريتين"},400);
+    if(!/^\d+(\.\d{1,2})?$/.test(amountText)||!Number.isFinite(amount)||amount<=0||amount>10000000||!Number.isSafeInteger(amountMinor)||amountMinor<=0)return json({ok:false,error:"المبلغ غير مسموح. أدخل مبلغاً بالدولار بين 0.01 و10,000,000 وبحد أقصى منزلتين عشريتين."},400);
     if(!file||typeof file.arrayBuffer!=="function"||file.size<1||file.size>850000)return json({ok:false,error:"أرفق صورة بحجم لا يتجاوز 850 كيلوبايت"},400);
     const mime=String(file.type||"").toLowerCase();
     if(!["image/jpeg","image/png","image/webp"].includes(mime))return json({ok:false,error:"الصورة يجب أن تكون JPG أو PNG أو WEBP"},400);

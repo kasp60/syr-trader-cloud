@@ -2,12 +2,20 @@ import legacy from "./index.js";
 import { handleLiveMarketRequest, refreshLiveQuotes } from "./lirtak-live.js";
 import { handleLirtakTreasuryStatus } from "./lirtak-treasury-status.js";
 import { handleLirtakLiveEngine } from "./lirtak-live-engine.js";
+import { handleLirtakVirtualCapital } from "./lirtak-virtual-capital.js";
 
 export { MarketStream } from "./market-stream.js";
 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.pathname === "/api/lirtak/virtual-capital") {
+      try { return await handleLirtakVirtualCapital(request, env, url); }
+      catch (error) {
+        console.error("LIRTAK_VIRTUAL_CAPITAL_ERROR", error instanceof Error ? error.message : String(error));
+        return new Response(JSON.stringify({ok:false,error:"تعذر تحديث رأس المال الافتراضي"}),{status:500,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
+      }
+    }
     if (url.pathname === "/api/lirtak/treasury-status") {
       try {
         return await handleLirtakTreasuryStatus(request, env, url);
