@@ -74,27 +74,24 @@ const notifyTelegramLivePrice = async (env, instrumentId, previousPriceMicro, cu
   const reservation=await db.prepare(`UPDATE telegram_live_price_state SET last_published_price_micro=?,last_sent_at=?
     WHERE instrument_id=? AND last_published_price_micro=? AND last_sent_at=?`).bind(current,now,instrumentId,lastPrice,lastSentAt).run();
   if(Number(reservation.meta?.changes||0)!==1)return;
-  const price=(current/1e6).toLocaleString("en-US",{minimumFractionDigits:instrument.digits,maximumFractionDigits:instrument.digits});
-  const marker=current>lastPrice?"🟢":current<lastPrice?"🔴":"⚪";
-  const updatedAt=new Intl.DateTimeFormat("en-GB",{
-    timeZone:"Asia/Damascus",year:"numeric",month:"2-digit",day:"2-digit",
-    hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"
-  }).format(new Date(providerTimestamp||now));
+  const prices=await db.prepare(`SELECT instrument_id AS instrumentId,mid_micro AS midMicro FROM live_market_quotes WHERE instrument_id IN ('xau-usd','xag-usd','btc-usd')`).all();
+  const priceMap=new Map((prices.results||[]).map(row=>[row.instrumentId,Number(row.midMicro)]));
+  const format=(value,digits,locale="en-US")=>Number.isFinite(value)&&value>0
+    ?(value/1e6).toLocaleString(locale,{minimumFractionDigits:digits,maximumFractionDigits:digits})
+    :"—";
+  const appUrl="https://syr-trader-cloud.syrtrader.workers.dev";
   const message=[
-    "📊 أسعار الأسواق المباشرة | LIRTAK",
-    `${instrument.name} مقابل الدولار (${instrument.symbol})`,
-    marketClosed?"🔒 السوق مغلق – آخر سعر متاح":"🟢 سعر السوق",
+    `🔻 دهب: ${format(priceMap.get("xau-usd"),2)}`,
+    `🔻 فضة : ${format(priceMap.get("xag-usd"),3)}`,
+    `بتكوين : ${format(priceMap.get("btc-usd"),0,"ar")}`,
     "",
-    `${marker} <b>${price} USD</b>`,
-    "",
-    `🕒 آخر تحديث: ${updatedAt} (توقيت دمشق)`,
-    "",
-    `#سعر_الذهب #سعر_الفضة #سعر_البيتكوين ${instrument.tag} #LIRTAK`
-  ].join("\n");
+    `📲 حمّل التطبيق من هنا:`,
+    appUrl
+  ].join("\\n");
   try{
     const response=await fetch(`https://api.telegram.org/bot${token}/sendMessage`,{
       method:"POST",headers:{"content-type":"application/json"},
-      body:JSON.stringify({chat_id:channelId,text:message,parse_mode:"HTML",disable_web_page_preview:true})
+      body:JSON.stringify({chat_id:channelId,text:message,disable_web_page_preview:true})
     });
     const result=await response.json();
     if(!response.ok||!result.ok)throw new Error(result.description||"Telegram send failed");
