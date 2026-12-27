@@ -1,5 +1,5 @@
 const PROVIDER = "https://biquote.io";
-const SYMBOLS = ["XAUUSD", "XAGUSD", "BTCUSD"];
+const SYMBOLS = ["XAUUSD", "XAGUSD", "BTCUSD", "USOIL"];
 const STALE_AFTER_MS = 5 * 60 * 1000;
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" }
@@ -53,7 +53,8 @@ const notifyTelegramLivePrice = async (env, instrumentId, previousPriceMicro, cu
   const instruments={
     "xau-usd":{symbol:"XAU/USD",name:"الذهب",digits:2,tag:"#الذهب"},
     "xag-usd":{symbol:"XAG/USD",name:"الفضة",digits:3,tag:"#الفضة"},
-    "btc-usd":{symbol:"BTC/USD",name:"البيتكوين",digits:2,tag:"#البيتكوين"}
+    "btc-usd":{symbol:"BTC/USD",name:"البيتكوين",digits:2,tag:"#البيتكوين"},
+    "usoil-usd":{symbol:"USOIL/USD",name:"النفط الخام",digits:2,tag:"#النفط"}
   };
   const instrument=instruments[instrumentId];
   if(!instrument)return;
@@ -74,7 +75,7 @@ const notifyTelegramLivePrice = async (env, instrumentId, previousPriceMicro, cu
   const reservation=await db.prepare(`UPDATE telegram_live_price_state SET last_published_price_micro=?,last_sent_at=?
     WHERE instrument_id=? AND last_published_price_micro=? AND last_sent_at=?`).bind(current,now,instrumentId,lastPrice,lastSentAt).run();
   if(Number(reservation.meta?.changes||0)!==1)return;
-  const prices=await db.prepare(`SELECT instrument_id AS instrumentId,mid_micro AS midMicro FROM live_market_quotes WHERE instrument_id IN ('xau-usd','xag-usd','btc-usd')`).all();
+  const prices=await db.prepare(`SELECT instrument_id AS instrumentId,mid_micro AS midMicro FROM live_market_quotes WHERE instrument_id IN ('xau-usd','xag-usd','btc-usd','usoil-usd')`).all();
   const priceMap=new Map((prices.results||[]).map(row=>[row.instrumentId,Number(row.midMicro)]));
   const format=(value,digits,locale="en-US")=>Number.isFinite(value)&&value>0
     ?(value/1e6).toLocaleString(locale,{minimumFractionDigits:digits,maximumFractionDigits:digits})
@@ -91,6 +92,9 @@ const notifyTelegramLivePrice = async (env, instrumentId, previousPriceMicro, cu
     "",
     "🟠 البيتكوين (BTC/USD)",
     format(priceMap.get("btc-usd"),0),
+    "",
+    "🛢️ النفط الخام (USOIL/USD)",
+    format(priceMap.get("usoil-usd"),2),
     "━━━━━━━━━━━━━━",
     `📲 <a href="${appUrl}">حمّل التطبيق الآن</a>`
   ].join("\n");
@@ -133,7 +137,7 @@ export async function refreshLiveQuotes(env) {
        (now-providerAt>STALE_AFTER_MS&&!marketClosed&&!providerStale)) continue;
     const bidMicro=Math.round(bid*1e6),askMicro=Math.round(ask*1e6),midMicro=Math.round(mid*1e6);
     if(![bidMicro,askMicro,midMicro].every(Number.isSafeInteger)||bidMicro<=0||askMicro<bidMicro||midMicro<=0) continue;
-    const instrumentId=symbol==="XAUUSD"?"xau-usd":symbol==="XAGUSD"?"xag-usd":"btc-usd";
+    const instrumentId=symbol==="XAUUSD"?"xau-usd":symbol==="XAGUSD"?"xag-usd":symbol==="BTCUSD"?"btc-usd":"usoil-usd";
     const providerTimestamp=new Date(providerAt).toISOString(),receivedAt=new Date().toISOString();
     const previousQuote=await env.DB.prepare("SELECT mid_micro AS midMicro,provider_timestamp AS providerTimestamp FROM live_market_quotes WHERE instrument_id=?").bind(instrumentId).first();
     await env.DB.batch([
