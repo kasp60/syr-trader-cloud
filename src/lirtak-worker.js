@@ -1,5 +1,5 @@
 import legacy from "./index.js";
-import { handleLiveMarketRequest, refreshLiveQuotes } from "./lirtak-live.js";
+import { handleLiveMarketRequest, refreshLiveQuotes, collectLirtakHedgeHoldingFees } from "./lirtak-live.js";
 import { handleLirtakTreasuryStatus } from "./lirtak-treasury-status.js";
 import { handleLirtakLiveEngine } from "./lirtak-live-engine.js";
 import { handleLirtakVirtualCapital } from "./lirtak-virtual-capital.js";
@@ -46,5 +46,6 @@ export default {
   async scheduled(controller, env, ctx) {
     if (legacy.scheduled) ctx.waitUntil(Promise.resolve(legacy.scheduled(controller,env,ctx)));
     ctx.waitUntil(refreshLiveQuotes(env).then(stats=>console.log("LIRTAK_LIVE_QUOTES",stats)).catch(error=>console.error("LIRTAK_LIVE_FEED_ERROR",String(error))));
+    ctx.waitUntil(collectLirtakHedgeHoldingFees(env).then(stats=>console.log("LIRTAK_HEDGE_FEES",stats)).catch(error=>console.error("LIRTAK_HEDGE_FEES_ERROR",String(error))));
   }
 };
