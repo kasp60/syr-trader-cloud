@@ -30,14 +30,16 @@ export class MarketStream extends DurableObject{
   constructor(ctx,env){
     super(ctx,env);this.env=env;this.latestQuotes=new Map();this.lastPersistAt=new Map();
     this.lastHistoryAt=new Map();this.cacheLoaded=false;this.feedState=null;this.telegramState=null;
-    this.stateDirty=false;this.telegramDirty=false;this.pollDelayMs=POLL_MS;this.pollInFlight=false;
+    this.stateDirty=false;this.forceStateSave=false;this.lastStateSavedAt=0;
+    this.telegramDirty=false;this.pollDelayMs=POLL_MS;this.pollInFlight=false;
   }
   async ensureFeed(){if(await this.ctx.storage.getAlarm()===null)await this.ctx.storage.setAlarm(Date.now()+100);}
   async loadQuoteCache(){
     if(this.cacheLoaded)return;
     this.feedState=await this.ctx.storage.get("marketFeedState")||{
-      quotes:{},lastPersistAt:{},lastHistoryAt:{},telegram:{chatId:"",messageId:0,text:"",lastEditAt:0,retryAt:0}
+      quotes:{},lastPersistAt:{},lastHistoryAt:{},savedAt:0,telegram:{chatId:"",messageId:0,text:"",lastEditAt:0,retryAt:0}
     };
+    this.lastStateSavedAt=Number(this.feedState.savedAt||0);
     for(const [id,quote] of Object.entries(this.feedState.quotes||{}))this.latestQuotes.set(id,quote);
     for(const [id,at] of Object.entries(this.feedState.lastPersistAt||{}))this.lastPersistAt.set(id,Number(at)||0);
     for(const [id,at] of Object.entries(this.feedState.lastHistoryAt||{}))this.lastHistoryAt.set(id,Number(at)||0);
@@ -128,6 +130,7 @@ export class MarketStream extends DurableObject{
         const sent=await this.telegramCall("sendMessage",{chat_id:chatId,text,parse_mode:"HTML",disable_web_page_preview:true});
         if(!sent.ok||!sent.result?.message_id)throw Object.assign(new Error(sent.description||"Telegram send failed"),{telegram:sent});
         state.messageId=Number(sent.result.message_id);state.text=text;state.lastEditAt=now;
+        this.forceStateSave=true;
         try{
           const pin=await this.telegramCall("pinChatMessage",{chat_id:chatId,message_id:state.messageId,disable_notification:true});
           if(!pin.ok)console.error("LIRTAK_TELEGRAM_PIN_ERROR",pin.description||"pin failed");
@@ -178,9 +181,12 @@ export class MarketStream extends DurableObject{
     try{await this.pollProvider();await this.flushTelegram();}
     catch(error){console.error("LIRTAK_MARKET_FEED_ERROR",error instanceof Error?error.message:String(error));}
     finally{
-      if(this.stateDirty&&this.feedState){
-        try{await this.ctx.storage.put("marketFeedState",this.feedState);this.stateDirty=false;}
-        catch(error){console.error("LIRTAK_MARKET_STATE_SAVE_ERROR",String(error));}
+      if(this.stateDirty&&this.feedState&&(this.forceStateSave||Date.now()-this.lastStateSavedAt>=PERSIST_MS)){
+        try{
+          this.feedState.savedAt=Date.now();
+          await this.ctx.storage.put("marketFeedState",this.feedState);
+          this.lastStateSavedAt=this.feedState.savedAt;this.stateDirty=false;this.forceStateSave=false;
+        }catch(error){console.error("LIRTAK_MARKET_STATE_SAVE_ERROR",String(error));}
       }
       await this.ctx.storage.setAlarm(Date.now()+Math.max(POLL_MS,Math.min(60000,Number(this.pollDelayMs||POLL_MS))));
     }
