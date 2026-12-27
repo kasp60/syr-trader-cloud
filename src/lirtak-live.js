@@ -115,8 +115,13 @@ export async function refreshLiveQuotes(env) {
     const bid=Number(tick.bid),ask=Number(tick.ask),mid=Number(tick.mid);
     const providerAt=Date.parse(String(tick.timestamp||tick.lastQuoteAt||""));
     const now=Date.now();
+    const marketClosed=String(tick.marketState||"").toLowerCase()==="closed";
+    const providerStale=tick.stale===true;
+    // A closed market still has a valid last-known quote. Keep it for display;
+    // order/close endpoints independently reject quotes older than five minutes.
     if(!Number.isFinite(bid)||!Number.isFinite(ask)||!Number.isFinite(mid)||bid<=0||ask<bid||mid<=0||
-       !Number.isFinite(providerAt)||providerAt>now+30000||now-providerAt>STALE_AFTER_MS) continue;
+       !Number.isFinite(providerAt)||providerAt>now+30000||
+       (now-providerAt>STALE_AFTER_MS&&!marketClosed&&!providerStale)) continue;
     const bidMicro=Math.round(bid*1e6),askMicro=Math.round(ask*1e6),midMicro=Math.round(mid*1e6);
     if(![bidMicro,askMicro,midMicro].every(Number.isSafeInteger)||bidMicro<=0||askMicro<bidMicro||midMicro<=0) continue;
     const instrumentId=symbol==="XAUUSD"?"xau-usd":symbol==="XAGUSD"?"xag-usd":"btc-usd";
@@ -124,7 +129,7 @@ export async function refreshLiveQuotes(env) {
     const previousQuote=await env.DB.prepare("SELECT mid_micro AS midMicro,provider_timestamp AS providerTimestamp FROM live_market_quotes WHERE instrument_id=?").bind(instrumentId).first();
     await env.DB.batch([
       env.DB.prepare(`INSERT INTO live_market_quotes(instrument_id,bid_micro,ask_micro,mid_micro,provider_timestamp,received_at,source)
-        VALUES(?,?,?,?,?,?,'biquote') ON CONFLICT(instrument_id) DO UPDATE SET bid_micro=excluded.bid_micro,ask_micro=excluded.ask_micro,
+        VALUES(?,?,?,?,?,?,?) ON CONFLICT(instrument_id) DO UPDATE SET bid_micro=excluded.bid_micro,ask_micro=excluded.ask_micro,
         mid_micro=excluded.mid_micro,provider_timestamp=excluded.provider_timestamp,received_at=excluded.received_at,source='biquote'
         WHERE excluded.provider_timestamp>=live_market_quotes.provider_timestamp`).bind(instrumentId,bidMicro,askMicro,midMicro,providerTimestamp,receivedAt),
       env.DB.prepare(`INSERT OR IGNORE INTO live_market_history(id,instrument_id,bid_micro,ask_micro,mid_micro,provider_timestamp,received_at)
