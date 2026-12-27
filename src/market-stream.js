@@ -257,7 +257,7 @@ export class MarketStream extends DurableObject{
     }
   }
   async alarm(){
-    const active=this.activeSubscriberCount()>0;
+    const now=Date.now(),active=this.activeSubscriberCount()>0;
     try{
       if(active){
         await this.ensureBybitStream();
@@ -268,7 +268,6 @@ export class MarketStream extends DurableObject{
         this.pollDelayMs=POLL_MS;
       }else{this.closeBybitStream();this.pollDelayMs=IDLE_POLL_MS;}
     }catch(error){console.error("LIRTAK_MARKET_FEED_SETUP_ERROR",error instanceof Error?error.message:String(error));}
-    const now=Date.now();
     if(now>=this.nextProviderPollAt){
       try{
         await this.pollProvider();
