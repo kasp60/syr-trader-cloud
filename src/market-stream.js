@@ -125,12 +125,12 @@ export class MarketStream extends DurableObject{
     });
     return response.json();
   }
-  async flushTelegram(force=false){
+  async flushTelegram(force=false,bypassRetry=false){
     const chatId=String(this.env.TELEGRAM_CHANNEL_ID||"").trim();
     if(!chatId)return {ok:false,error:"TELEGRAM_CHANNEL_ID is missing"};
     const state=await this.loadTelegramState(),now=Date.now();
     if(state.chatId!==chatId)Object.assign(state,{chatId,messageId:0,text:"",lastEditAt:0,retryAt:0});
-    if(!force&&now<Number(state.retryAt||0))return {ok:false,error:"Telegram rate-limit backoff is active",retryAt:state.retryAt};
+    if(!bypassRetry&&now<Number(state.retryAt||0))return {ok:false,error:"Telegram rate-limit backoff is active",retryAt:state.retryAt};
     const text=this.telegramText(now);
     if(state.messageId&&text===state.text&&!force){this.telegramDirty=false;return {ok:true,skipped:"unchanged",messageId:state.messageId};}
     if(state.messageId&&!force&&now-Number(state.lastEditAt||0)<TELEGRAM_EDIT_MS)return {ok:true,skipped:"edit-throttled",messageId:state.messageId};
@@ -294,7 +294,7 @@ export class MarketStream extends DurableObject{
     if(url.pathname==="/start-feed"&&request.method==="POST"){await this.ensureFeed();return Response.json({ok:true,nextPollMs:POLL_MS});}
     if(url.pathname==="/telegram-test"&&request.method==="POST"){
       await this.loadQuoteCache();
-      const result=await this.flushTelegram(true);
+      const result=await this.flushTelegram(true,true);
       return Response.json(result,{status:result.ok?200:502});
     }
     // Minute-cron fallback: Telegram delivery must not depend only on DO alarm cadence.
