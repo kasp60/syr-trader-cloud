@@ -427,8 +427,9 @@ function drawChart(){
  const chartReady=ensureLightweightChart();
  const historyRaw=historyInstrumentId===selected&&Array.isArray(history)?history.map(v=>({price:Number(v.midMicro)/1e6,time:Date.parse(v.timestamp)})).filter(v=>Number.isFinite(v.price)&&v.price>0&&Number.isFinite(v.time)): [];
  const liveMode=chartInterval==="live"||chartInterval==="5s";
- const liveRaw=liveChartTicks.filter(v=>v.instrumentId===selected).map(v=>({price:v.price,time:v.time}));
- const raw=[...historyRaw,...liveRaw].sort((a,b)=>a.time-b.time);
+ const liveTicks=liveChartTicks.filter(v=>v.instrumentId===selected).map(v=>({price:v.price,time:v.time}));
+ const liveRaw=[...historyRaw,...liveTicks].sort((a,b)=>a.time-b.time);
+ const raw=liveRaw;
  if(!chartReady){drawFallbackChart(host,liveMode?liveRaw:raw,liveMode);return;}
  if(liveMode){
   const points=new Map();
