@@ -35,8 +35,7 @@
     .ledger-row,.admin-wallet-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}.ledger-row>span{flex:1;min-width:0}.ledger-row button{white-space:nowrap}
     select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#1b2d42;color:var(--text);font:inherit}
     .divider{border-top:1px solid var(--line);margin:20px 0}.notice{margin-top:20px;padding:15px 18px;border-right:3px solid var(--accent);background:#17483f;border-radius:10px;color:#e4fff6;font-size:13px;line-height:1.8}
-    footer{max-width:1080px;margin:48px auto 0;padding:22px 20px;color:var(--muted);border-top:1px solid var(--line);font-size:12px}
-    @media(max-width:760px){.layout{grid-template-columns:1fr}.grid{grid-template-columns:1fr}main{margin-top:30px}footer{padding-bottom:calc(78px + env(safe-area-inset-bottom, 0px))}}
+    @media(max-width:760px){.layout{grid-template-columns:1fr}.grid{grid-template-columns:1fr}main{margin-top:30px}}
     .app-nav{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 22px;padding-bottom:14px;border-bottom:1px solid var(--line)}.app-nav button{flex:1;min-width:88px}.app-nav button[aria-current="page"]{background:var(--accent);color:#06251d;font-weight:800}.app-page{display:none}.app-page.active{display:block}.app-page>section{margin-top:18px}
     .trade-workspace{margin-top:20px}.trade-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(250px,.7fr);gap:16px}
     .chart-panel{background:linear-gradient(155deg,#102b49,#0b1c31);border:1px solid #315778;border-radius:18px;padding:16px;box-shadow:0 16px 42px rgba(0,0,0,.24);overflow:hidden}.chart-panel svg{width:100%;height:auto;min-height:480px;display:block;touch-action:pan-y}.chart-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}.chart-controls button{padding:8px 13px;border:1px solid #426789;background:#173957}.chart-controls button[aria-pressed="true"]{background:#27f0bd;color:#06251d;font-weight:800;border-color:#27f0bd}.chart-controls .chart-control-label{font-size:12px;color:#b6cbe0;margin-inline-end:4px}.chart-indicators{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}.chart-indicators>div{background:#132f4b;border:1px solid #315778;border-radius:12px;padding:11px;min-width:0}.chart-indicators span{display:block;color:#b6cbe0;font-size:11px;margin-bottom:6px}.chart-indicators strong{font-size:14px;font-variant-numeric:tabular-nums}.chart-legend{display:flex;gap:14px;flex-wrap:wrap;color:#c4d8eb;font-size:12px;margin:8px 0}.chart-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-end:5px}.chart-footnote{font-size:11px;color:#a9c4dc;line-height:1.7;margin-top:8px}
@@ -257,8 +256,6 @@
     .trade-side-button.buy.active{background:rgba(38,190,143,.13);border-color:#26be8f;color:#5fe0b2}
     .trade-side-button.sell.active{background:rgba(226,91,111,.12);border-color:#e25b6f;color:#ff9aa7}
     .notice{background:rgba(38,190,143,.07);border-color:#26be8f;color:#d8f6e9}
-    footer{max-width:1500px;border-color:rgba(201,169,110,.14);color:#8392a2}
-    footer a{color:#d2b47e}
     .role-badge{background:rgba(201,169,110,.12);border-color:rgba(201,169,110,.24);color:#e4c58e!important}
     @media(max-width:760px){
       header{padding:11px 14px;gap:10px;align-items:center}
@@ -272,7 +269,6 @@
       .app-nav button{font-size:11px;padding:10px 8px}
       .account-hero{padding:16px}
       .chart-panel svg{height:430px;min-height:430px}
-      footer{margin-top:28px}
     }
  
     .support-transfer-button{display:flex;align-items:center;justify-content:center;width:100%;min-height:46px;margin:10px 0 14px;padding:12px 16px;border:1px solid rgba(75,160,245,.45);border-radius:12px;background:linear-gradient(135deg,#1769aa,#2589d8);color:#fff!important;font-weight:800;text-align:center;text-decoration:none;box-shadow:0 5px 16px rgba(23,105,170,.18)}
@@ -408,7 +404,6 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       #accountPanel.trading-fullscreen>#page-trading{min-height:calc(100dvh - 130px)!important}
       body.trading-mode main{padding-bottom:75px!important}
       .admin-tabs{top:calc(env(safe-area-inset-top,24px) + 54px)!important}
-      footer{padding-bottom:calc(82px + env(safe-area-inset-bottom,0px))!important}
     }
 
   
@@ -756,12 +751,6 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       </section>
     </section>
   </main>
-  <footer>ليرتك | LIRTAK
-    <span aria-hidden="true"> · </span>
-    <a href="https://t.me/syriatrader_app" aria-label="فتح قناة ليرتك على تيليجرام">قناة ليرتك على تيليجرام</a>
-    <span aria-hidden="true"> · </span>
-    <a href="https://t.me/Lirtak963" aria-label="التواصل المباشر مع دعم وتحويلات ليرتك">الدعم والتحويلات (@Lirtak963)</a>
-  </footer>
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
