@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { ensureD1Column } from "../src/d1-schema.js";
 
-const mockDb = ({ columns = [], race = false, fail = false } = {}) => {
+const mockDb = ({ columns = [], race = false, fail = false, busyOnce = false } = {}) => {
   const present = new Set(columns);
   let alters = 0;
   return {
@@ -19,7 +19,7 @@ const mockDb = ({ columns = [], race = false, fail = false } = {}) => {
             present.add("required_minor");
             throw new Error("duplicate column name: required_minor");
           }
-          if (fail) throw new Error("database is locked");
+          if (fail || (busyOnce && alters === 1)) throw new Error("database is locked");
           const match = sql.match(/ADD COLUMN ([a-z_]+)/);
           present.add(match[1]);
           return { success: true };
@@ -56,4 +56,11 @@ test("rethrows ALTER failures when the column is still missing", async () => {
     ensureD1Column(db, "platform_reserve_balances", "required_minor", "INTEGER NOT NULL DEFAULT 0"),
     /database is locked/
   );
+});
+
+test("retries transient D1 write contention", async () => {
+  const db = mockDb({ busyOnce: true });
+  assert.equal(await ensureD1Column(db, "platform_reserve_balances", "required_minor", "INTEGER NOT NULL DEFAULT 0"), true);
+  assert.equal(db.present.has("required_minor"), true);
+  assert.equal(db.alters, 2);
 });
