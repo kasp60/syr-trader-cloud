@@ -912,8 +912,9 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     try {
       const data = await api("/api/admin/users", { headers: {} });
       if($("adminUsersCount"))$("adminUsersCount").textContent=String((data.users||[]).length);
-      if (!data.users.length) { container.textContent = "لا يوجد مستخدمون."; return; }
-      data.users.forEach((account) => {
+      const uniqueUsers = [...new Map((data.users || []).filter(account => account && account.id).map(account => [String(account.id), account])).values()];
+      if (!uniqueUsers.length) { container.textContent = "لا يوجد مستخدمون."; return; }
+      uniqueUsers.forEach((account) => {
         const row = document.createElement("div");
         row.className = "admin-wallet-row";
         const info = document.createElement("div");
@@ -1300,38 +1301,12 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     }catch(error){$("chartUpdated").textContent=error.message;}
     finally{tradingChartRefreshBusy=false;}
   };
+  document.querySelectorAll("[data-admin-tab]").forEach(button=>button.addEventListener("click",()=>{
+    const selected=button.dataset.adminTab;
+    document.querySelectorAll("[data-admin-tab]").forEach(item=>{const active=item===button;item.classList.toggle("active",active);item.setAttribute("aria-selected",String(active));});
+    document.querySelectorAll("[data-admin-panel]").forEach(panel=>{const active=panel.dataset.adminPanel===selected;panel.classList.toggle("active",active);panel.hidden=!active;});
+  }));
   document.querySelectorAll("[data-app-page]").forEach(button=>button.addEventListener("click",()=>{const page=button.dataset.appPage;document.querySelectorAll(".app-page").forEach(section=>section.classList.toggle("active",section.id==="page-"+page));document.querySelectorAll("[data-app-page]").forEach(item=>{if(item===button)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current");});$("accountPanel").classList.toggle("trading-fullscreen",page==="trading");document.body.classList.toggle("trading-mode",page==="trading");if(page==="trading"){loadPaperMarket();loadPaperHistory();loadTradingChart();window.scrollTo({top:0,behavior:"instant"});}else if(page==="wallet"){loadLedger();loadFinanceRequests();}else if(page==="admin"&&window.__syrIsAdmin){loadAdminUsers();loadAdminWallets();loadAdminMarketInstruments();loadAdminFinanceRequests();loadPlatformReserve();}}));
-  const updateAdminDailyEvent=()=>{
-    if(!window.__syrIsAdmin)return;
-    const status=$("adminDailyEventStatus"),time=$("adminDailyEventTime"),countdown=$("adminDailyEventCountdown");
-    if(!status||!time||!countdown)return;
-    const now=new Date(),key=now.toISOString().slice(0,10);let hash=0;
-    for(const char of key)hash=(hash*31+char.charCodeAt(0))>>>0;
-    const minute=360+(hash%720);
-    let start=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),Math.floor(minute/60),minute%60));
-    let end=new Date(start.getTime()+8*60000);
-    const fmtDate=d=>d.toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit",hour12:true});
-    if(now>=end){
-      const tomorrow=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()+1));
-      const nextKey=tomorrow.toISOString().slice(0,10);let nextHash=0;
-      for(const char of nextKey)nextHash=(nextHash*31+char.charCodeAt(0))>>>0;
-      const nextMinute=360+(nextHash%720);
-      start=new Date(Date.UTC(tomorrow.getUTCFullYear(),tomorrow.getUTCMonth(),tomorrow.getUTCDate(),Math.floor(nextMinute/60),nextMinute%60));
-      end=new Date(start.getTime()+8*60000);
-      time.textContent=fmtDate(start)+" (غداً)";
-      status.textContent="انتهت حركة اليوم";
-    }else{
-      time.textContent=fmtDate(start);
-      status.textContent=now>=start?"بدأت الحركة":"قادمة اليوم";
-    }
-    const target=now>=start&&now<end?end:start;
-    const left=Math.max(0,target-now);
-    countdown.textContent=now>=start&&now<end
-      ?Math.floor(left/60000)+" د "+Math.floor(left%60000/1000)+" ث متبقية"
-      :Math.floor(left/3600000)+" س "+Math.floor(left%3600000/60000)+" د "+Math.floor(left%60000/1000)+" ث";
-  };
-  setInterval(updateAdminDailyEvent,1000);
-
   $("quickDeposit")?.addEventListener("click",()=>{document.querySelector('[data-app-page="wallet"]').click();$("depositAmount")?.focus();});
   $("quickWithdraw")?.addEventListener("click",()=>{document.querySelector('[data-app-page="wallet"]').click();$("withdrawAmount")?.focus();});
   $("quickTrade")?.addEventListener("click",()=>document.querySelector('[data-app-page="trading"]').click());
@@ -1361,8 +1336,8 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     button.disabled=true;
     try{
       const data=await api("/api/lirtak/virtual-capital",{method:"POST",body:JSON.stringify({capitalUsd})});
-      $("virtualCapitalStatus").textContent="السقف الحالي: "+Number(data.capitalUsd).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار · افتراضي فقط · لم تتغير أرصدة الخزينة أو المستخدمين.";
-      message($("virtualCapitalMessage"),"تم حفظ السقف التشغيلي الافتراضي فقط.","success");
+      $("virtualCapitalStatus").textContent="السقف الحالي: "+Number(data.capitalUsd).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار · لم تتغير أرصدة الخزينة أو المستخدمين.";
+      message($("virtualCapitalMessage"),"تم حفظ رأس المال التشغيلي.","success");
     }catch(error){message($("virtualCapitalMessage"),error.message,"error");}
     finally{button.disabled=false;}
   });
