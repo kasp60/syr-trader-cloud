@@ -3,6 +3,13 @@ export function isFreshProviderTimestamp(timestamp, now = Date.now(), maxAgeMs =
   return Number.isFinite(providerAt) && providerAt <= now + 30000 && now - providerAt <= maxAgeMs;
 }
 
+export function isPlausibleQuoteMove(previousMidMicro, nextMidMicro, maxChange = 0.20) {
+  const previous = Number(previousMidMicro), next = Number(nextMidMicro);
+  if (!Number.isFinite(previous) || previous <= 0) return Number.isFinite(next) && next > 0;
+  const change = Math.abs(next - previous) / previous;
+  return Number.isFinite(change) && change <= maxChange;
+}
+
 export function normalizeBinanceTicker(payload, now = Date.now()) {
   const tick = payload?.data ?? payload;
   if (!tick || String(tick.s || "").toUpperCase() !== "BTCUSDT") return null;
