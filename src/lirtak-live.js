@@ -193,12 +193,23 @@ export async function handleLiveMarketRequest(request,env,url) {
     const rows=await env.DB.prepare(`SELECT t.id,t.instrument_id,t.direction,t.margin_cents AS marginCents,t.leverage,t.quantity_micro AS quantityMicro,
       t.entry_price_micro AS entryPriceMicro,t.opened_at AS openedAt,i.symbol,i.name,q.bid_micro AS bidMicro,q.ask_micro AS askMicro,q.mid_micro AS midMicro
       FROM demo_trades t JOIN live_market_instruments i ON i.id=t.instrument_id
-      LEFT JOIN live_market_quotes q ON q.instrument_id=i.id WHERE t.user_id=? AND t.status='open' ORDER BY t.opened_at DESC`).bind(user.id).all();
+      LEFT JOIN live_market_quotes q ON q.instrument_id=t.instrument_id WHERE t.user_id=? AND t.status='open' ORDER BY t.opened_at DESC`).bind(user.id).all();
+    const open=(rows.results||[]).map(t=>{
+      const entry=BigInt(t.entryPriceMicro||0),mid=Number(t.midMicro||0);
+      const mark=BigInt(t.direction==="long"?(t.bidMicro||t.midMicro||0):(t.askMicro||t.midMicro||0));
+      let pnlCents=null;
+      if(entry>0n&&mark>0n){
+        const raw=(BigInt(t.marginCents)*BigInt(t.leverage)*(t.direction==="long"?mark-entry:entry-mark))/entry;
+        const floor=-BigInt(t.marginCents);
+        pnlCents=Number(raw<floor?floor:raw>BigInt(Number.MAX_SAFE_INTEGER)?BigInt(Number.MAX_SAFE_INTEGER):raw);
+      }
+      return {...t,currentPriceMicro:mid||Number(mark),pnlCents};
+    });
     const history=await env.DB.prepare(`SELECT t.id,t.direction,t.margin_cents AS marginCents,t.leverage,t.entry_price_micro AS entryPriceMicro,
       t.exit_price_micro AS exitPriceMicro,t.pnl_cents AS pnlCents,t.opened_at AS openedAt,t.closed_at AS closedAt,i.symbol
       FROM demo_trades t JOIN live_market_instruments i ON i.id=t.instrument_id WHERE t.user_id=? AND t.status='closed' ORDER BY t.closed_at DESC LIMIT 50`).bind(user.id).all();
     const account=await getWalletAccount(env.DB,user.id);
-    return json({ok:true,account,open:rows.results||[],history:history.results||[]});
+    return json({ok:true,account,open,history:history.results||[]});
   }
   if(url.pathname==="/api/lirtak/order" && request.method==="POST") {
     if(request.headers.get("Origin")!==url.origin) return json({ok:false,error:"طلب غير موثوق"},403);
