@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { marketQuote } from "./reserve-risk.js";
-import { normalizeBinanceTicker } from "./market-feed.js";
+import { normalizeBinanceTicker, isFreshProviderTimestamp, isPlausibleQuoteMove } from "./market-feed.js";
 
 const PROVIDER_URL="https://biquote.io/api/latest";
 const SYMBOLS=["XAUUSD","XAGUSD","USOIL"];
@@ -20,12 +20,13 @@ function validTick(tick,now=Date.now()){
   const bid=Number(tick?.bid),ask=Number(tick?.ask),mid=Number(tick?.mid);
   const providerAt=Date.parse(String(tick?.timestamp||tick?.lastQuoteAt||""));
   if(!Number.isFinite(bid)||!Number.isFinite(ask)||!Number.isFinite(mid)||bid<=0||ask<bid||mid<=0||
-    !Number.isFinite(providerAt)||providerAt>now+30000)return null;
+    !Number.isFinite(providerAt)||!isFreshProviderTimestamp(new Date(providerAt).toISOString(),now))return null;
   const bidMicro=Math.round(bid*1e6),askMicro=Math.round(ask*1e6),midMicro=Math.round(mid*1e6);
   if(![bidMicro,askMicro,midMicro].every(Number.isSafeInteger)||bidMicro<=0||askMicro<bidMicro||midMicro<=0)return null;
   return {bidMicro,askMicro,midMicro,providerTimestamp:new Date(providerAt).toISOString(),
     source:String(tick.marketState||"").toLowerCase()==="closed"||tick.stale===true?"biquote_closed":"biquote"};
 }
+
 
 export class MarketStream extends DurableObject{
   constructor(ctx,env){
@@ -188,6 +189,7 @@ export class MarketStream extends DurableObject{
     const quote=normalizeBinanceTicker(JSON.parse(raw));if(!quote)return;
     await this.loadQuoteCache();
     const instrumentId="btc-usd",previous=this.latestQuotes.get(instrumentId);
+    if(!isPlausibleQuoteMove(previous?.midMicro,quote.midMicro)){console.warn("LIRTAK_MARKET_OUTLIER_REJECTED",instrumentId,quote.midMicro,previous?.midMicro);return;}
     const different=!previous||previous.bidMicro!==quote.bidMicro||previous.askMicro!==quote.askMicro||previous.midMicro!==quote.midMicro;
     this.latestQuotes.set(instrumentId,quote);
     await this.persistQuote(instrumentId,quote,Date.now());
@@ -210,6 +212,7 @@ export class MarketStream extends DurableObject{
       for(const symbol of SYMBOLS){
         const instrument=INSTRUMENTS[symbol],quote=validTick(bySymbol.get(symbol),now);if(!quote)continue;
         const previous=this.latestQuotes.get(instrument.id);
+        if(!isPlausibleQuoteMove(previous?.midMicro,quote.midMicro)){console.warn("LIRTAK_MARKET_OUTLIER_REJECTED",instrument.id,quote.midMicro,previous?.midMicro);continue;}
         const different=!previous||previous.bidMicro!==quote.bidMicro||previous.askMicro!==quote.askMicro||previous.midMicro!==quote.midMicro;
         this.latestQuotes.set(instrument.id,quote);
         await this.persistQuote(instrument.id,quote,now);
@@ -217,6 +220,8 @@ export class MarketStream extends DurableObject{
       }
       if(changed)this.telegramDirty=true;
       if(this.stateDirty)this.feedState.quotes=Object.fromEntries(this.latestQuotes);
+      const health=Object.fromEntries([...this.latestQuotes].map(([id,q])=>[id,{source:q.source,updatedAt:q.providerTimestamp,ageMs:Math.max(0,Date.now()-Date.parse(q.providerTimestamp))}]));
+      console.log("LIRTAK_MARKET_FEED_HEALTH",JSON.stringify(health));
       this.pollDelayMs=POLL_MS;
     }finally{this.pollInFlight=false;}
   }

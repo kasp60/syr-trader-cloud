@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeBinanceTicker } from "../src/market-feed.js";
+import { normalizeBinanceTicker, isFreshProviderTimestamp, isPlausibleQuoteMove } from "../src/market-feed.js";
 
 test("normalizes Binance BTCUSDT ticker into the existing BTC/USD quote shape", () => {
   const quote = normalizeBinanceTicker({
@@ -18,4 +18,17 @@ test("rejects other symbols, invalid spreads, and stale Binance ticks", () => {
   assert.equal(normalizeBinanceTicker({ s: "ETHUSDT", E: 1798400000000, b: "1", a: "2" }, 1798400001000), null);
   assert.equal(normalizeBinanceTicker({ s: "BTCUSDT", E: 1798400000000, b: "2", a: "1" }, 1798400001000), null);
   assert.equal(normalizeBinanceTicker({ s: "BTCUSDT", E: 1798399900000, b: "2", a: "3" }, 1798400001000), null);
+});
+
+test("provider freshness guard rejects stale and future timestamps", () => {
+  const now = 1798400001000;
+  assert.equal(isFreshProviderTimestamp(new Date(now - 30001).toISOString(), now), false);
+  assert.equal(isFreshProviderTimestamp(new Date(now - 30000).toISOString(), now), true);
+  assert.equal(isFreshProviderTimestamp(new Date(now + 30001).toISOString(), now), false);
+});
+
+test("rejects isolated market price jumps greater than 20 percent", () => {
+  assert.equal(isPlausibleQuoteMove(100000000, 119000000), true);
+  assert.equal(isPlausibleQuoteMove(100000000, 121000000), false);
+  assert.equal(isPlausibleQuoteMove(null, 121000000), true);
 });

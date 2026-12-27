@@ -194,12 +194,14 @@
     }
     /* Account overview navigation: remove excess top gap and keep it above the wallet card. */
     #accountPanel>h2{margin:0 0 8px!important;padding:0!important;}
-    #accountPanel>.app-nav{
-      position:relative!important;top:auto!important;bottom:auto!important;inset:auto!important;
-      transform:none!important;float:none!important;clear:both!important;
-      height:auto!important;min-height:0!important;
-      margin:0 0 20px!important;padding:6px!important;
-    }
+    .app-nav{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;z-index:9999!important;width:100%!important;display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;align-items:center!important;gap:0!important;margin:0!important;padding:7px 5px calc(7px + env(safe-area-inset-bottom,0px))!important;min-height:66px!important;background:#0B0E11!important;border:0!important;border-top:1px solid #2B3139!important;border-radius:0!important;box-shadow:0 -8px 24px rgba(0,0,0,.22)!important;backdrop-filter:none!important}
+    .app-nav button{width:100%!important;min-width:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:4px!important;padding:5px 2px!important;color:#848E9C!important;font-size:11px!important;font-weight:500!important}
+    .app-nav button svg{width:21px!important;height:21px!important}
+    .app-nav button[aria-current=page]{color:#F0B90B!important}
+    .app-nav[hidden],.app-nav.hidden{display:none!important}
+    body{padding-bottom:calc(75px + env(safe-area-inset-bottom,0px))!important}
+    main{padding-bottom:75px!important}
+
     #accountPanel .account-hero{position:relative!important;margin:0 0 18px!important;}
   
     /* Compact wallet history, member-code copy, and account action spacing */
@@ -401,12 +403,9 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       header.lirtak-app-bar{padding-inline:14px;padding-top:calc(env(safe-area-inset-top,24px) + 6px);padding-bottom:8px;min-height:54px}
       main{margin:8px auto 0!important;padding:0 10px 88px!important}
       .layout{display:block!important;margin-top:8px!important}
-      #accountPanel{padding-bottom:82px!important}
-      #accountPanel>.app-nav{position:fixed!important;left:0;right:0;bottom:0;z-index:100;display:flex!important;flex-wrap:nowrap!important;margin:0!important;padding:7px 5px calc(7px + env(safe-area-inset-bottom,0px))!important;min-height:62px;background:rgba(13,18,26,.97)!important;border:0!important;border-top:1px solid rgba(255,255,255,.09)!important;border-radius:0!important;backdrop-filter:blur(20px);box-shadow:0 -8px 24px rgba(0,0,0,.22)}
-      #accountPanel.trading-fullscreen>.app-nav{display:flex!important}
-      #accountPanel.trading-fullscreen{padding-bottom:0!important}
+      #accountPanel{padding-bottom:0!important}
       #accountPanel.trading-fullscreen>#page-trading{min-height:calc(100dvh - 130px)!important}
-      body.trading-mode main{padding-bottom:0!important}
+      body.trading-mode main{padding-bottom:75px!important}
       .admin-tabs{top:calc(env(safe-area-inset-top,24px) + 54px)!important}
       footer{padding-bottom:calc(82px + env(safe-area-inset-bottom,0px))!important}
     }
@@ -441,13 +440,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
         <div class="message" id="authMessage" role="status" aria-live="polite"></div>
       </section>
       <section class="panel hidden" id="accountPanel">
-        <nav class="app-nav" aria-label="التنقل الرئيسي">
-          <button type="button" data-app-page="dashboard" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></button>
-          <button type="button" data-app-page="trading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17 9 11l4 4 8-9M15 6h6v6"/></svg><span>التداول</span></button>
-          <button type="button" data-app-page="wallet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 9h18m-5 5h2"/></svg><span>المحفظة</span></button>
-          <button type="button" data-app-page="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/></svg><span>حسابي</span></button>
-          <button type="button" data-app-page="admin" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 7v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="m9 12 2 2 4-4"/></svg><span>الإدارة</span></button>
-        </nav>
+
         <section id="page-dashboard" class="app-page active">
         <section class="account-hero">
           <div class="account-hero-label">إجمالي قيمة المحفظة التقديرية</div><div class="account-total" id="totalPortfolioValue">— ليرة</div>
@@ -804,6 +797,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     if (adminNav) adminNav.hidden = !window.__syrIsAdmin;
     $("authPanel").classList.add("hidden");
     $("accountPanel").classList.remove("hidden");
+    document.querySelector(".app-nav")?.classList.remove("hidden");
     $("introText").textContent = "أهلاً بك، تابع محفظتك وحركة السوق لحظة بلحظة.";
     $("accountName").textContent = data.user.displayName;
     $("accountEmail").textContent = data.user.email;
@@ -1613,6 +1607,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     window.__syrCurrentUserId=null;
     disconnectMarketStream();
     $("accountPanel").classList.add("hidden");
+    document.querySelector(".app-nav")?.classList.add("hidden");
     $("authPanel").classList.remove("hidden");
     $("introText").textContent = "سجّل دخولك للوصول إلى محفظتك ومتابعة الأسعار لحظة بلحظة.";
     window.__syrIsAdmin = false;
@@ -2034,5 +2029,12 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     }, { once: true });
   }
 </script>
+    <nav class="app-nav hidden" aria-label="التنقل الرئيسي">
+    <button type="button" data-app-page="dashboard" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></button>
+    <button type="button" data-app-page="trading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17 9 11l4 4 8-9M15 6h6v6"/></svg><span>التداول</span></button>
+    <button type="button" data-app-page="wallet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 9h18m-5 5h2"/></svg><span>المحفظة</span></button>
+    <button type="button" data-app-page="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/></svg><span>حسابي</span></button>
+    <button type="button" data-app-page="admin" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 7v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="m9 12 2 2 4-4"/></svg><span>الإدارة</span></button>
+  </nav>
 </body>
 </html>
