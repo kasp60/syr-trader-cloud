@@ -137,6 +137,14 @@ header{background:#0B0E11!important;backdrop-filter:none!important;-webkit-backd
 .compact-instrument-heading .instrument-price strong{font-size:16px}
 .chart-panel{margin-top:4px!important}
 @media(max-width:700px){#marketsTopbar{position:sticky;top:0;z-index:30;height:48px;min-height:48px;padding-inline:9px}.compact-instrument-heading{padding:3px 10px!important;min-height:38px}.chart-panel{margin-top:2px!important}}
+
+/* Tight mobile page ending: keep the trade history close to the viewport edge */
+@media(max-width:700px){
+  main{margin-bottom:0!important;padding-bottom:12px!important}
+  #instrumentView{padding-bottom:12px!important}
+  #instrumentView>.positions-panel:last-child{margin-bottom:0!important;padding-bottom:12px!important}
+  #instrumentView>.positions-panel{margin-top:8px!important;margin-bottom:8px!important}
+}
 </style></head><body>
 <header id="marketsTopbar"><button type="button" id="topBack" onclick="headerBack()" aria-label="رجوع">‹ رجوع</button><span class="topbar-connection"><i class="status-dot"></i><small id="topConnection">جارٍ الاتصال…</small></span><strong id="topAsset">الأسواق</strong></header>
 <main>
