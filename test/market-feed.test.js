@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeBinanceTicker, isFreshProviderTimestamp } from "../src/market-feed.js";
+import { normalizeBinanceTicker, isFreshProviderTimestamp, isPlausibleQuoteMove } from "../src/market-feed.js";
 
 test("normalizes Binance BTCUSDT ticker into the existing BTC/USD quote shape", () => {
   const quote = normalizeBinanceTicker({
@@ -25,4 +25,10 @@ test("provider freshness guard rejects stale and future timestamps", () => {
   assert.equal(isFreshProviderTimestamp(new Date(now - 30001).toISOString(), now), false);
   assert.equal(isFreshProviderTimestamp(new Date(now - 30000).toISOString(), now), true);
   assert.equal(isFreshProviderTimestamp(new Date(now + 30001).toISOString(), now), false);
+});
+
+test("rejects isolated market price jumps greater than 20 percent", () => {
+  assert.equal(isPlausibleQuoteMove(100000000, 119000000), true);
+  assert.equal(isPlausibleQuoteMove(100000000, 121000000), false);
+  assert.equal(isPlausibleQuoteMove(null, 121000000), true);
 });
