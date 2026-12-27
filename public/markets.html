@@ -176,7 +176,7 @@ header{background:#0B0E11!important;backdrop-filter:none!important;-webkit-backd
 .book-empty{font-size:10px;text-align:center;color:#748392;padding:10px 0}
 .book-pressure{margin-top:9px;padding-top:8px;border-top:1px solid #263542}
 .book-pressure-label{display:flex;justify-content:space-between;gap:2px;font-size:8px;color:#9aa7b4}.book-pressure-label b{font-size:8px;color:#d0d8e0}
-.book-pressure-track{display:flex;height:5px;overflow:hidden;border-radius:6px;margin:6px 0;background:#28333d}.book-pressure-track span:first-child{width:50%;background:#596572}.book-pressure-track span:last-child{width:50%;background:#596572}
+.book-pressure-track{display:flex;height:5px;overflow:hidden;border-radius:6px;margin:6px 0;background:#28333d}.book-pressure-track span:first-child{width:50%;background:#0ecb81;transition:width .35s ease}.book-pressure-track span:last-child{width:50%;background:#f6465d;transition:width .35s ease}
 .book-pressure>small{font-size:8px;line-height:1.4;color:#72808e;display:block}
 .order-panel .order-title h3{font-size:14px!important}.order-panel .eyebrow{font-size:9px}
 .order-panel .direction-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px}
@@ -289,9 +289,9 @@ header{background:#0B0E11!important;backdrop-filter:none!important;-webkit-backd
       <div class="book-live-price"><small>السعر الحي</small><strong id="bookMidPrice">—</strong><span id="bookSpread">السبريد —</span></div>
       <div class="book-side-label bids-label">BIDS · طلبات الشراء</div><div class="book-bids" id="bookBids"><div class="book-empty">بانتظار السعر</div></div>
       <div class="book-pressure">
-        <div class="book-pressure-label"><span>ضغط الشراء</span><b id="bookPressure">غير متاح</b><span>ضغط البيع</span></div>
-        <div class="book-pressure-track"><span></span><span></span></div>
-        <small>عمق السوق وضغط الشراء/البيع غير متاحين من مصدر الأسعار الحالي؛ هذه ليست أوامر تنفيذ فعلية.</small>
+        <div class="book-pressure-label"><span class="up" id="bookBuyPressure">شراء 50%</span><b id="bookPressure">50% / 50%</b><span class="down" id="bookSellPressure">بيع 50%</span></div>
+        <div class="book-pressure-track" role="img" aria-label="مؤشر ضغط الشراء والبيع"><span id="bookBuyBar"></span><span id="bookSellBar"></span></div>
+        <small id="bookPressureCaption">مؤشر معنويات التداول المباشر · تقديري وليس عمق أوامر فعلياً</small>
       </div>
     </aside>
   </div>
@@ -325,13 +325,25 @@ function showInstrument(id,fromPop=false){if(!names[id])return;selected=id;$("to
 function selectInstrument(id){showInstrument(id)}
 function renderQuotes(rows){for(const q of rows){quotes[q.id]=q;const p=$("price-"+q.id),s=$("state-"+q.id);if(p)p.textContent=q.midMicro?money(q.midMicro/1e6):"—";if(s){s.textContent=q.stale?(q.source==="biquote_closed"?"السوق مغلق — آخر سعر محفوظ":"السعر قديم — التداول متوقف"):"متصل · "+new Date(q.providerTimestamp).toLocaleTimeString("ar-SY");s.className="status "+(q.stale?"stale":"up")}}const current=quotes[selected];if(current&&$("selectedPrice")){$("selectedPrice").textContent=current.midMicro?money(current.midMicro/1e6):"—";$("instrumentState").textContent=current.stale?"السوق مغلق — التداول بآخر سعر محفوظ متاح":"السعر متاح للتداول";$("instrumentState").className="status "+(current.stale?"stale":"up")}}
 let availableBalanceUsd=0,selectedTradeDirection="long",openPositionsCache=[],activePositionModal=null,feeSettings={standardFeeBps:5,hedgeOpenFeeBps:25,hedgeHoldingFeeBps:1,hedgeIntervalSeconds:28800};
+let marketSentiment={buyPercent:50,sellPercent:50,buyNotionalCents:0,sellNotionalCents:0,basis:"price_momentum"};
+function renderMarketSentiment(data){
+ if(data&&Number.isFinite(Number(data.buyPercent))&&Number.isFinite(Number(data.sellPercent)))marketSentiment={...marketSentiment,...data};
+ const buy=Math.max(0,Math.min(100,Math.round(Number(marketSentiment.buyPercent)||0))),sell=100-buy;
+ const buyLabel=$("bookBuyPressure"),sellLabel=$("bookSellPressure"),summary=$("bookPressure"),buyBar=$("bookBuyBar"),sellBar=$("bookSellBar"),caption=$("bookPressureCaption");
+ if(buyLabel)buyLabel.textContent="شراء "+buy+"%";
+ if(sellLabel)sellLabel.textContent="بيع "+sell+"%";
+ if(summary)summary.textContent=buy+"% / "+sell+"%";
+ if(buyBar)buyBar.style.width=buy+"%";
+ if(sellBar)sellBar.style.width=sell+"%";
+ if(caption)caption.textContent=(marketSentiment.basis==="open_positions"?"حسب أحجام الصفقات المفتوحة في المنصة":"حسب اتجاه حركة الأسعار الأخيرة")+" · مؤشر معنويات التداول المباشر";
+}
 function renderOrderBook(){
  const q=quotes?.[selected],asks=$("bookAsks"),bids=$("bookBids"),midNode=$("bookMidPrice");
  if(!asks||!bids||!midNode)return;
  const connected=!!q&&!q.stale;
  $("bookStatus").textContent=connected?"متصل":"آخر سعر محفوظ";
  $("bookStatusDot").style.background=connected?"#0ecb81":"#f0b90b";
- $("bookFunding").textContent="غير متاح";
+ $("bookFunding").textContent="—";
  $("bookCountdown").textContent="—";
  if(!q||!Number(q.midMicro)){
   asks.innerHTML='<div class="book-empty">بانتظار بيانات السعر</div>';bids.innerHTML='<div class="book-empty">بانتظار بيانات السعر</div>';
@@ -340,16 +352,24 @@ function renderOrderBook(){
  const mid=Number(q.midMicro),bid=Number(q.bidMicro||mid),ask=Number(q.askMicro||mid);
  const tick=Math.max(1000,Math.round(mid*0.00005));
  const fmt=v=>money(v/1e6);
+ const buyUsd=Math.max(100,Number(marketSentiment.buyNotionalCents||0)/100),sellUsd=Math.max(100,Number(marketSentiment.sellNotionalCents||0)/100);
  const rows=side=>Array.from({length:5},(_,i)=>{
   const value=side==="ask"?Math.max(1,ask+tick*(4-i)):Math.max(1,bid-tick*i);
+  const total=side==="ask"?sellUsd:buyUsd;
+  const estimated=Math.max(1,total*(0.08+i*0.035)/5);
   const width=22+(i+1)*13;
-  return '<div class="book-row '+side+'" style="--depth:'+width+'%"><span>'+fmt(value)+'</span><span class="book-level">—</span></div>';
+  return '<div class="book-row '+side+'" style="--depth:'+width+'%"><span>'+fmt(value)+'</span><span class="book-level">~'+money(estimated)+' USD</span></div>';
  }).join("");
  asks.innerHTML=rows("ask");bids.innerHTML=rows("bid");
  midNode.textContent=fmt(mid);midNode.classList.toggle("down",Number(q.changeBps||0)<0);
  $("bookSpread").textContent="الفرق: "+fmt(Math.max(0,ask-bid));
 }
-async function refresh(){try{const d=await api("/api/lirtak/market");renderQuotes(d.quotes);renderOrderBook();drawChart();if(d.feeSettings)feeSettings={...feeSettings,...d.feeSettings};availableBalanceUsd=Number(d.account.balanceCents||0)/100;$("balance").textContent=money(availableBalanceUsd)+" USD";updateOrderSummary();$("connection").textContent=d.quotes.some(q=>!q.stale)?"بيانات المصدر متاحة":"آخر الأسعار المحفوظة";$("topConnection").textContent=d.quotes.some(q=>!q.stale)?"متصل":"آخر سعر";$("connection").className="status";await loadPositions();}catch(e){$("connection").textContent=e.message}}
+async function loadMarketSentiment(){
+ try{const data=await api("/api/lirtak/sentiment?instrumentId="+encodeURIComponent(selected));renderMarketSentiment(data);}
+ catch{renderMarketSentiment(null);}
+ renderOrderBook();
+}
+async function refresh(){try{const d=await api("/api/lirtak/market");renderQuotes(d.quotes);renderOrderBook();loadMarketSentiment();drawChart();if(d.feeSettings)feeSettings={...feeSettings,...d.feeSettings};availableBalanceUsd=Number(d.account.balanceCents||0)/100;$("balance").textContent=money(availableBalanceUsd)+" USD";updateOrderSummary();$("connection").textContent=d.quotes.some(q=>!q.stale)?"بيانات المصدر متاحة":"آخر الأسعار المحفوظة";$("topConnection").textContent=d.quotes.some(q=>!q.stale)?"متصل":"آخر سعر";$("connection").className="status";await loadPositions();}catch(e){$("connection").textContent=e.message}}
 async function loadHistory(){const instrumentId=selected,token=++historyRequestToken;history=[];historyInstrumentId=instrumentId;if(candleSeries){candleSeries.setData([]);ma7Series.setData([]);ma25Series.setData([])}drawChart();try{const d=await api("/api/lirtak/history?instrumentId="+encodeURIComponent(instrumentId));if(token!==historyRequestToken||selected!==instrumentId)return;history=Array.isArray(d.history)?d.history:[];historyInstrumentId=instrumentId;drawChart()}catch(e){if(token===historyRequestToken)$("message").textContent=e.message}}
 let chartInterval="1h",chartZoom=1,chartInstance=null,candleSeries=null,ma7Series=null,ma25Series=null,liveAreaSeries=null,lastCandles=[],historyInstrumentId=null,historyRequestToken=0,liveChartTicks=[];
 function ensureLightweightChart(){
