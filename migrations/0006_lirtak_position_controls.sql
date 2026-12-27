@@ -1,4 +1,4 @@
--- Persist per-position leverage and take-profit / stop-loss levels.
--- Existing positions remain unchanged; nullable trigger prices mean no TP/SL is set.
-ALTER TABLE demo_trades ADD COLUMN take_profit_micro INTEGER;
-ALTER TABLE demo_trades ADD COLUMN stop_loss_micro INTEGER;
+-- TP/SL columns (take_profit_micro and stop_loss_micro) already exist
+-- in the live D1 schema. Keep this migration as a no-op so Wrangler can
+-- record migration 0006 and continue to 0007 without duplicate-column errors.
+-- No schema changes or data updates are required here.
