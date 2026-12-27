@@ -351,3 +351,48 @@ export async function handleLiveMarketRequest(request,env,url) {
   }
   return json({ok:false,error:"المسار غير موجود"},404);
 }
+
+
+/**
+ * Collect periodic hedge holding fees. Called by the Worker's minute cron.
+ * Fees are charged only while an opposite open position exists on the same instrument.
+ * The deterministic slot key makes retries idempotent.
+ */
+export async function collectLirtakHedgeHoldingFees(env) {
+  const db=env.DB;
+  const settings=await db.prepare("SELECT hedge_holding_fee_bps AS rateBps,hedge_interval_seconds AS intervalSeconds FROM lirtak_fee_settings WHERE id=1").first();
+  if(!settings) return {processed:0,reason:"fee migration 0007 not applied"};
+  const rateBps=Number(settings.rateBps||0),intervalSeconds=Number(settings.intervalSeconds||28800);
+  if(rateBps<=0||intervalSeconds<3600) return {processed:0};
+  const slot=Math.floor(Date.now()/1000/intervalSeconds)*intervalSeconds;
+  const slotAt=new Date(slot*1000).toISOString();
+  const due=await db.prepare(`SELECT t.id,t.user_id AS userId,t.margin_cents AS marginCents,t.leverage,t.instrument_id AS instrumentId,
+    w.id AS walletId
+    FROM demo_trades t
+    JOIN wallets w ON w.user_id=t.user_id
+    JOIN assets a ON a.id=w.asset_id AND a.symbol='USD'
+    WHERE t.status='open'
+      AND EXISTS(SELECT 1 FROM demo_trades o WHERE o.user_id=t.user_id AND o.instrument_id=t.instrument_id
+        AND o.direction<>t.direction AND o.status='open')
+      AND NOT EXISTS(SELECT 1 FROM lirtak_fee_events e WHERE e.trade_id=t.id AND e.fee_type='hedge_holding'
+        AND e.idempotency_key='lirtak-fee:'||t.id||':hedge:'||?)`).bind(slot).all();
+  let processed=0;
+  for(const trade of (due.results||[])){
+    const notional=Number(trade.marginCents)*Number(trade.leverage);
+    const fee=Math.max(1,Math.ceil(notional*rateBps/10000));
+    if(!Number.isSafeInteger(fee)||fee<=0) continue;
+    const key="lirtak-fee:"+trade.id+":hedge:"+slot;
+    const result=await db.batch([
+      db.prepare("UPDATE wallets SET balance_minor=balance_minor-?,updated_at=? WHERE id=? AND balance_minor>=? AND NOT EXISTS(SELECT 1 FROM lirtak_fee_events WHERE idempotency_key=?)")
+        .bind(fee,new Date().toISOString(),trade.walletId,fee,key),
+      db.prepare("INSERT INTO lirtak_fee_events(id,user_id,trade_id,fee_type,amount_cents,notional_cents,rate_bps,idempotency_key,created_at) SELECT ?,?,?,'hedge_holding',?,?,?,?,? WHERE changes()=1")
+        .bind(crypto.randomUUID(),trade.userId,trade.id,fee,notional,rateBps,key,new Date().toISOString()),
+      db.prepare("UPDATE demo_trades SET hedge_fee_cents=hedge_fee_cents+?,hedge_fee_last_at=? WHERE id=? AND status='open' AND changes()=1")
+        .bind(fee,slotAt,trade.id),
+      db.prepare("INSERT INTO ledger_entries(id,wallet_id,entry_type,amount_minor,idempotency_key,created_by,note) SELECT ?,?,'debit',?,?,?,'رسوم إبقاء تحوط دورية' WHERE changes()=1")
+        .bind(crypto.randomUUID(),trade.walletId,fee,key+":ledger",trade.userId)
+    ]);
+    if(result?.[3]?.meta?.changes) processed++;
+  }
+  return {processed,slot:slotAt};
+}
