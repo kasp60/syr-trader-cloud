@@ -81,17 +81,23 @@ const notifyTelegramLivePrice = async (env, instrumentId, previousPriceMicro, cu
     :"—";
   const appUrl="https://syr-trader-cloud.syrtrader.workers.dev";
   const message=[
-    `🔻 دهب: ${format(priceMap.get("xau-usd"),2)}`,
-    `🔻 فضة : ${format(priceMap.get("xag-usd"),3)}`,
-    `بتكوين : ${format(priceMap.get("btc-usd"),0,"ar")}`,
+    "📊 <b>أسعار الأسواق العالمية</b>",
+    "━━━━━━━━━━━━━━",
+    `🟡 <b>الذهب</b> <i>(XAU/USD)</i>`,
+    `<code>${format(priceMap.get("xau-usd"),2)}</code>`,
     "",
-    `📲 حمّل التطبيق من هنا:`,
-    appUrl
+    `⚪ <b>الفضة</b> <i>(XAG/USD)</i>`,
+    `<code>${format(priceMap.get("xag-usd"),3)}</code>`,
+    "",
+    `🟠 <b>البيتكوين</b> <i>(BTC/USD)</i>`,
+    `<code>${format(priceMap.get("btc-usd"),0)}</code>`,
+    "━━━━━━━━━━━━━━",
+    `📲 <a href="${appUrl}">حمّل التطبيق الآن</a>`
   ].join("\\n");
   try{
     const response=await fetch(`https://api.telegram.org/bot${token}/sendMessage`,{
       method:"POST",headers:{"content-type":"application/json"},
-      body:JSON.stringify({chat_id:channelId,text:message,disable_web_page_preview:true})
+      body:JSON.stringify({chat_id:channelId,text:message,parse_mode:"HTML",disable_web_page_preview:true})
     });
     const result=await response.json();
     if(!response.ok||!result.ok)throw new Error(result.description||"Telegram send failed");
