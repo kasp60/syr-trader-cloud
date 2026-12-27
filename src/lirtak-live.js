@@ -186,28 +186,7 @@ export async function handleLiveMarketRequest(request,env,url) {
   if(url.pathname==="/api/lirtak/history" && request.method==="GET") {
     const id=String(url.searchParams.get("instrumentId")||"");
     if(!isSupportedLiveInstrument(id)) return json({ok:false,error:"أداة غير معروفة"},400);
-    // Biquote's batch tick endpoint does not provide a reliable chart backfill for USOIL.
-    // Read its dedicated OHLC endpoint so the oil chart has historical bars immediately.
-    if(id==="usoil-usd") {
-      try {
-        const response=await fetch("https://biquote.io/api/USOIL/ohlc?interval=1m&limit=300",{headers:{"accept":"application/json"},signal:AbortSignal.timeout(10000)});
-        if(response.ok) {
-          const payload=await response.json();
-          const source=payload?.candles??payload?.bars??payload?.items??payload?.data??payload;
-          const bars=Array.isArray(source)?source:[];
-          const history=bars.map(bar=>{
-            const rawTime=bar.timestamp??bar.time??bar.t??bar.date;
-            let timestamp=typeof rawTime==="number"?(rawTime<1e12?new Date(rawTime*1000).toISOString():new Date(rawTime).toISOString()):new Date(rawTime).toISOString();
-            const close=Number(bar.close??bar.c??bar.mid??bar.price);
-            return {midMicro:Math.round(close*1e6),timestamp};
-          }).filter(point=>Number.isSafeInteger(point.midMicro)&&point.midMicro>0&&Number.isFinite(Date.parse(point.timestamp)));
-          if(history.length) return json({ok:true,history});
-        }
-      } catch(error) {
-        console.error("LIRTAK_OIL_HISTORY_ERROR",error instanceof Error?error.message:String(error));
-      }
-    }
-    const rows=await env.DB.prepare("SELECT mid_micro AS midMicro,provider_timestamp AS timestamp FROM live_market_history WHERE instrument_id=? ORDER BY provider_timestamp DESC LIMIT 300").bind(id).all();
+    const rows=await env.DB.prepare("SELECT mid_micro AS midMicro,provider_timestamp AS timestamp FROM live_market_history WHERE instrument_id=? ORDER BY provider_timestamp DESC LIMIT 2000").bind(id).all();
     return json({ok:true,history:(rows.results||[]).reverse()});
   }
   if(url.pathname==="/api/lirtak/positions" && request.method==="GET") {
