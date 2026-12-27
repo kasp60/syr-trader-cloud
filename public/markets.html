@@ -520,7 +520,8 @@ function updateOpenPositionMarks(instrumentId,bidMicro,askMicro){
   const movement=trade.direction==="long"?mark-entry:entry-mark;
   let pnl=margin*leverage*movement/entry;
   if(pnl < -margin)pnl=-margin;
-  if(pnl > BigInt(Number.MAX_SAFE_INTEGER))pnl=BigInt(Number.MAX_SAFE_INTEGER);
+  const maxPnl=BigInt(Number.MAX_SAFE_INTEGER)-margin;
+  if(pnl > maxPnl)pnl=maxPnl;
   trade.currentPriceMicro=Number(mark);trade.pnlCents=Number(pnl);
   const card=cards.find(node=>node.dataset.tradeId===String(trade.id));
   if(!card)continue;
