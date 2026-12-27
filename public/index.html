@@ -410,6 +410,44 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       footer{padding-bottom:calc(82px + env(safe-area-inset-bottom,0px))!important}
     }
 
+  
+    /* LIRTAK wallet quick actions and full-screen receive/send flows */
+    .app-nav{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;width:100%!important;z-index:9999!important;display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:0!important;margin:0!important;padding:7px 5px calc(7px + env(safe-area-inset-bottom,0px))!important;background:#0b0e11!important;border:0!important;border-top:1px solid #2b3139!important;border-radius:0!important;box-shadow:0 -8px 24px rgba(0,0,0,.22);overflow:visible!important}
+    .app-nav button{min-width:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:4px!important;padding:5px 2px!important;background:transparent!important;color:#848e9c!important;font-size:11px!important;line-height:1.2!important;border-radius:0!important;white-space:nowrap!important}
+    .app-nav button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    .app-nav button[aria-current=page]{background:transparent!important;color:#f0b90b!important;box-shadow:none!important;font-weight:800}
+    body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+    main{padding-bottom:calc(78px + env(safe-area-inset-bottom,0px))}
+    .wallet-quick-actions{display:grid!important;grid-template-columns:1fr 1fr 1.2fr;gap:9px!important}
+    .wallet-quick-actions button{min-width:0!important;display:flex;align-items:center;justify-content:center;gap:8px}
+    .quick-wallet-action{min-height:48px;border:1px solid rgba(255,255,255,.1)!important;background:rgba(255,255,255,.045)!important;font-weight:800}
+    .quick-wallet-action.receive{color:#31d49a!important;border-color:rgba(49,212,154,.28)!important}
+    .quick-wallet-action.send{color:#ff8b62!important;border-color:rgba(255,139,98,.28)!important}
+    .quick-wallet-icon{font-size:25px;line-height:1;font-weight:900}
+    .wallet-qr-panel:not(.hidden){position:fixed!important;inset:0!important;z-index:10010!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;gap:14px!important;overflow:auto!important;margin:0!important;padding:calc(28px + env(safe-area-inset-top,0px)) 20px calc(28px + env(safe-area-inset-bottom,0px))!important;border:0!important;border-radius:0!important;background:#0b111b!important;box-shadow:none!important}
+    .wallet-screen-close{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));inset-inline-end:16px;width:40px;height:40px;padding:0;border-radius:50%;background:#1b2635!important;color:#eaecef!important;font-size:27px}
+    .receive-screen{align-items:center!important;text-align:center}
+    .lirtak-qr-brand{display:flex;align-items:center;gap:10px;margin:22px auto 8px;font-size:19px}
+    .lirtak-qr-brand small{display:block;font-size:10px;letter-spacing:3px;color:#f0b90b}
+    .lirtak-mark{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:#f0b90b;color:#111;font-size:27px;font-weight:950}
+    .receive-screen h3,.send-screen h3{margin:8px 0 0;font-size:22px}
+    .wallet-qr-code{display:flex;flex-direction:column;align-items:center;gap:12px;width:min(100%,390px);margin:10px auto;padding:22px;background:#fff;border-radius:20px;color:#101820}
+    .wallet-qr-code img{width:min(76vw,300px);height:auto;aspect-ratio:1;object-fit:contain;background:#fff}
+    .wallet-qr-code strong{font-size:18px;color:#111}.wallet-qr-code span{font-size:12px;color:#687385}.wallet-qr-code>b{font-size:21px;letter-spacing:2px;color:#101820}
+    .receive-qr-actions{display:flex;gap:9px;width:100%}.receive-qr-actions button{flex:1;background:#eef2f6;color:#18202b;font-weight:800}
+    .send-screen{max-width:none!important}
+    .send-tabs{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:5px;background:#111c2b;border-radius:12px}
+    .send-tabs button{background:transparent;color:#9aabc1}.send-tabs button.active{background:#f0b90b;color:#111;font-weight:900}
+    .qr-upload-box{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:155px;margin:10px 0!important;border:1.5px dashed #52677f;border-radius:15px;background:rgba(255,255,255,.025);text-align:center;cursor:pointer}
+    .qr-upload-box small{color:#9aabc1}.qr-upload-icon{font-size:36px;color:#f0b90b}
+    .or-divider{display:flex;align-items:center;gap:12px;margin:15px 0;color:#8492a6}.or-divider:before,.or-divider:after{content:"";height:1px;flex:1;background:#2b394a}
+    .account-code-input{display:flex;gap:8px}.account-code-input input{flex:1;min-width:0}.account-code-input button{min-width:68px;background:#26364b}
+    .wallet-favorites-list{display:grid;gap:9px}.wallet-favorite-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border:1px solid #2b394a;border-radius:12px;background:#111c2b}.wallet-favorite-row button{padding:8px 10px}
+    .wallet-recipient-preview{padding:13px;border:1px solid rgba(49,212,154,.35);border-radius:12px;background:rgba(49,212,154,.08);color:#8af0c4}
+    #walletTransferDetails{margin-top:10px;padding-top:8px;border-top:1px solid #2b394a}
+    .wallet-scanner-wrap video{width:100%;max-height:42vh;object-fit:cover;border-radius:14px}
+    @media(max-width:480px){.wallet-quick-actions{grid-template-columns:1fr 1fr}.wallet-quick-actions #quickTrade{grid-column:1/-1}.wallet-qr-panel:not(.hidden){padding-inline:16px!important}}
+
   </style>
 </head>
 <body>
@@ -445,7 +483,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
         <section class="account-hero">
           <div class="account-hero-label">إجمالي قيمة المحفظة التقديرية</div><div class="account-total" id="totalPortfolioValue">— ليرة</div>
           <div class="account-change" id="dailyPortfolioChange">التغير اليومي: جارٍ الحساب...</div>
-          <div class="account-actions"><button type="button" class="primary" id="quickDeposit">إيداع</button><button type="button" id="quickWithdraw">سحب</button><button type="button" id="quickTrade">ابدأ التداول</button></div>
+          <div class="account-actions wallet-quick-actions"><button type="button" class="quick-wallet-action receive" id="quickReceive"><span class="quick-wallet-icon" aria-hidden="true">↓</span><span>استلام</span></button><button type="button" class="quick-wallet-action send" id="quickSend"><span class="quick-wallet-icon" aria-hidden="true">↑</span><span>إرسال</span></button><button type="button" id="quickTrade">ابدأ التداول</button></div>
         </section>
         <div class="account-meta"><div class="account-meta-item"><span>الاسم</span><strong id="accountName">—</strong></div><div class="account-meta-item"><span>البريد الإلكتروني</span><strong id="accountEmail">—</strong></div><div class="account-meta-item"><span>نوع الحساب</span><strong id="accountRole" class="role-badge">مستخدم</strong></div><div class="account-meta-item"><span>رقم العضوية</span><strong id="memberCodeValue">—</strong></div></div>
         <div class="grid" id="userWallets">
@@ -548,23 +586,32 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
               <button type="button" class="primary" id="openReceiveQr">استلام ليرة · QR</button>
               <button type="button" id="openSendQr">إرسال ليرة · مسح QR</button>
             </div>
-            <section id="receiveQrPanel" class="wallet-qr-panel hidden" aria-live="polite">
-              <div><h3>رمز الاستلام</h3></div>
-              <div class="wallet-qr-code"><img id="walletReceiveQr" alt="رمز QR الخاص بحسابك" width="240" height="240" loading="lazy"><strong id="walletReceiveName">—</strong><span>رقم الحساب: <b id="walletReceiveCode">—</b></span></div>
-              <button type="button" id="closeReceiveQr">إغلاق الرمز</button>
+            <section id="receiveQrPanel" class="wallet-qr-panel hidden receive-screen" aria-live="polite" role="dialog" aria-modal="true" aria-label="استلام الأموال">
+              <button type="button" class="wallet-screen-close" id="closeReceiveQr" aria-label="إغلاق">×</button>
+              <div class="lirtak-qr-brand"><span class="lirtak-mark">L</span><strong>ليرتك <small>LIRTAK</small></strong></div>
+              <h3>استلام إلى حسابك</h3>
+              <p class="muted">امسح الرمز لإرسال الأموال إلى حسابك</p>
+              <div class="wallet-qr-code"><img id="walletReceiveQr" alt="رمز QR الخاص بحسابك" width="300" height="300" loading="lazy"><strong id="walletReceiveName">—</strong><span>رقم الحساب</span><b id="walletReceiveCode">—</b><div class="receive-qr-actions"><button type="button" id="copyReceiveCode">نسخ الرقم</button><button type="button" id="shareReceiveCode">مشاركة</button></div></div>
             </section>
-            <section id="sendQrPanel" class="wallet-qr-panel hidden">
-              <h3>إرسال ليرة</h3>
-              <div class="wallet-scanner-wrap hidden" id="walletScannerWrap"><video id="walletScannerVideo" playsinline muted></video><p id="walletScannerStatus" class="muted">وجّه الكاميرا نحو رمز QR.</p></div>
-              <div class="wallet-qr-actions"><button type="button" class="primary" id="startWalletScanner">فتح الكاميرا لمسح QR</button><button type="button" id="stopWalletScanner" class="hidden">إيقاف الكاميرا</button></div>
-              <label for="recipientMemberCode">رقم حساب المستلم</label><input id="recipientMemberCode" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="أدخل رقم العضوية">
-              <button type="button" id="lookupWalletRecipient" class="wallet-transfer-full-width">تحقق من الحساب</button>
-              <div id="walletRecipientPreview" class="wallet-recipient-preview hidden"></div>
-              <label for="transferAmount">المبلغ بالليرة</label><input id="transferAmount" type="number" min="1" step="1" required placeholder="المبلغ">
-              <button type="button" class="primary wallet-transfer-full-width" id="confirmWalletTransfer" disabled>تأكيد إرسال الليرات</button>
+            <section id="sendQrPanel" class="wallet-qr-panel hidden send-screen" role="dialog" aria-modal="true" aria-label="إرسال الأموال">
+              <button type="button" class="wallet-screen-close" id="closeSendScreen" aria-label="إغلاق">×</button>
+              <h3>إرسال إلى حساب</h3>
+              <div class="send-tabs" role="tablist"><button type="button" id="sendNewTab" class="active" aria-selected="true">+ جديد</button><button type="button" id="sendFavoritesTab" aria-selected="false">المفضلة</button></div>
+              <div id="sendNewContent">
+                <label class="qr-upload-box" for="walletQrImageInput"><span class="qr-upload-icon">▦</span><strong>ارفع صورة QR من جهازك</strong><small>أو افتح الكاميرا للمسح المباشر</small></label>
+                <input id="walletQrImageInput" type="file" accept="image/*" class="hidden">
+                <div class="wallet-qr-actions"><button type="button" class="primary" id="startWalletScanner">فتح الكاميرا لمسح QR</button><button type="button" id="stopWalletScanner" class="hidden">إيقاف الكاميرا</button></div>
+                <div class="wallet-scanner-wrap hidden" id="walletScannerWrap"><video id="walletScannerVideo" playsinline muted></video><p id="walletScannerStatus" class="muted">وجّه الكاميرا نحو رمز QR.</p></div>
+                <div class="or-divider"><span>أو</span></div>
+                <label for="recipientMemberCode">رقم الحساب</label><div class="account-code-input"><input id="recipientMemberCode" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="الصق رقم الحساب"><button type="button" id="pasteRecipientCode" aria-label="لصق رقم الحساب">لصق</button></div>
+                <button type="button" id="lookupWalletRecipient" class="primary wallet-transfer-full-width">إظهار الحساب · Show Account</button>
+                <div id="walletRecipientPreview" class="wallet-recipient-preview hidden"></div>
+                <div id="walletTransferDetails" class="hidden"><label for="transferAmount">المبلغ بالليرة</label><input id="transferAmount" type="number" min="1" step="1" required placeholder="أدخل المبلغ"><button type="button" class="primary wallet-transfer-full-width" id="confirmWalletTransfer" disabled>تأكيد التحويل</button></div>
+              </div>
+              <div id="sendFavoritesContent" class="hidden"><div id="walletFavoritesList" class="wallet-favorites-list"></div></div>
               <div id="transferMessage" class="message" role="status"></div>
             </section>
-            <div class="notice member-code-notice">رقم حسابك في ليرتك: <strong id="walletMemberCode">—</strong> <button type="button" id="openAccountQr" class="copy-member-code">عرض QR حسابي</button> <button type="button" id="copyWalletMemberCode" class="copy-member-code" aria-label="نسخ رقم الحساب">نسخ الرقم</button><span id="memberCodeCopyStatus" class="member-code-copy-status" role="status" aria-live="polite"></span></div>
+            <div class="notice member-code-notice">رقم حسابك في ليرتك: <strong id="walletMemberCode">—</strong> <button type="button" id="copyWalletMemberCode" class="copy-member-code" aria-label="نسخ رقم الحساب">نسخ الرقم</button><span id="memberCodeCopyStatus" class="member-code-copy-status" role="status" aria-live="polite"></span></div>
             <h3 style="margin-top:22px">إيداع بالدولار</h3>
             <p class="muted">أدخل المبلغ وأرفق إثبات الإيداع.</p>
             <form id="depositForm">
@@ -1911,17 +1958,19 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
   let walletRecipientVerified=false;
   const walletQrPayload=()=>String(walletQrMemberCode||"").trim();
   const closeWalletScanner=()=>{if(walletScannerStream){walletScannerStream.getTracks().forEach(track=>track.stop());walletScannerStream=null;}const video=$("walletScannerVideo");if(video)video.srcObject=null;$("walletScannerWrap").classList.add("hidden");$("stopWalletScanner").classList.add("hidden");};
-  const resetWalletRecipient=()=>{walletRecipientVerified=false;$("confirmWalletTransfer").disabled=true;$("walletRecipientPreview").classList.add("hidden");$("walletRecipientPreview").textContent="";};
+  const resetWalletRecipient=()=>{walletRecipientVerified=false;$("confirmWalletTransfer").disabled=true;$("walletTransferDetails").classList.add("hidden");$("walletRecipientPreview").classList.add("hidden");$("walletRecipientPreview").textContent="";};
   const lookupWalletRecipient=async()=>{
     const code=$("recipientMemberCode").value.trim();resetWalletRecipient();
     if(!/^[0-9]{10}$/.test(code)){message($("transferMessage"),"أدخل رقم حساب صحيح من 10 أرقام.","error");return;}
     try{
       const recipient=await api("/api/wallet/member?code="+encodeURIComponent(code),{headers:{}});
       $("walletRecipientPreview").textContent="المستلم: "+recipient.displayName+" · رقم الحساب: "+recipient.memberCode;
-      $("walletRecipientPreview").classList.remove("hidden");walletRecipientVerified=true;$("confirmWalletTransfer").disabled=false;
+      $("walletRecipientPreview").classList.remove("hidden");$("walletTransferDetails").classList.remove("hidden");walletRecipientVerified=true;$("confirmWalletTransfer").disabled=false;
       message($("transferMessage"),"تأكد من اسم المستلم قبل إرسال المبلغ.","success");
     }catch(error){message($("transferMessage"),error.message,"error");}
   };
+  $("quickReceive").addEventListener("click",()=>{document.querySelector('[data-app-page="wallet"]')?.click();$("openReceiveQr").click();});
+  $("quickSend").addEventListener("click",()=>{document.querySelector('[data-app-page="wallet"]')?.click();$("openSendQr").click();});
   $("openReceiveQr").addEventListener("click",()=>{
     const code=walletQrPayload();if(!code){message($("accountMessage"),"تعذر تحميل رقم حسابك.","error");return;}
     $("receiveQrPanel").classList.remove("hidden");
@@ -1930,6 +1979,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     $("walletReceiveQr").src="https://api.qrserver.com/v1/create-qr-code/?size=480x480&format=png&data="+encodeURIComponent(code);
   });
   $("closeReceiveQr").addEventListener("click",()=>$("receiveQrPanel").classList.add("hidden"));
+  $("closeSendScreen").addEventListener("click",()=>{closeWalletScanner();$("sendQrPanel").classList.add("hidden");});
   $("openAccountQr").addEventListener("click",()=>$("openReceiveQr").click());
   const startWalletScanner=async()=>{
     if(!("BarcodeDetector" in window)||!navigator.mediaDevices?.getUserMedia){
@@ -1953,7 +2003,6 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     message($("transferMessage"),"");
     closeWalletScanner();
     resetWalletRecipient();
-    await startWalletScanner();
   });
   $("lookupWalletRecipient").addEventListener("click",lookupWalletRecipient);
   $("recipientMemberCode").addEventListener("input",resetWalletRecipient);
@@ -1970,6 +2019,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     try{
       const result=await api("/api/wallet/transfer",{method:"POST",body:JSON.stringify({memberCode:code,amount})});
       message($("transferMessage"),"تم تحويل "+Number(result.amount).toLocaleString("en-US")+" ليرة إلى "+result.recipientName+".","success");
+      saveWalletFavorite({memberCode:code,displayName:result.recipientName});
       $("transferAmount").value="";resetWalletRecipient();
       const refreshed=await api("/api/auth/me",{headers:{}});showAccount(refreshed);await loadFinanceRequests();await loadLedger();
     }catch(error){message($("transferMessage"),error.message,"error");button.disabled=false;}
@@ -2033,6 +2083,25 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
   setMode("login");
 })();
 </script>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" defer></script>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id);
+ const getFavorites=()=>{try{return JSON.parse(localStorage.getItem("lirtak_wallet_favorites_"+String($("walletMemberCode")?.textContent||"").trim())||"[]")}catch{return []}};
+ const setFavorites=list=>{try{localStorage.setItem("lirtak_wallet_favorites_"+String($("walletMemberCode")?.textContent||"").trim(),JSON.stringify(list.slice(0,30)))}catch{}};
+ window.saveWalletFavorite=entry=>{if(!entry?.memberCode)return;const list=getFavorites().filter(x=>x.memberCode!==entry.memberCode);list.unshift({memberCode:entry.memberCode,displayName:entry.displayName||"حساب محفوظ"});setFavorites(list);renderFavorites();};
+ const renderFavorites=()=>{const box=$("walletFavoritesList");if(!box)return;box.replaceChildren();const list=getFavorites();if(!list.length){box.textContent="لا توجد حسابات محفوظة في المفضلة بعد.";return;}list.forEach(item=>{const row=document.createElement("div");row.className="wallet-favorite-row";const name=document.createElement("strong");name.textContent=item.displayName+" · "+item.memberCode;const use=document.createElement("button");use.type="button";use.textContent="اختيار";use.addEventListener("click",()=>{ $("recipientMemberCode").value=item.memberCode;$("sendFavoritesTab").classList.remove("active");$("sendFavoritesTab").setAttribute("aria-selected","false");$("sendNewTab").classList.add("active");$("sendNewTab").setAttribute("aria-selected","true");$("sendFavoritesContent").classList.add("hidden");$("sendNewContent").classList.remove("hidden");$("lookupWalletRecipient").click();});const remove=document.createElement("button");remove.type="button";remove.textContent="حذف";remove.addEventListener("click",()=>{setFavorites(getFavorites().filter(x=>x.memberCode!==item.memberCode));renderFavorites();});row.append(name,use,remove);box.append(row);});};
+ $("sendNewTab")?.addEventListener("click",()=>{ $("sendNewTab").classList.add("active");$("sendNewTab").setAttribute("aria-selected","true");$("sendFavoritesTab").classList.remove("active");$("sendFavoritesTab").setAttribute("aria-selected","false");$("sendNewContent").classList.remove("hidden");$("sendFavoritesContent").classList.add("hidden");});
+ $("sendFavoritesTab")?.addEventListener("click",()=>{renderFavorites();$("sendFavoritesTab").classList.add("active");$("sendFavoritesTab").setAttribute("aria-selected","true");$("sendNewTab").classList.remove("active");$("sendNewTab").setAttribute("aria-selected","false");$("sendNewContent").classList.add("hidden");$("sendFavoritesContent").classList.remove("hidden");});
+ $("pasteRecipientCode")?.addEventListener("click",async()=>{try{$("recipientMemberCode").value=await navigator.clipboard.readText();$("recipientMemberCode").dispatchEvent(new Event("input",{bubbles:true}));}catch{$("transferMessage").textContent="اسمح بالوصول إلى الحافظة أو الصق الرقم يدوياً.";}});
+ $("walletQrImageInput")?.addEventListener("change",async event=>{const file=event.target.files?.[0];if(!file)return;try{const bitmap=await createImageBitmap(file);const canvas=document.createElement("canvas");canvas.width=bitmap.width;canvas.height=bitmap.height;const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(bitmap,0,0);bitmap.close?.();let raw="";if(window.jsQR){const result=jsQR(ctx.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height,{inversionAttempts:"attemptBoth"});raw=result?.data||"";}else if("BarcodeDetector" in window){const detector=new BarcodeDetector({formats:["qr_code"]});const results=await detector.detect(canvas);raw=results[0]?.rawValue||"";}if(!raw)throw new Error("لم يتم العثور على رمز QR واضح في الصورة.");const code=String(raw).trim();if(!/^[0-9]{10}$/.test(code))throw new Error("رمز QR لا يحتوي على رقم حساب ليرتك صالح.");$("recipientMemberCode").value=code;$("recipientMemberCode").dispatchEvent(new Event("input",{bubbles:true}));$("lookupWalletRecipient").click();}catch(error){$("transferMessage").textContent=error.message||"تعذرت قراءة صورة QR.";}finally{event.target.value="";}});
+ $("copyReceiveCode")?.addEventListener("click",async()=>{const code=$("walletReceiveCode").textContent.trim();try{await navigator.clipboard.writeText(code);$("copyReceiveCode").textContent="تم النسخ ✓";}catch{$("copyReceiveCode").textContent="تعذر النسخ";}});
+ $("shareReceiveCode")?.addEventListener("click",async()=>{const code=$("walletReceiveCode").textContent.trim();const payload={title:"حسابي في ليرتك",text:"حوّل لي عبر ليرتك. رقم الحساب: "+code};try{if(navigator.share)await navigator.share(payload);else{await navigator.clipboard.writeText(payload.text);$("shareReceiveCode").textContent="تم نسخ بيانات المشاركة";}}catch{}});
+ document.querySelector('[data-app-page="wallet"]')?.addEventListener("click",()=>renderFavorites());
+})();
+</script>
+
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
