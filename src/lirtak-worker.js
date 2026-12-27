@@ -40,7 +40,12 @@ export default {
         const detail = error instanceof Error ? error.message : String(error);
         console.error("LIRTAK_LIVE_API_ERROR", { path: url.pathname, message: detail, stack: error?.stack || null });
         const payload = {ok:false,error:"حدث خطأ داخلي في سوق ليرتك"};
-        // Temporary, order-route-only diagnostic so failures before INSERT are visible.
+        // Expose the real GET failure to diagnose positions/account refresh errors.
+        if (url.pathname === "/api/lirtak/positions" && request.method === "GET") {
+          payload.error = detail;
+          payload.message = detail;
+        }
+        // Keep the existing order-route diagnostic.
         if (url.pathname === "/api/lirtak/order") payload.debugError = detail;
         return new Response(JSON.stringify(payload),{status:500,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
       }
