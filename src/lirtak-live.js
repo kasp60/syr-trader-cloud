@@ -1,3 +1,5 @@
+import { ensureD1Column } from "./d1-schema.js";
+
 const PROVIDER = "https://biquote.io";
 const SYMBOLS = ["XAUUSD", "XAGUSD", "BTCUSD", "USOIL"];
 const LIVE_INSTRUMENT_IDS = ["xau-usd", "xag-usd", "btc-usd", "usoil-usd"];
@@ -283,8 +285,18 @@ export async function handleLiveMarketRequest(request,env,url) {
   }
   if(url.pathname==="/api/lirtak/order" && request.method==="POST") {
     if(request.headers.get("Origin")!==url.origin) return json({ok:false,error:"طلب غير موثوق"},403);
+    // Ensure optional TP/SL columns exist even on databases created before migration 0006.
+    try {
+      await ensureD1Column(env.DB,"demo_trades","take_profit_micro","INTEGER");
+      await ensureD1Column(env.DB,"demo_trades","stop_loss_micro","INTEGER");
+    } catch(error) {
+      const detail=error instanceof Error?error.message:String(error);
+      console.error("LIRTAK_ORDER_SCHEMA_ERROR",detail);
+      return json({ok:false,error:"تعذر تجهيز مخطط الصفقات",debugError:detail},500);
+    }
     let body;try{body=await request.json();}catch{return json({ok:false,error:"بيانات غير صحيحة"},400);}
-    const instrumentId=String(body.instrumentId||""),direction=String(body.direction||""),margin=Number(body.marginUsd),leverage=Number(body.leverage),tp=body.takeProfit==null||body.takeProfit===""?null:Number(body.takeProfit),sl=body.stopLoss==null||body.stopLoss===""?null:Number(body.stopLoss);
+    const optionalPrice=value=>value==null||String(value).trim()===""?null:Number(value);
+    const instrumentId=String(body.instrumentId||""),direction=String(body.direction||""),margin=Number(body.marginUsd),leverage=Number(body.leverage),tp=optionalPrice(body.takeProfit),sl=optionalPrice(body.stopLoss);
     const key=String(body.idempotencyKey||"");
     if(!isSupportedLiveInstrument(instrumentId)||!["long","short"].includes(direction)||
       !Number.isFinite(margin)||margin<1||margin>100000||!Number.isInteger(leverage)||leverage<1||leverage>20||
@@ -327,9 +339,15 @@ export async function handleLiveMarketRequest(request,env,url) {
           .bind(crypto.randomUUID(),user.id,id,openFeeCents,notionalCents,feeRateBps,"lirtak-fee:"+id+":open",now)
       ]);
     } catch(error) {
-      const duplicate=await env.DB.prepare("SELECT id FROM demo_trades WHERE user_id=? AND idempotency_key=?").bind(user.id,key).first();
-      if(duplicate) return json({ok:false,error:"تم استلام هذا الأمر مسبقاً"},409);
-      throw error;
+      const detail=error instanceof Error?error.message:String(error);
+      console.error("LIRTAK_ORDER_INSERT_ERROR",{message:detail,stack:error?.stack||null,tradeId:id,instrumentId,direction,tpMicro,slMicro});
+      try {
+        const duplicate=await env.DB.prepare("SELECT id FROM demo_trades WHERE user_id=? AND idempotency_key=?").bind(user.id,key).first();
+        if(duplicate) return json({ok:false,error:"تم استلام هذا الأمر مسبقاً"},409);
+      } catch(duplicateCheckError) {
+        console.error("LIRTAK_ORDER_DUPLICATE_CHECK_ERROR",duplicateCheckError instanceof Error?duplicateCheckError.message:String(duplicateCheckError));
+      }
+      return json({ok:false,error:"حدث خطأ أثناء إدخال الصفقة",debugError:detail},500);
     }
     if(!result?.[0]?.meta?.changes||!result?.[1]?.meta?.changes) return json({ok:false,error:"الرصيد غير كافٍ للهامش ورسوم فتح الصفقة"},409);
     return json({ok:true,tradeId:id,entryPriceMicro:price,marginCents,leverage,quantityMicro,openFeeCents,takeProfitMicro:tpMicro,stopLossMicro:slMicro,hedge:isHedge,feeRateBps});
