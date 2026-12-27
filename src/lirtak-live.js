@@ -198,7 +198,7 @@ export async function handleLiveMarketRequest(request,env,url) {
     const prior=await env.DB.prepare("SELECT id FROM demo_trades WHERE user_id=? AND idempotency_key=?").bind(user.id,key).first();
     if(prior) return json({ok:false,error:"تم استلام هذا الأمر مسبقاً"},409);
     const quote=await getQuote(env.DB,instrumentId);
-    if(!quote||!quote.midMicro||Number(quote.ageSeconds)>300) return json({ok:false,error:"السعر غير متاح أو قديم؛ لم تُفتح الصفقة"},409);
+    if(!quote||!quote.midMicro||(!["biquote_closed","biquote"].includes(quote.source)&&Number(quote.ageSeconds)>300)) return json({ok:false,error:"السعر غير متاح؛ لم تُفتح الصفقة"},409);
     const price=direction==="long"?Number(quote.askMicro):Number(quote.bidMicro);
     const marginCents=Math.round(margin*100),notionalCents=marginCents*leverage;
     if(!Number.isSafeInteger(notionalCents)||notionalCents<=0) return json({ok:false,error:"قيمة الصفقة خارج النطاق"},400);
@@ -231,7 +231,7 @@ export async function handleLiveMarketRequest(request,env,url) {
     const trade=await env.DB.prepare("SELECT * FROM demo_trades WHERE id=? AND user_id=? AND status='open'").bind(id,user.id).first();
     if(!trade) return json({ok:false,error:"الصفقة غير موجودة أو مغلقة"},404);
     const quote=await getQuote(env.DB,trade.instrument_id);
-    if(!quote||Number(quote.ageSeconds)>300) return json({ok:false,error:"السعر غير متاح أو قديم؛ لم تغلق الصفقة"},409);
+    if(!quote||!quote.midMicro||(!["biquote_closed","biquote"].includes(quote.source)&&Number(quote.ageSeconds)>300)) return json({ok:false,error:"السعر غير متاح؛ لم تغلق الصفقة"},409);
     const exit=trade.direction==="long"?Number(quote.bidMicro):Number(quote.askMicro);
     const move=trade.direction==="long"?exit-Number(trade.entry_price_micro):Number(trade.entry_price_micro)-exit;
     const raw=(BigInt(trade.margin_cents)*BigInt(trade.leverage)*BigInt(move))/BigInt(trade.entry_price_micro);
