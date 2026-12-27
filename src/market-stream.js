@@ -1,11 +1,11 @@
 import { DurableObject } from "cloudflare:workers";
 import { marketQuote } from "./reserve-risk.js";
-import { normalizeBybitTicker, isFreshProviderTimestamp, isPlausibleQuoteMove } from "./market-feed.js";
+import { isFreshProviderTimestamp, isPlausibleQuoteMove } from "./market-feed.js";
 
 const PROVIDER_URL="https://biquote.io/api/latest";
-const SYMBOLS=["XAUUSD","XAGUSD","USOIL"];
+const SYMBOLS=["XAUUSD","XAGUSD","BTCUSD","USOIL"];
 const INSTRUMENTS={
-  XAUUSD:{id:"xau-usd"},XAGUSD:{id:"xag-usd"},USOIL:{id:"usoil-usd"}
+  XAUUSD:{id:"xau-usd"},XAGUSD:{id:"xag-usd"},BTCUSD:{id:"btc-usd"},USOIL:{id:"usoil-usd"}
 };
 const POLL_MS=2000,IDLE_POLL_MS=10000,PERSIST_MS=10000,HISTORY_MS=60000,TELEGRAM_SEND_CHECK_MS=15000;
 
@@ -34,14 +34,10 @@ export class MarketStream extends DurableObject{
     this.lastHistoryAt=new Map();this.cacheLoaded=false;this.feedState=null;this.telegramState=null;
     this.stateDirty=false;this.forceStateSave=false;this.lastStateSavedAt=0;
     this.telegramDirty=false;this.pollDelayMs=POLL_MS;this.pollInFlight=false;this.nextProviderPollAt=0;
-    this.bybitSocket=null;this.bybitRetryAt=0;this.bybitRetryMs=POLL_MS;this.lastBybitMessageAt=0;this.lastBybitRestAt=0;this.lastBybitPingAt=0;this.lastHealthLogAt=0;this.quoteStaleState=new Map();
+    this.lastHealthLogAt=0;this.quoteStaleState=new Map();
   }
   async ensureFeed(){const now=Date.now(),alarm=await this.ctx.storage.getAlarm();if(alarm===null||alarm>now+100)await this.ctx.storage.setAlarm(now+100);}
   activeSubscriberCount(){return this.ctx.getWebSockets().filter(socket=>socket.readyState===WebSocket.OPEN).length;}
-  closeBybitStream(reason="No active market subscribers"){
-    const socket=this.bybitSocket;this.bybitSocket=null;
-    if(socket&&(socket.readyState===WebSocket.OPEN||socket.readyState===WebSocket.CONNECTING))try{socket.close(1000,reason);}catch{}
-  }
   async loadQuoteCache(){
     if(this.cacheLoaded)return;
     this.feedState=await this.ctx.storage.get("marketFeedState")||{
@@ -155,93 +151,16 @@ export class MarketStream extends DurableObject{
       return {ok:false,...detail,telegram,retryAt:state.retryAt};
     }
   }
-  async ensureBybitStream(){
-    const now=Date.now(),socket=this.bybitSocket;
-    if(socket&&(socket.readyState===WebSocket.OPEN||socket.readyState===WebSocket.CONNECTING)){
-      if(socket.readyState===WebSocket.OPEN&&now-this.lastBybitMessageAt>60000){
-        try{socket.close(4000,"Bybit connection inactive");}catch{}
-        this.bybitSocket=null;
-      }else return;
-    }
-    if(now<this.bybitRetryAt)return;
-    try{
-      const next=new WebSocket("wss://stream.bybit.com/v5/public/spot");
-      this.bybitSocket=next;
-      next.addEventListener("open",()=>{this.bybitRetryMs=POLL_MS;this.lastBybitMessageAt=Date.now();this.lastBybitPingAt=Date.now();next.send(JSON.stringify({op:"subscribe",args:["tickers.BTCUSDT"]}));});
-      next.addEventListener("message",event=>{
-        this.lastBybitMessageAt=Date.now();
-        this.ctx.waitUntil(this.handleBybitMessage(event.data).catch(error=>
-          console.error("LIRTAK_BYBIT_MESSAGE_ERROR",String(error))));
-      });
-      next.addEventListener("close",()=>{
-        if(this.bybitSocket===next)this.bybitSocket=null;
-        this.bybitRetryAt=Date.now()+this.bybitRetryMs;
-        this.bybitRetryMs=Math.min(30000,this.bybitRetryMs*2);
-      });
-      next.addEventListener("error",()=>{try{next.close();}catch{}});
-    }catch(error){
-      this.bybitSocket=null;this.bybitRetryAt=now+this.bybitRetryMs;
-      this.bybitRetryMs=Math.min(30000,this.bybitRetryMs*2);
-      console.error("LIRTAK_BYBIT_CONNECT_ERROR",String(error));
-    }
-  }
-  async handleBybitMessage(data){
-    const raw=typeof data==="string"?data:data instanceof ArrayBuffer?new TextDecoder().decode(data):String(data);
-    const payload=JSON.parse(raw);
-    if(payload?.op==="pong"||payload?.success===true)return;
-    const quote=normalizeBybitTicker(payload);if(!quote)return;
-    await this.loadQuoteCache();
-    const instrumentId="btc-usd",previous=this.latestQuotes.get(instrumentId);
-    if(!isPlausibleQuoteMove(previous?.midMicro,quote.midMicro)){console.warn("LIRTAK_MARKET_OUTLIER_REJECTED",instrumentId,quote.midMicro,previous?.midMicro);return;}
-    const different=!previous||previous.bidMicro!==quote.bidMicro||previous.askMicro!==quote.askMicro||previous.midMicro!==quote.midMicro;
-    this.latestQuotes.set(instrumentId,quote);
-    await this.persistQuote(instrumentId,quote,Date.now());
-    if(different){this.broadcast({instrumentId,...quote});this.telegramDirty=true;this.stateDirty=true;}
-    if(this.stateDirty)this.feedState.quotes=Object.fromEntries(this.latestQuotes);
-  }
-  async refreshBybitRest(){
-    await this.loadQuoteCache();
-    const requestAt=Date.now();
-    if(requestAt-this.lastBybitRestAt<5000){
-      const cached=this.latestQuotes.get("btc-usd");
-      if(cached)this.broadcast({instrumentId:"btc-usd",...cached});
-      return {ok:true,instrumentId:"btc-usd",source:cached?.source||"bybit_spot_btcusdt",
-        priceMicro:cached?.midMicro||null,bidPriceMicro:cached?.bidMicro||null,askPriceMicro:cached?.askMicro||null,providerTimestamp:cached?.providerTimestamp||null,skipped:"rest-throttled"};
-    }
-    this.lastBybitRestAt=requestAt;
-    const response=await fetch("https://api.bybit.com/v5/market/tickers?category=spot&symbol=BTCUSDT",{
-      headers:{accept:"application/json"},signal:AbortSignal.timeout(10000)
-    });
-    if(!response.ok)throw new Error("Bybit REST HTTP "+response.status);
-    const payload=await response.json();
-    if(Number(payload?.retCode)!==0)throw new Error("Bybit REST error "+String(payload?.retCode)+": "+String(payload?.retMsg||"unknown"));
-    const row=Array.isArray(payload?.result?.list)?payload.result.list[0]:null;
-    const quote=normalizeBybitTicker({ts:payload.time,topic:"tickers.BTCUSDT",data:row});
-    if(!quote)throw new Error("Bybit REST returned an invalid or stale BTCUSDT quote");
-    const instrumentId="btc-usd",previous=this.latestQuotes.get(instrumentId);
-    if(!isPlausibleQuoteMove(previous?.midMicro,quote.midMicro))
-      throw new Error("Bybit REST BTC quote rejected by market-move safety guard");
-    const different=!previous||previous.bidMicro!==quote.bidMicro||previous.askMicro!==quote.askMicro||previous.midMicro!==quote.midMicro;
-    this.latestQuotes.set(instrumentId,quote);
-    this.feedState.quotes=Object.fromEntries(this.latestQuotes);
-    await this.persistQuote(instrumentId,quote,Date.now());
-    this.stateDirty=true;
-    // Broadcast every successful REST refresh, even when the numeric price is unchanged,
-    // so clients can refresh quote freshness and status while the WebSocket is quiet.
-    this.broadcast({instrumentId,...quote});
-    if(different)this.telegramDirty=true;
-    return {ok:true,instrumentId,source:quote.source,priceMicro:quote.midMicro,bidPriceMicro:quote.bidMicro,askPriceMicro:quote.askMicro,providerTimestamp:quote.providerTimestamp,changed:different};
-  }
   async cronRefreshAndFlush(){
-    const refresh=await this.refreshBybitRest();
-    // Publish only when the rendered market prices differ from the last Telegram post.
+    // Refresh every instrument from Biquote before checking Telegram delivery.
+    await this.pollProvider();
     const telegram=await this.flushTelegram(false);
     if(this.stateDirty&&this.feedState){
       this.feedState.savedAt=Date.now();
       await this.ctx.storage.put("marketFeedState",this.feedState);
       this.lastStateSavedAt=this.feedState.savedAt;this.stateDirty=false;this.forceStateSave=false;
     }
-    return {ok:telegram.ok,refresh,telegram};
+    return {ok:telegram.ok,source:"biquote",telegram};
   }
   async pollProvider(){
     if(this.pollInFlight)return;this.pollInFlight=true;
@@ -287,16 +206,7 @@ export class MarketStream extends DurableObject{
   }
   async alarm(){
     const now=Date.now(),active=this.activeSubscriberCount()>0;
-    try{
-      if(active){
-        await this.ensureBybitStream();
-        const socket=this.bybitSocket;
-        if(socket?.readyState===WebSocket.OPEN&&now-this.lastBybitPingAt>=20000){
-          socket.send(JSON.stringify({op:"ping"}));this.lastBybitPingAt=now;
-        }
-        this.pollDelayMs=POLL_MS;
-      }else{this.closeBybitStream();this.pollDelayMs=IDLE_POLL_MS;}
-    }catch(error){console.error("LIRTAK_MARKET_FEED_SETUP_ERROR",error instanceof Error?error.message:String(error));}
+    this.pollDelayMs=active?POLL_MS:IDLE_POLL_MS;
     if(now>=this.nextProviderPollAt){
       try{
         await this.pollProvider();
@@ -318,8 +228,6 @@ export class MarketStream extends DurableObject{
           this.lastStateSavedAt=this.feedState.savedAt;this.stateDirty=false;this.forceStateSave=false;
         }catch(error){console.error("LIRTAK_MARKET_STATE_SAVE_ERROR",String(error));}
       }
-      // Keep Telegram delivery checks independent from provider retry/backoff.
-      // A provider 429 may defer the next poll, but must not defer Telegram flushing.
       const providerDelay=Math.max(0,this.nextProviderPollAt-Date.now());
       const nextDelay=Math.max(1000,Math.min(providerDelay|| (active?POLL_MS:IDLE_POLL_MS),TELEGRAM_SEND_CHECK_MS));
       await this.ctx.storage.setAlarm(Date.now()+nextDelay);
@@ -335,27 +243,29 @@ export class MarketStream extends DurableObject{
     }
     if(url.pathname==="/refresh-btc"&&request.method==="POST"){
       try{
-        const result=await this.refreshBybitRest();
+        await this.pollProvider();
+        const quote=this.latestQuotes.get("btc-usd");
+        if(!quote)throw new Error("Biquote did not return a valid BTCUSD quote");
         if(this.stateDirty&&this.feedState){
           this.feedState.savedAt=Date.now();
           await this.ctx.storage.put("marketFeedState",this.feedState);
           this.lastStateSavedAt=this.feedState.savedAt;this.stateDirty=false;this.forceStateSave=false;
         }
-        return Response.json(result);
+        return Response.json({ok:true,instrumentId:"btc-usd",source:quote.source,priceMicro:quote.midMicro,
+          bidPriceMicro:quote.bidMicro,askPriceMicro:quote.askMicro,providerTimestamp:quote.providerTimestamp});
       }catch(error){
         const detail=error instanceof Error?error.message:String(error);
-        console.error("LIRTAK_BYBIT_REST_FALLBACK_ERROR",detail);
+        console.error("LIRTAK_BIQUOTE_BTC_REFRESH_ERROR",detail);
         return Response.json({ok:false,error:detail},{status:502});
       }
     }
-    // Minute Cron: refresh BTC directly from Bybit REST before publishing Telegram.
     if(url.pathname==="/cron-refresh"&&request.method==="POST"){
       try{
         const result=await this.cronRefreshAndFlush();
         return Response.json(result,{status:result.ok?200:502});
       }catch(error){
         const detail=error instanceof Error?error.message:String(error);
-        console.error("LIRTAK_BYBIT_CRON_REFRESH_ERROR",detail);
+        console.error("LIRTAK_BIQUOTE_CRON_REFRESH_ERROR",detail);
         return Response.json({ok:false,error:detail},{status:502});
       }
     }
@@ -384,7 +294,7 @@ export class MarketStream extends DurableObject{
   webSocketMessage(socket,message){if(message==="ping")socket.send("pong");else socket.close(1008,"Unsupported message");}
   webSocketClose(socket,code,reason){
     if(code!==1006&&code>=1000&&code<5000&&![1004,1005,1015].includes(code))try{socket.close(code,reason);}catch{}
-    if(this.activeSubscriberCount()===0){this.closeBybitStream();this.ctx.waitUntil(this.ctx.storage.setAlarm(Date.now()+IDLE_POLL_MS));}
+    if(this.activeSubscriberCount()===0){this.ctx.waitUntil(this.ctx.storage.setAlarm(Date.now()+IDLE_POLL_MS));}
   }
-  webSocketError(socket){try{socket.close(1011,"WebSocket error");}catch{}if(this.activeSubscriberCount()===0){this.closeBybitStream();this.ctx.waitUntil(this.ctx.storage.setAlarm(Date.now()+IDLE_POLL_MS));}}
+  webSocketError(socket){try{socket.close(1011,"WebSocket error");}catch{}if(this.activeSubscriberCount()===0){this.ctx.waitUntil(this.ctx.storage.setAlarm(Date.now()+IDLE_POLL_MS));}}
 }
