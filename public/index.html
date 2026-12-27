@@ -700,7 +700,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       return;
     }
     try {
-      const result = await api("/api/lirtak/positions");
+      const result = await api("/api/lirtak/daily-pnl");
       const changeSyp = (Number(result.dailyPnlCents || 0) / 100) * exchangeRate;
       const startValue = totalSyp - changeSyp;
       const percent = startValue > 0 ? (changeSyp / startValue) * 100 : 0;
