@@ -46,7 +46,7 @@
     .bot-pill{font-size:12px;border:1px solid var(--line);border-radius:20px;padding:5px 9px;color:var(--muted)}.bot-pill.running{color:var(--accent);border-color:var(--accent)}
     @media(max-width:760px){.trade-grid{grid-template-columns:1fr}.chart-panel{padding:8px}.chart-panel svg{min-height:390px}.chart-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.chart-stats strong{font-size:15px}.chart-indicators{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
-    /* Binance-inspired trading terminal proportions and chart surface */
+    /* Professional trading terminal proportions and chart surface */
     main{max-width:1680px;width:100%;padding-inline:clamp(12px,2vw,30px)}
     #accountPanel{width:100%;padding:clamp(14px,1.8vw,28px)}
     #page-trading{width:100%}
@@ -413,20 +413,19 @@
         </section>
         <section id="page-wallet" class="app-page">
           <section class="subpanel">
-            <h3>التحويل واستلام الأموال</h3>
-            <div class="notice" style="margin:12px 0">لشحن رصيدك أو الاستفسار عن الإيداع، تواصل مع الدعم عبر تيليجرام: <a href="https://t.me/Lirtak963" target="_blank" rel="noopener noreferrer" aria-label="التواصل مع دعم ليرتك عبر تيليجرام">@Lirtak963 — تواصل عبر تيليجرام</a></div>
+            <h3>تحويل الليرة</h3>
+            <div class="notice" style="margin:12px 0"><a href="https://t.me/Lirtak963" target="_blank" rel="noopener noreferrer">@Lirtak963 · الدعم</a></div>
             <div class="wallet-qr-actions">
               <button type="button" class="primary" id="openReceiveQr">استلام ليرة · QR</button>
               <button type="button" id="openSendQr">إرسال ليرة · مسح QR</button>
             </div>
             <section id="receiveQrPanel" class="wallet-qr-panel hidden" aria-live="polite">
-              <div><h3>رمز الاستلام الخاص بك</h3><p class="muted">خلّي المحل أو الشخص يمسح الرمز ليظهر حسابك عنده.</p></div>
+              <div><h3>رمز الاستلام</h3></div>
               <div class="wallet-qr-code"><img id="walletReceiveQr" alt="رمز QR الخاص بحسابك" width="240" height="240" loading="lazy"><strong id="walletReceiveName">—</strong><span>رقم الحساب: <b id="walletReceiveCode">—</b></span></div>
               <button type="button" id="closeReceiveQr">إغلاق الرمز</button>
             </section>
             <section id="sendQrPanel" class="wallet-qr-panel hidden">
-              <h3>إرسال ليرة إلى حساب</h3>
-              <p class="muted">امسح رمز QR الخاص بالمستلم. إذا لم يعمل التصوير، أدخل رقم العضوية يدوياً.</p>
+              <h3>إرسال ليرة</h3>
               <div class="wallet-scanner-wrap hidden" id="walletScannerWrap"><video id="walletScannerVideo" playsinline muted></video><p id="walletScannerStatus" class="muted">وجّه الكاميرا نحو رمز QR.</p></div>
               <div class="wallet-qr-actions"><button type="button" class="primary" id="startWalletScanner">فتح الكاميرا لمسح QR</button><button type="button" id="stopWalletScanner">إيقاف الكاميرا</button></div>
               <label for="recipientMemberCode">رقم حساب المستلم</label><input id="recipientMemberCode" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="أدخل رقم العضوية">
@@ -437,9 +436,8 @@
               <div id="transferMessage" class="message" role="status"></div>
             </section>
             <div class="notice member-code-notice">رقم حسابك في ليرتك: <strong id="walletMemberCode">—</strong> <button type="button" id="copyWalletMemberCode" class="copy-member-code" aria-label="نسخ رقم الحساب">نسخ الرقم</button><span id="memberCodeCopyStatus" class="member-code-copy-status" role="status" aria-live="polite"></span></div>
-            <h3 style="margin-top:22px">إيداع عبر Binance</h3>
-            <div class="notice member-code-notice">معرّف Binance للتحويل: <strong id="binanceDepositId">1186514708</strong> <button type="button" id="copyBinanceDepositId" class="copy-member-code">نسخ المعرّف</button><span id="binanceCopyStatus" class="member-code-copy-status" role="status" aria-live="polite"></span></div>
-            <p class="muted">حوّل إلى المعرّف أعلاه، ثم أدخل مبلغ الإيداع بالدولار وأرفق صورة إثبات العملية. بعد تحقق المدير من وصول الحوالة وموافقته، يُضاف المبلغ إلى محفظة الدولار.</p>
+            <h3 style="margin-top:22px">إيداع بالدولار</h3>
+            <p class="muted">أدخل المبلغ وأرفق إثبات الإيداع.</p>
             <form id="depositForm">
               <label for="depositAmount">مبلغ الإيداع بالدولار</label><input id="depositAmount" type="number" min="0.01" step="0.01" required>
               <label for="depositProof">صورة إثبات التحويل (JPG / PNG / WEBP، حتى 850 كيلوبايت)</label><input id="depositProof" type="file" accept="image/jpeg,image/png,image/webp" required>
@@ -478,7 +476,7 @@
             </div>
             <p class="muted">الموعد حسب توقيت جهازك، ومدة الحركة المجدولة نحو 8 دقائق.</p>
           </section>
-          <h3 style="margin-top:22px">طلبات الإيداع والسحب</h3><p class="muted">تحقق من وصول حوالة Binance قبل قبول الإيداع. وفي طلب السحب، نفّذ التحويل خارج المنصة أولاً ثم اضغط قبول؛ الرفض يعيد المبلغ تلقائياً للعضو.</p><div id="adminFinanceRequests" class="muted">جارٍ تحميل الطلبات...</div>
+          <h3 style="margin-top:22px">طلبات الإيداع والسحب</h3><p class="muted">راجع إثبات الإيداع قبل الاعتماد، ونفّذ السحب قبل تأكيده.</p><div id="adminFinanceRequests" class="muted">جارٍ تحميل الطلبات...</div>
           <h3>إدارة المستخدمين</h3>
           <p class="muted">يمكنك تفعيل الحسابات الموقوفة أو إيقاف حساب مستخدم. لا يمكن إيقاف حسابك الحالي أو آخر مدير نشط.</p>
           <div id="adminUsersList" class="muted">جارٍ تحميل المستخدمين...</div>
@@ -723,17 +721,6 @@
     if(shouldRefresh)refreshAppData();
   },{passive:true,capture:true});
   document.addEventListener("touchcancel",resetPullGesture,{passive:true,capture:true});
-  $("copyBinanceDepositId").addEventListener("click", async () => {
-    const code=$("binanceDepositId").textContent.trim(),status=$("binanceCopyStatus");
-    let copied=false;
-    try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(code);copied=true;}}catch(_){}
-    if(!copied){
-      const field=document.createElement("textarea");field.value=code;field.setAttribute("readonly","");field.style.position="fixed";field.style.opacity="0";document.body.appendChild(field);field.select();
-      try{copied=document.execCommand("copy");}catch(_){}
-      field.remove();
-    }
-    status.textContent=copied?"تم نسخ معرّف Binance.":"تعذر النسخ؛ حاول مرة أخرى.";
-  });
   $("copyWalletMemberCode").addEventListener("click", async () => {
     const code = $("walletMemberCode").textContent.trim();
     const status = $("memberCodeCopyStatus");
@@ -1701,20 +1688,31 @@
     $("walletReceiveQr").src="https://api.qrserver.com/v1/create-qr-code/?size=480x480&format=png&data="+encodeURIComponent(code);
   });
   $("closeReceiveQr").addEventListener("click",()=>$("receiveQrPanel").classList.add("hidden"));
-  $("openSendQr").addEventListener("click",()=>$("sendQrPanel").classList.toggle("hidden"));
-  $("lookupWalletRecipient").addEventListener("click",lookupWalletRecipient);
-  $("recipientMemberCode").addEventListener("input",resetWalletRecipient);
-  $("startWalletScanner").addEventListener("click",async()=>{
-    if(!("BarcodeDetector" in window)){message($("transferMessage"),"المسح بالكاميرا غير مدعوم على هذا الجهاز. أدخل رقم الحساب يدوياً.","error");return;}
+  const startWalletScanner=async()=>{
+    if(!("BarcodeDetector" in window)||!navigator.mediaDevices?.getUserMedia){
+      $("walletScannerWrap").classList.add("hidden");
+      $("recipientMemberCode").focus();
+      message($("transferMessage"),"المسح غير متاح على هذا الجهاز. أدخل رقم الحساب يدوياً.","error");
+      return;
+    }
     try{
       const detector=new BarcodeDetector({formats:["qr_code"]});
       walletScannerStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
       const video=$("walletScannerVideo");video.srcObject=walletScannerStream;await video.play();$("walletScannerWrap").classList.remove("hidden");
-      $("walletScannerStatus").textContent="وجّه الكاميرا نحو رمز QR.";
+      $("walletScannerStatus").textContent="امسح رمز المستلم.";
       const scan=async()=>{if(!walletScannerStream)return;try{const codes=await detector.detect(video);if(codes.length){const code=String(codes[0].rawValue||"").trim();if(/^[0-9]{10}$/.test(code)){$("recipientMemberCode").value=code;closeWalletScanner();await lookupWalletRecipient();return;}}}catch{}if(walletScannerStream)requestAnimationFrame(scan);};
       requestAnimationFrame(scan);
-    }catch(error){closeWalletScanner();message($("transferMessage"),"تعذر فتح الكاميرا. تحقق من إذن الكاميرا أو أدخل الرقم يدوياً.","error");}
+    }catch(error){closeWalletScanner();message($("transferMessage"),"تعذر فتح الكاميرا. تحقق من الإذن أو أدخل رقم الحساب.","error");}
+  };
+  $("openSendQr").addEventListener("click",async()=>{
+    $("receiveQrPanel").classList.add("hidden");
+    $("sendQrPanel").classList.remove("hidden");
+    resetWalletRecipient();
+    await startWalletScanner();
   });
+  $("lookupWalletRecipient").addEventListener("click",lookupWalletRecipient);
+  $("recipientMemberCode").addEventListener("input",resetWalletRecipient);
+  $("startWalletScanner").addEventListener("click",startWalletScanner);
   $("stopWalletScanner").addEventListener("click",closeWalletScanner);
   $("confirmWalletTransfer").addEventListener("click",async()=>{
     if(!walletRecipientVerified)return;
