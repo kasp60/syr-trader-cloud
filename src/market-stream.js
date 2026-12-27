@@ -207,7 +207,7 @@ export class MarketStream extends DurableObject{
       const cached=this.latestQuotes.get("btc-usd");
       if(cached)this.broadcast({instrumentId:"btc-usd",...cached});
       return {ok:true,instrumentId:"btc-usd",source:cached?.source||"bybit_spot_btcusdt",
-        priceMicro:cached?.midMicro||null,providerTimestamp:cached?.providerTimestamp||null,skipped:"rest-throttled"};
+        priceMicro:cached?.midMicro||null,bidPriceMicro:cached?.bidMicro||null,askPriceMicro:cached?.askMicro||null,providerTimestamp:cached?.providerTimestamp||null,skipped:"rest-throttled"};
     }
     this.lastBybitRestAt=requestAt;
     const response=await fetch("https://api.bybit.com/v5/market/tickers?category=spot&symbol=BTCUSDT",{
@@ -231,7 +231,7 @@ export class MarketStream extends DurableObject{
     // so clients can refresh quote freshness and status while the WebSocket is quiet.
     this.broadcast({instrumentId,...quote});
     if(different)this.telegramDirty=true;
-    return {ok:true,instrumentId,source:quote.source,priceMicro:quote.midMicro,providerTimestamp:quote.providerTimestamp,changed:different};
+    return {ok:true,instrumentId,source:quote.source,priceMicro:quote.midMicro,bidPriceMicro:quote.bidMicro,askPriceMicro:quote.askMicro,providerTimestamp:quote.providerTimestamp,changed:different};
   }
   async cronRefreshAndFlush(){
     const refresh=await this.refreshBybitRest();
