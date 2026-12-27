@@ -248,6 +248,11 @@ export async function handleLiveMarketRequest(request,env,url) {
       if(!settled?.[1]?.meta?.changes) continue;
       trade._autoClosed=true;
     }
+    const damascusNow=new Date();
+    const damascusParts=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Damascus",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(damascusNow).map(part=>[part.type,part.value]));
+    const localAsUtc=Date.UTC(Number(damascusParts.year),Number(damascusParts.month)-1,Number(damascusParts.day),Number(damascusParts.hour),Number(damascusParts.minute),Number(damascusParts.second));
+    const timezoneOffsetMs=localAsUtc-Math.floor(damascusNow.getTime()/1000)*1000;
+    const dayStart=new Date(Date.UTC(Number(damascusParts.year),Number(damascusParts.month)-1,Number(damascusParts.day))-timezoneOffsetMs).toISOString();
     const stillOpen=(rows.results||[]).filter(t=>!t._autoClosed);
     const open=stillOpen.map(t=>{
       const entry=BigInt(t.entryPriceMicro||0),mid=Number(t.midMicro||0);
@@ -260,12 +265,19 @@ export async function handleLiveMarketRequest(request,env,url) {
       }
       return {...t,currentPriceMicro:mid||Number(mark),pnlCents};
     });
+    const dailyClosed=await env.DB.prepare(`SELECT COALESCE(SUM(COALESCE(pnl_cents,0)-COALESCE(open_fee_cents,0)-COALESCE(close_fee_cents,0)-COALESCE(hedge_fee_cents,0)),0) AS pnlCents
+      FROM demo_trades WHERE user_id=? AND status='closed' AND closed_at>=?`).bind(user.id,dayStart).first();
+    const dailyOpenPnl=stillOpen.map(trade=>({...trade,currentPriceMicro:Number(trade.midMicro||0)})).reduce((sum,trade)=>{
+      if(!trade.openedAt||trade.openedAt<dayStart||trade.pnlCents==null)return sum;
+      return sum+Number(trade.pnlCents||0)-Number(trade.openFeeCents||0)-Number(trade.hedgeFeeCents||0);
+    },0);
+    const dailyPnlCents=Number(dailyClosed?.pnlCents||0)+dailyOpenPnl;
     const history=await env.DB.prepare(`SELECT t.id,t.direction,t.margin_cents AS marginCents,t.leverage,t.entry_price_micro AS entryPriceMicro,
       t.exit_price_micro AS exitPriceMicro,t.pnl_cents AS pnlCents,t.open_fee_cents AS openFeeCents,t.close_fee_cents AS closeFeeCents,t.hedge_fee_cents AS hedgeFeeCents,t.opened_at AS openedAt,t.closed_at AS closedAt,i.symbol
       FROM demo_trades t JOIN live_market_instruments i ON i.id=t.instrument_id WHERE t.user_id=? AND t.status='closed' ORDER BY t.closed_at DESC LIMIT 50`).bind(user.id).all();
     const account=await getWalletAccount(env.DB,user.id);
     const feeTotals=await env.DB.prepare("SELECT COALESCE(SUM(amount_cents),0) AS totalFeesCents FROM lirtak_fee_events").first().catch(()=>({totalFeesCents:0}));
-    return json({ok:true,account,open,history:history.results||[],platformFeeRevenueCents:Number(feeTotals?.totalFeesCents||0)});
+    return json({ok:true,account,open,history:history.results||[],dailyPnlCents,dailyPnlDayStart:dayStart,platformFeeRevenueCents:Number(feeTotals?.totalFeesCents||0)});
   }
   if(url.pathname==="/api/lirtak/order" && request.method==="POST") {
     if(request.headers.get("Origin")!==url.origin) return json({ok:false,error:"طلب غير موثوق"},403);
