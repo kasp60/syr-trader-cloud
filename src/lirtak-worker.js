@@ -1,6 +1,7 @@
 import legacy from "./index.js";
 import { handleLiveMarketRequest, refreshLiveQuotes } from "./lirtak-live.js";
 import { handleLirtakTreasuryStatus } from "./lirtak-treasury-status.js";
+import { handleLirtakLiveEngine } from "./lirtak-live-engine.js";
 
 export { MarketStream } from "./market-stream.js";
 
@@ -16,6 +17,13 @@ export default {
           status: 500,
           headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
         });
+      }
+    }
+    if (url.pathname.startsWith("/api/lirtak/live/")) {
+      try { return await handleLirtakLiveEngine(request, env, url); }
+      catch (error) {
+        console.error("LIRTAK_LIVE_ENGINE_ERROR", error instanceof Error ? error.message : String(error));
+        return new Response(JSON.stringify({ok:false,error:"تعذر تنفيذ عملية التداول الداخلي"}),{status:500,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
       }
     }
     if (url.pathname.startsWith("/api/lirtak/")) {
