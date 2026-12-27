@@ -26,6 +26,13 @@ async function quoteFor(db, instrumentId) {
     FROM live_market_quotes WHERE instrument_id=?`).bind(instrumentId).first();
 }
 const supported = new Set(["xau-usd","xag-usd","btc-usd","usoil-usd"]);
+export function calculateCappedPnl(collateral, leverage, movement, entryPrice, reserve) {
+  if (![collateral, leverage, movement, entryPrice, reserve].every(Number.isSafeInteger) || collateral <= 0 || leverage < 1 || entryPrice <= 0 || reserve < 0) throw new Error("Invalid PnL inputs");
+  let value = (BigInt(collateral) * BigInt(leverage) * BigInt(movement)) / BigInt(entryPrice);
+  if (value > BigInt(reserve)) value = BigInt(reserve);
+  if (value < -BigInt(collateral)) value = -BigInt(collateral);
+  return Number(value);
+}
 
 export async function handleLirtakLiveEngine(request, env, url) {
   if (!url.pathname.startsWith("/api/lirtak/live/")) return null;
@@ -75,7 +82,7 @@ export async function handleLirtakLiveEngine(request, env, url) {
     const cap=Number(settings?.setting_value||0);
     if(!safeInt(Number(treasury?.available_minor))||Number(treasury.available_minor)<notional)
       return json({ok:false,error:"تغطية الخزينة المتاحة لا تكفي لهذه الصفقة"},409);
-    if(!safeInt(cap)||notional>cap) return json({ok:false,error:"الصفقة تتجاوز سقف تشغيل صانع السوق"},409);
+    if(!safeInt(cap)||notional>cap||Number(treasury.reserved_minor||0)+notional>cap) return json({ok:false,error:"الصفقة تتجاوز سقف تشغيل صانع السوق"},409);
 
     const id=crypto.randomUUID(), at=nowIso(), reserve=notional;
     // Insert the trade only if both user collateral and treasury cover exist.
@@ -110,11 +117,8 @@ export async function handleLirtakLiveEngine(request, env, url) {
     if(!q||!q.mid||(q.source!=="biquote_closed"&&Number(q.age)>300)) return json({ok:false,error:"السعر غير متاح أو قديم"},409);
     const exit=trade.direction==="long"?Number(q.bid):Number(q.ask);
     const movement=trade.direction==="long"?exit-Number(trade.entry_price_micro):Number(trade.entry_price_micro)-exit;
-    let raw=(BigInt(trade.collateral_minor)*BigInt(trade.leverage)*BigInt(movement))/BigInt(trade.entry_price_micro);
-    const maxProfit=BigInt(trade.reserved_treasury_minor), maxLoss=BigInt(trade.collateral_minor);
-    if(raw>maxProfit) raw=maxProfit;
-    if(raw< -maxLoss) raw= -maxLoss;
-    const pnl=Number(raw), credit=Number(trade.collateral_minor)+pnl;
+    const pnl=calculateCappedPnl(Number(trade.collateral_minor),Number(trade.leverage),movement,Number(trade.entry_price_micro),Number(trade.reserved_treasury_minor));
+    const credit=Number(trade.collateral_minor)+pnl;
     if(!safeInt(credit)||!safeInt(Number(trade.reserved_treasury_minor))) return json({ok:false,error:"تعذر حساب التسوية"},409);
     const wallet=await db.prepare("SELECT id FROM wallets w JOIN assets a ON a.id=w.asset_id WHERE w.user_id=? AND a.symbol='USD' LIMIT 1").bind(user.id).first();
     if(!wallet) return json({ok:false,error:"محفظة الدولار غير موجودة"},409);
