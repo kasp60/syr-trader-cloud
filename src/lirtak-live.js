@@ -81,19 +81,19 @@ const notifyTelegramLivePrice = async (env, instrumentId, previousPriceMicro, cu
     :"—";
   const appUrl="https://syr-trader-cloud.syrtrader.workers.dev";
   const message=[
-    "📊 <b>أسعار الأسواق العالمية</b>",
+    "📊 أسعار الأسواق العالمية",
     "━━━━━━━━━━━━━━",
-    `🟡 <b>الذهب</b> <i>(XAU/USD)</i>`,
-    `<code>${format(priceMap.get("xau-usd"),2)}</code>`,
+    "🟡 الذهب (XAU/USD)",
+    format(priceMap.get("xau-usd"),2),
     "",
-    `⚪ <b>الفضة</b> <i>(XAG/USD)</i>`,
-    `<code>${format(priceMap.get("xag-usd"),3)}</code>`,
+    "⚪ الفضة (XAG/USD)",
+    format(priceMap.get("xag-usd"),3),
     "",
-    `🟠 <b>البيتكوين</b> <i>(BTC/USD)</i>`,
-    `<code>${format(priceMap.get("btc-usd"),0)}</code>`,
+    "🟠 البيتكوين (BTC/USD)",
+    format(priceMap.get("btc-usd"),0),
     "━━━━━━━━━━━━━━",
     `📲 <a href="${appUrl}">حمّل التطبيق الآن</a>`
-  ].join("\\n");
+  ].join("\n");
   try{
     const response=await fetch(`https://api.telegram.org/bot${token}/sendMessage`,{
       method:"POST",headers:{"content-type":"application/json"},
