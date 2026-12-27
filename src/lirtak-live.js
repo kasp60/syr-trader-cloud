@@ -130,8 +130,8 @@ export async function refreshLiveQuotes(env) {
     await env.DB.batch([
       env.DB.prepare(`INSERT INTO live_market_quotes(instrument_id,bid_micro,ask_micro,mid_micro,provider_timestamp,received_at,source)
         VALUES(?,?,?,?,?,?,?) ON CONFLICT(instrument_id) DO UPDATE SET bid_micro=excluded.bid_micro,ask_micro=excluded.ask_micro,
-        mid_micro=excluded.mid_micro,provider_timestamp=excluded.provider_timestamp,received_at=excluded.received_at,source='biquote'
-        WHERE excluded.provider_timestamp>=live_market_quotes.provider_timestamp`).bind(instrumentId,bidMicro,askMicro,midMicro,providerTimestamp,receivedAt),
+        mid_micro=excluded.mid_micro,provider_timestamp=excluded.provider_timestamp,received_at=excluded.received_at,source=excluded.source
+        WHERE excluded.provider_timestamp>=live_market_quotes.provider_timestamp`).bind(instrumentId,bidMicro,askMicro,midMicro,providerTimestamp,receivedAt,marketClosed||providerStale?'biquote_closed':'biquote'),
       env.DB.prepare(`INSERT OR IGNORE INTO live_market_history(id,instrument_id,bid_micro,ask_micro,mid_micro,provider_timestamp,received_at)
         VALUES(?,?,?,?,?,?,?)`).bind(crypto.randomUUID(),instrumentId,bidMicro,askMicro,midMicro,providerTimestamp,receivedAt)
     ]);
