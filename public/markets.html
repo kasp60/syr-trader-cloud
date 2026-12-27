@@ -16,11 +16,11 @@
 .range-btn.active{background:#c9a96e!important;border-color:#f0d7a6!important;color:#17130d!important}
 .chart-zoom-controls{display:flex;gap:6px}
 .chart-zoom-controls button{min-width:38px;padding:7px 10px!important;background:#263747!important;border:1px solid #53677d!important;color:#f3f6fa!important;font-weight:800}
-.chart{height:clamp(340px,58vw,520px);min-height:340px;margin:0;border-radius:0;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}
+.chart{height:clamp(340px,58vw,520px);min-height:340px;width:100%;margin:0;border-radius:0;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .chart-legend{display:flex;gap:16px;flex-wrap:wrap;padding-block:12px}
 .chart-legend .ma7{color:#f6c85f;font-weight:800}.chart-legend .ma25{color:#63b3ff;font-weight:800}
 .chart-meta{padding-bottom:14px}
-@media(max-width:700px){main{max-width:none;width:100%;padding:0;margin:0}.instrument-heading{padding:12px 12px 8px}.chart-panel{border-inline:0;border-radius:0;margin-inline:0}.chart-panel>.chart-heading,.chart-panel>.chart-tools,.chart-panel>.chart-legend,.chart-panel>.chart-meta{padding-inline:10px}.chart{height:clamp(350px,68vh,560px);min-height:350px}.chart-tools{align-items:flex-start}.range-btn{min-width:48px;padding:8px 10px!important}.chart-meta{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){main{max-width:none;width:100%;padding:0;margin:0}.instrument-heading{padding:12px 12px 8px}.chart-panel{border-inline:0;border-radius:0;margin-inline:0}.chart-panel>.chart-heading,.chart-panel>.chart-tools,.chart-panel>.chart-legend,.chart-panel>.chart-meta{padding-inline:10px}.chart{height:clamp(350px,68vh,560px);min-height:350px;width:100%}.chart-tools{align-items:flex-start}.range-btn{min-width:48px;padding:8px 10px!important}.chart-meta{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head><body>
 <header><div><div class="brand">ليرتك | LIRTAK</div><small class="muted">أسواق الذهب والفضة والبيتكوين والنفط</small></div><a href="/">العودة للمحفظة</a></header>
 <main>
@@ -38,7 +38,7 @@
 <section id="instrumentView" class="hidden">
   <button class="back-markets" type="button" onclick="showMarkets()">← جميع الأسواق</button>
   <div class="instrument-heading"><div><span class="eyebrow">LIRTAK TRADING</span><h2 id="selectedName">—</h2><span id="instrumentState" class="status">—</span></div><div class="instrument-price"><small>السعر الحالي</small><strong id="selectedPrice">—</strong></div></div>
-  <div class="panel chart-panel"><div class="chart-heading"><b>الرسم البياني</b><span class="muted">شموع مجمّعة من قراءات السوق</span></div><div class="chart-tools"><div class="chart-ranges" aria-label="الفواصل الزمنية"><button type="button" data-range="15" class="range-btn" onclick="setChartRange(15,this)">15د</button><button type="button" data-range="60" class="range-btn active" onclick="setChartRange(60,this)">1س</button><button type="button" data-range="240" class="range-btn" onclick="setChartRange(240,this)">4س</button><button type="button" data-range="1440" class="range-btn" onclick="setChartRange(1440,this)">1ي</button></div><div class="chart-zoom-controls"><button type="button" onclick="zoomChart(1.25)" aria-label="تكبير الشارت">＋</button><button type="button" onclick="zoomChart(.8)" aria-label="تصغير الشارت">−</button><button type="button" onclick="resetChartView()" aria-label="إعادة ضبط الشارت">إعادة ضبط</button></div><span class="chart-unit">شموع · USD</span></div><canvas id="chart" class="chart" width="1000" height="320" aria-label="الرسم البياني للشموع السعرية"></canvas><div class="chart-legend"><span class="candle-up">شموع صاعدة</span><span class="candle-down">شموع هابطة</span><span class="ma7">MA7</span><span class="ma25">MA25</span></div><div class="chart-meta"><div class="chart-stat"><small>أعلى سعر ظاهر</small><b id="chartHigh">—</b></div><div class="chart-stat"><small>أدنى سعر ظاهر</small><b id="chartLow">—</b></div><div class="chart-stat"><small>التغير ضمن البيانات</small><b id="chartChange">—</b></div><div class="chart-stat"><small>عدد القراءات</small><b id="chartPoints">—</b></div></div></div>
+  <div class="panel chart-panel"><div class="chart-heading"><b>الرسم البياني</b><span class="muted" id="chartHeadingStatus">شموع مجمّعة من قراءات السوق</span></div><div class="chart-tools"><div class="chart-ranges" aria-label="الفواصل الزمنية"><button type="button" data-range="15" class="range-btn" onclick="setChartRange(15,this)">15د</button><button type="button" data-range="60" class="range-btn active" onclick="setChartRange(60,this)">1س</button><button type="button" data-range="240" class="range-btn" onclick="setChartRange(240,this)">4س</button><button type="button" data-range="1440" class="range-btn" onclick="setChartRange(1440,this)">1ي</button></div><div class="chart-zoom-controls"><button type="button" onclick="zoomChart(1.25)" aria-label="تكبير الشارت">＋</button><button type="button" onclick="zoomChart(.8)" aria-label="تصغير الشارت">−</button><button type="button" onclick="resetChartView()" aria-label="إعادة ضبط الشارت">إعادة ضبط</button></div><span class="chart-unit">شموع · USD</span></div><div id="chart" class="chart" role="img" aria-label="الرسم البياني للشموع السعرية"></div><div class="chart-legend"><span class="candle-up">شموع صاعدة</span><span class="candle-down">شموع هابطة</span><span class="ma7">MA7</span><span class="ma25">MA25</span></div><div class="chart-meta"><div class="chart-stat"><small>أعلى سعر ظاهر</small><b id="chartHigh">—</b></div><div class="chart-stat"><small>أدنى سعر ظاهر</small><b id="chartLow">—</b></div><div class="chart-stat"><small>التغير ضمن البيانات</small><b id="chartChange">—</b></div><div class="chart-stat"><small>عدد القراءات</small><b id="chartPoints">—</b></div></div></div>
   <div class="panel order-panel"><div class="order-title"><div><span class="eyebrow">NEW POSITION</span><h3>فتح صفقة</h3></div><span class="muted">رصيد: <b id="detailBalance">—</b> USD</span></div>
     <label for="margin">مبلغ الهامش (USD)</label><input id="margin" type="number" min="1" step=".01" value="100" required>
     <label for="leverage">الرافعة المالية</label><select id="leverage"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="5">5×</option><option value="10">10×</option><option value="15">15×</option><option value="20">20×</option></select>
@@ -48,6 +48,7 @@
   <div class="panel positions-panel"><h3>سجل الصفقات</h3><div id="history" class="muted">لا توجد صفقات مغلقة.</div></div>
 </section>
 </main>
+<script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
 <script>
 const $=id=>document.getElementById(id);let selected="xau-usd",quotes={},history=[],socket=null,retry=1000;
 const names={"xau-usd":"الذهب · XAU/USD","xag-usd":"الفضة · XAG/USD","btc-usd":"البيتكوين · BTC/USD","usoil-usd":"النفط الخام · USOIL/USD"};
@@ -59,52 +60,52 @@ function selectInstrument(id){showInstrument(id)}
 function renderQuotes(rows){for(const q of rows){quotes[q.id]=q;const p=$("price-"+q.id),s=$("state-"+q.id);if(p)p.textContent=q.midMicro?money(q.midMicro/1e6):"—";if(s){s.textContent=q.stale?(q.source==="biquote_closed"?"السوق مغلق — آخر سعر محفوظ":"السعر قديم — التداول متوقف"):"متصل · "+new Date(q.providerTimestamp).toLocaleTimeString("ar-SY");s.className="status "+(q.stale?"stale":"up")}}const current=quotes[selected];if(current&&$("selectedPrice")){$("selectedPrice").textContent=current.midMicro?money(current.midMicro/1e6):"—";$("instrumentState").textContent=current.stale?"السوق مغلق — التداول بآخر سعر محفوظ متاح":"السعر متاح للتداول";$("instrumentState").className="status "+(current.stale?"stale":"up")}}
 async function refresh(){try{const d=await api("/api/lirtak/market");renderQuotes(d.quotes);drawChart();$("balance").textContent=money(d.account.balanceCents/100)+" USD";$("detailBalance").textContent=$("balance").textContent;$("connection").textContent=d.quotes.some(q=>!q.stale)?"بيانات المصدر متاحة":"آخر الأسعار المحفوظة";$("connection").className="status";await loadPositions();}catch(e){$("connection").textContent=e.message}}
 async function loadHistory(){try{const d=await api("/api/lirtak/history?instrumentId="+selected);history=d.history;drawChart()}catch(e){$("message").textContent=e.message}}
-let chartRange=60,chartZoom=1,chartOffset=0,chartInteraction=null,chartPointers=new Map(),chartHover=null,chartDrawState=null;
-function setChartRange(minutes,button){chartRange=minutes;chartZoom=1;chartOffset=0;document.querySelectorAll(".range-btn").forEach(b=>b.classList.toggle("active",b===button));drawChart()}
-function zoomChart(factor){chartZoom=Math.max(.65,Math.min(5,chartZoom*factor));chartOffset=0;drawChart()}
-function resetChartView(){chartZoom=1;chartOffset=0;chartHover=null;drawChart()}
-function drawChart(){
- const canvas=$("chart");if(!canvas)return;
- const rect=canvas.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2),w=Math.max(280,rect.width),h=Math.max(240,rect.height);
- if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}
- const x=canvas.getContext("2d");x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);x.fillStyle="#09131e";x.fillRect(0,0,w,h);
- const p={l:Math.max(64,w*.14),r:Math.max(86,w*.16),t:24,b:40},pw=w-p.l-p.r,ph=h-p.t-p.b;
- const stat=(id,val)=>{const el=$(id);if(el)el.textContent=val};
- let allRaw=Array.isArray(history)?history.map(v=>({v:Number(v.midMicro)/1e6,t:Date.parse(v.timestamp)})).filter(v=>Number.isFinite(v.v)&&v.v>0&&Number.isFinite(v.t)).sort((a,b)=>a.t-b.t):[];
- const cutoff=Date.now()-chartRange*60000,inRange=allRaw.filter(v=>v.t>=cutoff),showingLastSaved=inRange.length===0&&allRaw.length>0,raw=inRange.length?inRange:allRaw;
- if(!raw.length){x.fillStyle="#b8c7d6";x.font="600 14px system-ui";x.textAlign="center";x.textBaseline="middle";x.fillText("بانتظار أول قراءة سعرية",w/2,h/2);["chartHigh","chartLow","chartChange","chartPoints"].forEach(id=>stat(id,"—"));return}
- if(showingLastSaved){x.fillStyle="#e4bd79";x.font="600 11px system-ui";x.textAlign="left";x.textBaseline="top";x.fillText("السوق مغلق · عرض آخر البيانات المحفوظة",p.l,5)}
- const bucketMinutes=chartRange<=15?1:chartRange<=60?1:chartRange<=240?5:15,bucketMs=bucketMinutes*60000,buckets=new Map();
- for(const a of raw){const k=Math.floor(a.t/bucketMs)*bucketMs;let b=buckets.get(k);if(!b){b={t:k,o:a.v,h:a.v,l:a.v,c:a.v,n:0};buckets.set(k,b)}b.h=Math.max(b.h,a.v);b.l=Math.min(b.l,a.v);b.c=a.v;b.n++}
- const allCandles=[...buckets.values()].sort((a,b)=>a.t-b.t),visibleCount=Math.max(12,Math.round(90/chartZoom)),end=Math.max(1,allCandles.length-chartOffset),start=Math.max(0,end-visibleCount),candles=allCandles.slice(start,end),vals=candles.map(v=>v.c),priceVals=candles.flatMap(v=>[v.h,v.l]);
- const lo0=Math.min(...priceVals),hi0=Math.max(...priceVals),pad=Math.max((hi0-lo0)*.12,Math.abs(hi0)*.0008,.000001),lo=lo0-pad,hi=hi0+pad,span=hi-lo,py=v=>p.t+(hi-v)/span*ph,step=pw/Math.max(candles.length,1),cx=i=>p.l+(i+.5)*step;
- x.font="600 11px system-ui";x.textAlign="right";x.textBaseline="middle";
- for(let i=0;i<=4;i++){const yy=p.t+i*ph/4,val=hi-i*span/4;x.strokeStyle="#26394b";x.lineWidth=1;x.beginPath();x.moveTo(p.l,yy);x.lineTo(w-p.r,yy);x.stroke();x.fillStyle="#d2dce6";x.fillText(val.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:4}),p.l-9,yy)}
- for(let i=0;i<=4;i++){const xx=p.l+i*pw/4;x.strokeStyle="#1b2b3a";x.beginPath();x.moveTo(xx,p.t);x.lineTo(xx,h-p.b);x.stroke();const idx=Math.min(candles.length-1,Math.round(i*(candles.length-1)/4));if(idx>=0){x.fillStyle="#8fa2b5";x.textAlign="center";x.textBaseline="top";x.font="10px system-ui";x.fillText(new Date(candles[idx].t).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}),xx,h-p.b+12)}}
- const bodyW=Math.max(3,Math.min(14,step*.58));
- candles.forEach((b,i)=>{const up=b.c>=b.o,color=up?"#25c990":"#ef6676",xx=cx(i);x.strokeStyle=color;x.lineWidth=1.5;x.beginPath();x.moveTo(xx,py(b.h));x.lineTo(xx,py(b.l));x.stroke();const top=Math.min(py(b.o),py(b.c)),bh=Math.max(2,Math.abs(py(b.o)-py(b.c)));x.fillStyle=color;x.fillRect(xx-bodyW/2,top,bodyW,bh)});
- const movingAverage=period=>candles.map((b,i)=>i+1<period?null:vals.slice(i+1-period,i+1).reduce((sum,v)=>sum+v,0)/period);
- const drawSmooth=(series,color)=>{const pts=series.map((v,i)=>v===null?null:{x:cx(i),y:py(v)}).filter(Boolean);if(!pts.length)return;x.beginPath();x.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++){const mid=(pts[i-1].x+pts[i].x)/2;x.quadraticCurveTo(pts[i-1].x,pts[i-1].y,mid,(pts[i-1].y+pts[i].y)/2)}const last=pts[pts.length-1];x.lineTo(last.x,last.y);x.strokeStyle=color;x.lineWidth=2.4;x.lineJoin="round";x.lineCap="round";x.stroke()};
- const ma7=movingAverage(7),ma25=movingAverage(25);drawSmooth(ma7,"#f6c85f");drawSmooth(ma25,"#63b3ff");
- const last=candles[candles.length-1],ly=py(last.c);x.strokeStyle="#e4bd79";x.lineWidth=1.3;x.setLineDash([5,5]);x.beginPath();x.moveTo(p.l,ly);x.lineTo(w-p.r+2,ly);x.stroke();x.setLineDash([]);
- const label=money(last.c),labelW=Math.min(p.r-5,Math.max(68,label.length*8+14)),labelY=Math.max(p.t,Math.min(h-p.b-20,ly-10));x.fillStyle="#c9a96e";x.fillRect(w-p.r+5,labelY,labelW,20);x.fillStyle="#101923";x.font="700 11px system-ui";x.textAlign="center";x.textBaseline="middle";x.fillText(label,w-p.r+5+labelW/2,labelY+10);
- if(chartHover!==null&&chartHover>=0&&chartHover<candles.length){const idx=chartHover,b=candles[idx],hx=cx(idx),hy=py(b.c);x.strokeStyle="#dbe8f4";x.lineWidth=1;x.setLineDash([3,4]);x.beginPath();x.moveTo(hx,p.t);x.lineTo(hx,h-p.b);x.moveTo(p.l,hy);x.lineTo(w-p.r,hy);x.stroke();x.setLineDash([]);x.fillStyle="#e8eef5";x.beginPath();x.arc(hx,hy,3.5,0,Math.PI*2);x.fill();const info=money(b.c)+" · "+new Date(b.t).toLocaleString("ar-SY",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});x.font="700 11px system-ui";const tw=x.measureText(info).width+16,tx=Math.max(p.l,Math.min(w-p.r-tw,hx-tw/2)),ty=Math.max(p.t,hy-30);x.fillStyle="#243548";x.fillRect(tx,ty,tw,22);x.fillStyle="#fff";x.textAlign="center";x.textBaseline="middle";x.fillText(info,tx+tw/2,ty+11)}
- const first=candles[0].o,change=first?((last.c-first)/first)*100:0;stat("chartHigh",money(Math.max(...candles.map(v=>v.h))));stat("chartLow",money(Math.min(...candles.map(v=>v.l))));stat("chartChange",(change>0?"+":"")+change.toFixed(2)+"%");stat("chartPoints",String(candles.length));
- chartDrawState={w,h,p,pw,ph,candles,cx,py,allCount:allCandles.length};
+let chartRange=60,chartZoom=1,chartInstance=null,candleSeries=null,ma7Series=null,ma25Series=null,lastCandles=[];
+function ensureLightweightChart(){
+ const host=$("chart");if(!host||!window.LightweightCharts)return false;
+ if(chartInstance)return true;
+ chartInstance=LightweightCharts.createChart(host,{
+  width:Math.max(300,host.clientWidth),height:Math.max(340,host.clientHeight),
+  layout:{background:{type:"solid",color:"#0b1420"},textColor:"#cbd5e1",fontFamily:"system-ui",fontSize:11},
+  grid:{vertLines:{color:"#1b2b3a"},horzLines:{color:"#26394b"}},
+  rightPriceScale:{visible:true,borderColor:"#34485c",minimumWidth:88,scaleMargins:{top:.10,bottom:.12}},
+  leftPriceScale:{visible:false},
+  timeScale:{visible:true,borderColor:"#34485c",timeVisible:true,secondsVisible:false,rightOffset:5,barSpacing:8,minBarSpacing:2},
+  crosshair:{mode:LightweightCharts.CrosshairMode.Normal,vertLine:{color:"#a9bacb",width:1,style:LightweightCharts.LineStyle.Dashed,labelBackgroundColor:"#34485c"},horzLine:{color:"#a9bacb",width:1,style:LightweightCharts.LineStyle.Dashed,labelBackgroundColor:"#34485c"}},
+  handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},
+  handleScale:{axisPressedMouseMove:{time:true,price:true},mouseWheel:true,pinch:true},
+  localization:{locale:"en-US",priceFormatter:v=>Number(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:4})}
+ });
+ candleSeries=chartInstance.addCandlestickSeries({upColor:"#25c990",downColor:"#ef6676",borderUpColor:"#25c990",borderDownColor:"#ef6676",wickUpColor:"#25c990",wickDownColor:"#ef6676",priceLineVisible:true,lastValueVisible:true,priceFormat:{type:"price",precision:4,minMove:.0001}});
+ ma7Series=chartInstance.addLineSeries({color:"#f6c85f",lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+ ma25Series=chartInstance.addLineSeries({color:"#63b3ff",lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+ const ro=new ResizeObserver(entries=>{const r=entries[0]?.contentRect;if(r&&chartInstance)chartInstance.applyOptions({width:Math.max(300,Math.floor(r.width)),height:Math.max(300,Math.floor(r.height))})});
+ ro.observe(host);host._lirtakResizeObserver=ro;
+ return true;
 }
-function chartPointFromEvent(event){const c=$("chart"),r=c.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);return{x:(event.clientX-r.left),y:(event.clientY-r.top)}}
-function chartIndexAt(point){if(!chartDrawState)return null;const {p,pw,candles}=chartDrawState;return Math.max(0,Math.min(candles.length-1,Math.floor((point.x-p.l)/pw*candles.length)))}
-function installChartInteractions(){
- const canvas=$("chart");if(!canvas||canvas.dataset.interactive)return;canvas.dataset.interactive="1";
- canvas.addEventListener("pointerdown",e=>{canvas.setPointerCapture?.(e.pointerId);chartPointers.set(e.pointerId,chartPointFromEvent(e));if(chartPointers.size===1){chartInteraction={x:e.clientX,offset:chartOffset,moved:false};chartHover=chartIndexAt(chartPointFromEvent(e));drawChart()}else if(chartPointers.size===2){const pts=[...chartPointers.values()];chartInteraction={pinch:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),zoom:chartZoom};}});
- canvas.addEventListener("pointermove",e=>{if(!chartPointers.has(e.pointerId)){if(e.pointerType==="mouse"){chartHover=chartIndexAt(chartPointFromEvent(e));drawChart()}return}chartPointers.set(e.pointerId,chartPointFromEvent(e));if(chartPointers.size===2&&chartInteraction?.pinch){const pts=[...chartPointers.values()],dist=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);chartZoom=Math.max(.65,Math.min(5,chartInteraction.zoom*dist/Math.max(1,chartInteraction.pinch)));chartOffset=0;chartHover=null;drawChart();return}if(chartInteraction){const dx=e.clientX-chartInteraction.x;if(Math.abs(dx)>5)chartInteraction.moved=true;if(chartInteraction.moved&&chartDrawState){const step=chartDrawState.pw/Math.max(1,chartDrawState.candles.length);chartOffset=Math.max(0,Math.min(chartDrawState.allCount-1,chartInteraction.offset+Math.round(dx/Math.max(1,step))));chartHover=null;drawChart()}else{chartHover=chartIndexAt(chartPointFromEvent(e));drawChart()}}});
- const finish=e=>{chartPointers.delete(e.pointerId);if(chartPointers.size===0){chartInteraction=null}else if(chartPointers.size===1){const p=[...chartPointers.values()][0];chartInteraction={x:e.clientX,offset:chartOffset,moved:false};}};
- canvas.addEventListener("pointerup",finish);canvas.addEventListener("pointercancel",finish);canvas.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse"&&!chartPointers.size){chartHover=null;drawChart()}});
- canvas.addEventListener("wheel",e=>{e.preventDefault();zoomChart(e.deltaY<0?1.15:.87)},{passive:false});
+function setChartRange(minutes,button){chartRange=minutes;chartZoom=1;document.querySelectorAll(".range-btn").forEach(b=>b.classList.toggle("active",b===button));drawChart()}
+function zoomChart(factor){if(!ensureLightweightChart())return;const ts=chartInstance.timeScale(),opts=ts.options();ts.applyOptions({barSpacing:Math.max(2,Math.min(32,(opts.barSpacing||8)*factor))})}
+function resetChartView(){chartZoom=1;if(ensureLightweightChart()){chartInstance.timeScale().applyOptions({barSpacing:8});chartInstance.timeScale().fitContent()}drawChart()}
+function drawChart(){
+ const host=$("chart");if(!host)return;
+ const stat=(id,val)=>{const el=$(id);if(el)el.textContent=val};
+ if(!ensureLightweightChart())return;
+ let raw=Array.isArray(history)?history.map(v=>({price:Number(v.midMicro)/1e6,time:Date.parse(v.timestamp)})).filter(v=>Number.isFinite(v.price)&&v.price>0&&Number.isFinite(v.time)).sort((a,b)=>a.time-b.time):[];
+ const cutoff=Date.now()-chartRange*60000,filtered=raw.filter(v=>v.time>=cutoff),showingLastSaved=filtered.length===0&&raw.length>0,source=filtered.length?filtered:raw;
+ const bucketMinutes=chartRange<=15?1:chartRange<=60?1:chartRange<=240?5:15,bucketMs=bucketMinutes*60000,buckets=new Map();
+ for(const point of source){const bucketTime=Math.floor(point.time/bucketMs)*bucketMs;let candle=buckets.get(bucketTime);if(!candle){candle={time:Math.floor(bucketTime/1000),open:point.price,high:point.price,low:point.price,close:point.price,count:0};buckets.set(bucketTime,candle)}candle.high=Math.max(candle.high,point.price);candle.low=Math.min(candle.low,point.price);candle.close=point.price;candle.count++}
+ const candles=[...buckets.values()].sort((a,b)=>a.time-b.time);
+ lastCandles=candles;
+ candleSeries.setData(candles);
+ const movingAverage=period=>candles.flatMap((c,i)=>i+1<period?[]:[{time:c.time,value:candles.slice(i+1-period,i+1).reduce((sum,x)=>sum+x.close,0)/period}]);
+ ma7Series.setData(movingAverage(7));ma25Series.setData(movingAverage(25));
+ if(candles.length){chartInstance.timeScale().fitContent();const last=candles[candles.length-1],first=candles[0],change=first.open?((last.close-first.open)/first.open)*100:0;stat("chartHigh",money(Math.max(...candles.map(v=>v.high))));stat("chartLow",money(Math.min(...candles.map(v=>v.low))));stat("chartChange",(change>0?"+":"")+change.toFixed(2)+"%");stat("chartPoints",String(candles.length));}
+ else{stat("chartHigh","—");stat("chartLow","—");stat("chartChange","—");stat("chartPoints","0")}
+ const heading=$("chartHeadingStatus");if(heading)heading.textContent=showingLastSaved?"السوق مغلق · آخر البيانات المحفوظة":"شموع مجمّعة من قراءات السوق";
 }
 async function openTrade(direction){try{const d=await api("/api/lirtak/order",{method:"POST",body:JSON.stringify({instrumentId:selected,direction,marginUsd:Number($("margin").value),leverage:Number($("leverage").value),idempotencyKey:crypto.randomUUID()})});$("message").textContent="تم فتح صفقة تجريبية عند "+money(d.entryPriceMicro/1e6);await refresh()}catch(e){$("message").textContent=e.message}}
 async function closeTrade(id){try{const d=await api("/api/lirtak/close",{method:"POST",body:JSON.stringify({tradeId:id})});$("message").textContent="أُغلقت الصفقة. النتيجة: "+(d.pnlCents>=0?"+":"")+money(d.pnlCents/100)+" USD";await refresh()}catch(e){$("message").textContent=e.message}}
 async function loadPositions(){const d=await api("/api/lirtak/positions");$("balance").textContent=money(d.account.balanceCents/100)+" USD";$("positions").innerHTML=d.open.length?d.open.map(t=>'<div class="trade"><b>'+names[t.instrument_id]+' · '+t.direction.toUpperCase()+'</b><div>الهامش '+money(t.marginCents/100)+' USD · رافعة '+t.leverage+'x</div><div>دخول '+money(t.entryPriceMicro/1e6)+'</div><button onclick="closeTrade(\''+t.id+'\')">إغلاق الصفقة</button></div>').join(""):"لا توجد صفقات مفتوحة."; $("history").innerHTML=d.history.length?d.history.map(t=>'<div class="trade">'+t.symbol+' · '+t.direction+' · '+(t.pnlCents>=0?"+":"")+money(t.pnlCents/100)+' USD</div>').join(""):"لا توجد صفقات مغلقة."}
 function connect(){const scheme=location.protocol==="https:"?"wss:":"ws:";socket=new WebSocket(scheme+"//"+location.host+"/api/lirtak/stream");socket.onopen=()=>{retry=1000;$("connection").textContent="متصل لحظياً"};socket.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.type==="market_price"){const q=quotes[m.instrumentId];if(q){q.midMicro=m.priceMicro;q.providerTimestamp=m.updatedAt;q.stale=false;renderQuotes(Object.values(quotes));if(m.instrumentId===selected)loadHistory()}}}catch{}};socket.onclose=()=>{ $("connection").textContent="إعادة الاتصال…";setTimeout(connect,retry);retry=Math.min(15000,retry*2)};socket.onerror=()=>socket.close()}
-const initialInstrument=location.hash.slice(1);window.history.replaceState({lirtakView:"markets"},"",location.pathname);if(names[initialInstrument])selected=initialInstrument;refresh().then(()=>{if(names[initialInstrument])showInstrument(initialInstrument)});connect();setInterval(refresh,20000);window.addEventListener("popstate",()=>{const id=location.hash.slice(1);if(names[id])showInstrument(id,true);else showMarkets(true)});installChartInteractions();window.addEventListener("resize",()=>drawChart());
+const initialInstrument=location.hash.slice(1);window.history.replaceState({lirtakView:"markets"},"",location.pathname);if(names[initialInstrument])selected=initialInstrument;refresh().then(()=>{if(names[initialInstrument])showInstrument(initialInstrument)});connect();setInterval(refresh,20000);window.addEventListener("popstate",()=>{const id=location.hash.slice(1);if(names[id])showInstrument(id,true);else showMarkets(true)});window.addEventListener("resize",()=>drawChart());
 </script></body></html>
