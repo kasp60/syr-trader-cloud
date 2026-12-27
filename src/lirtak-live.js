@@ -198,7 +198,7 @@ export async function handleLiveMarketRequest(request,env,url) {
     for (const trade of (rows.results||[])) {
       const exit=Number(trade.direction==="long"?(trade.bidMicro||trade.midMicro||0):(trade.askMicro||trade.midMicro||0));
       const tp=Number(trade.takeProfitMicro||0),sl=Number(trade.stopLossMicro||0),mark=Number(trade.midMicro||exit);
-      const triggered=exit>0&&((tp>0&&(trade.direction==="long"?mark>=tp:mark<=tp))||(sl>0&&(trade.direction==="long"?mark<=sl:mark>=sl)));
+      const triggerPrice=exit;const triggered=triggerPrice>0&&((tp>0&&(trade.direction==="long"?triggerPrice>=tp:triggerPrice<=tp))||(sl>0&&(trade.direction==="long"?triggerPrice<=sl:triggerPrice>=sl)));
       if(!triggered) continue;
       const move=trade.direction==="long"?exit-Number(trade.entryPriceMicro):Number(trade.entryPriceMicro)-exit;
       const raw=(BigInt(trade.marginCents)*BigInt(trade.leverage)*BigInt(move))/BigInt(trade.entryPriceMicro);
@@ -289,7 +289,7 @@ export async function handleLiveMarketRequest(request,env,url) {
     if(request.headers.get("Origin")!==url.origin) return json({ok:false,error:"طلب غير موثوق"},403);
     let body;try{body=await request.json();}catch{return json({ok:false,error:"بيانات غير صحيحة"},400);}
     const id=String(body.tradeId||""),tp=body.takeProfit==null||body.takeProfit===""?null:Number(body.takeProfit),sl=body.stopLoss==null||body.stopLoss===""?null:Number(body.stopLoss);
-    if(!id||id.length>80||((tp===null)&&(sl===null))||((tp!==null&&(!Number.isFinite(tp)||tp<=0||tp>1e12)))||((sl!==null&&(!Number.isFinite(sl)||sl<=0||sl>1e12)))) return json({ok:false,error:"أدخل سعراً صحيحاً لجني الأرباح أو وقف الخسارة"},400);
+    if(!id||id.length>80||((tp!==null&&(!Number.isFinite(tp)||tp<=0||tp>1e12)))||((sl!==null&&(!Number.isFinite(sl)||sl<=0||sl>1e12)))) return json({ok:false,error:"أدخل سعراً صحيحاً لجني الأرباح أو وقف الخسارة"},400);
     const trade=await env.DB.prepare("SELECT id,direction,entry_price_micro AS entryPriceMicro FROM demo_trades WHERE id=? AND user_id=? AND status='open'").bind(id,user.id).first();
     if(!trade) return json({ok:false,error:"الصفقة غير موجودة أو مغلقة"},404);
     const tpMicro=tp===null?null:Math.round(tp*1e6),slMicro=sl===null?null:Math.round(sl*1e6),entry=Number(trade.entryPriceMicro);
