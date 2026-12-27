@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "check": "node --check src/index.js && node --check src/market-stream.js",
+    "check": "node --check src/index.js && node --check src/market-stream.js && node --check src/lirtak-live.js && node --check src/lirtak-worker.js",
     "test": "node --test"
   },
   "devDependencies": {
