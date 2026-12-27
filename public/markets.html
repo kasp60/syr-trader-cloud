@@ -11,8 +11,8 @@
 <div class="card" data-id="xau-usd"><div class="symbol">الذهب · XAU/USD</div><div class="price" id="price-xau-usd">—</div><div class="status" id="state-xau-usd">—</div><button onclick="selectInstrument('xau-usd')">تداول الذهب</button></div>
 <div class="card" data-id="xag-usd"><div class="symbol">الفضة · XAG/USD</div><div class="price" id="price-xag-usd">—</div><div class="status" id="state-xag-usd">—</div><button onclick="selectInstrument('xag-usd')">تداول الفضة</button></div>
 <div class="card" data-id="btc-usd"><div class="symbol">البيتكوين · BTC/USD</div><div class="price" id="price-btc-usd">—</div><div class="status" id="state-btc-usd">—</div><button onclick="selectInstrument('btc-usd')">تداول البيتكوين</button></div></div>
-<canvas id="chart" class="chart" width="1000" height="260"></canvas>
 <div class="panel" style="margin-top:14px"><h3 id="selectedName">اختر أداة للتداول</h3><form id="orderForm"><label>مبلغ الهامش بالدولار التجريبي</label><input id="margin" type="number" min="1" step=".01" value="100" required><label>الرافعة المالية</label><select id="leverage"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option><option>15</option><option>20</option></select><div class="actions"><button class="long" type="button" onclick="openTrade('long')">شراء · LONG</button><button class="short" type="button" onclick="openTrade('short')">بيع · SHORT</button></div></form><div class="status" id="message" role="status"></div></div>
+<canvas id="chart" class="chart" width="1000" height="260"></canvas>
 <div class="panel" style="margin-top:14px"><h3>الصفقات المفتوحة</h3><div id="positions" class="muted">لا توجد صفقات مفتوحة.</div></div>
 <div class="panel" style="margin-top:14px"><h3>سجل الصفقات</h3><div id="history" class="muted">لا توجد صفقات مغلقة.</div></div>
 </main>
