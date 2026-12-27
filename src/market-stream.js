@@ -294,6 +294,12 @@ export class MarketStream extends DurableObject{
       const result=await this.flushTelegram(true);
       return Response.json(result,{status:result.ok?200:502});
     }
+    // Minute-cron fallback: Telegram delivery must not depend only on DO alarm cadence.
+    if(url.pathname==="/telegram-flush"&&request.method==="POST"){
+      await this.loadQuoteCache();
+      const result=await this.flushTelegram(false);
+      return Response.json(result,{status:result.ok?200:502});
+    }
     if(request.method==="GET"&&request.headers.get("Upgrade")?.toLowerCase()==="websocket"){
       this.quoteStaleState.clear();
       await this.ensureFeed();const pair=new WebSocketPair(),[client,server]=Object.values(pair);
