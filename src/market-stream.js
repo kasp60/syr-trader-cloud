@@ -7,7 +7,7 @@ const SYMBOLS=["XAUUSD","XAGUSD","USOIL"];
 const INSTRUMENTS={
   XAUUSD:{id:"xau-usd"},XAGUSD:{id:"xag-usd"},USOIL:{id:"usoil-usd"}
 };
-const POLL_MS=2000,PERSIST_MS=10000,HISTORY_MS=60000,TELEGRAM_EDIT_MS=10000;
+const POLL_MS=2000,IDLE_POLL_MS=10000,PERSIST_MS=10000,HISTORY_MS=60000,TELEGRAM_EDIT_MS=10000;
 
 function normalizeTicks(payload){
   const source=payload?.items??payload?.ticks??payload?.data??payload;
@@ -34,9 +34,14 @@ export class MarketStream extends DurableObject{
     this.lastHistoryAt=new Map();this.cacheLoaded=false;this.feedState=null;this.telegramState=null;
     this.stateDirty=false;this.forceStateSave=false;this.lastStateSavedAt=0;
     this.telegramDirty=false;this.pollDelayMs=POLL_MS;this.pollInFlight=false;
-    this.binanceSocket=null;this.binanceRetryAt=0;this.binanceRetryMs=POLL_MS;this.lastBinanceMessageAt=0;
+    this.binanceSocket=null;this.binanceRetryAt=0;this.binanceRetryMs=POLL_MS;this.lastBinanceMessageAt=0;this.lastHealthLogAt=0;
   }
-  async ensureFeed(){if(await this.ctx.storage.getAlarm()===null)await this.ctx.storage.setAlarm(Date.now()+100);}
+  async ensureFeed(){const now=Date.now(),alarm=await this.ctx.storage.getAlarm();if(alarm===null||alarm>now+100)await this.ctx.storage.setAlarm(now+100);}
+  activeSubscriberCount(){return this.ctx.getWebSockets().filter(socket=>socket.readyState===WebSocket.OPEN).length;}
+  closeBinanceStream(reason="No active market subscribers"){
+    const socket=this.binanceSocket;this.binanceSocket=null;
+    if(socket&&(socket.readyState===WebSocket.OPEN||socket.readyState===WebSocket.CONNECTING))try{socket.close(1000,reason);}catch{}
+  }
   async loadQuoteCache(){
     if(this.cacheLoaded)return;
     this.feedState=await this.ctx.storage.get("marketFeedState")||{
@@ -220,13 +225,20 @@ export class MarketStream extends DurableObject{
       }
       if(changed)this.telegramDirty=true;
       if(this.stateDirty)this.feedState.quotes=Object.fromEntries(this.latestQuotes);
-      const health=Object.fromEntries([...this.latestQuotes].map(([id,q])=>[id,{source:q.source,updatedAt:q.providerTimestamp,ageMs:Math.max(0,Date.now()-Date.parse(q.providerTimestamp))}]));
-      console.log("LIRTAK_MARKET_FEED_HEALTH",JSON.stringify(health));
+      if(now-this.lastHealthLogAt>=60000){
+        const health=Object.fromEntries([...this.latestQuotes].map(([id,q])=>[id,{source:q.source,updatedAt:q.providerTimestamp,ageMs:Math.max(0,Date.now()-Date.parse(q.providerTimestamp))}]));
+        console.log("LIRTAK_MARKET_FEED_HEALTH",JSON.stringify(health));this.lastHealthLogAt=now;
+      }
       this.pollDelayMs=POLL_MS;
     }finally{this.pollInFlight=false;}
   }
   async alarm(){
-    try{await this.ensureBinanceStream();await this.pollProvider();await this.flushTelegram();}
+    const active=this.activeSubscriberCount()>0;
+    try{
+      if(active){await this.ensureBinanceStream();this.pollDelayMs=POLL_MS;}
+      else{this.closeBinanceStream();this.pollDelayMs=IDLE_POLL_MS;}
+      await this.pollProvider();await this.flushTelegram();
+    }
     catch(error){console.error("LIRTAK_MARKET_FEED_ERROR",error instanceof Error?error.message:String(error));}
     finally{
       if(this.stateDirty&&this.feedState&&(this.forceStateSave||Date.now()-this.lastStateSavedAt>=PERSIST_MS)){
@@ -236,7 +248,8 @@ export class MarketStream extends DurableObject{
           this.lastStateSavedAt=this.feedState.savedAt;this.stateDirty=false;this.forceStateSave=false;
         }catch(error){console.error("LIRTAK_MARKET_STATE_SAVE_ERROR",String(error));}
       }
-      await this.ctx.storage.setAlarm(Date.now()+Math.max(POLL_MS,Math.min(60000,Number(this.pollDelayMs||POLL_MS))));
+      const nextDelay=active?Math.max(POLL_MS,Math.min(60000,Number(this.pollDelayMs||POLL_MS))):Math.max(IDLE_POLL_MS,Math.min(60000,Number(this.pollDelayMs||IDLE_POLL_MS)));
+      await this.ctx.storage.setAlarm(Date.now()+nextDelay);
     }
   }
   async fetch(request){
@@ -259,8 +272,8 @@ export class MarketStream extends DurableObject{
   }
   webSocketMessage(socket,message){if(message==="ping")socket.send("pong");else socket.close(1008,"Unsupported message");}
   webSocketClose(socket,code,reason){
-    if(code===1006)return;
-    if(code>=1000&&code<5000&&![1004,1005,1015].includes(code))socket.close(code,reason);else socket.close();
+    if(code!==1006&&code>=1000&&code<5000&&![1004,1005,1015].includes(code))try{socket.close(code,reason);}catch{}
+    if(this.activeSubscriberCount()===0){this.closeBinanceStream();this.ctx.waitUntil(this.ctx.storage.setAlarm(Date.now()+IDLE_POLL_MS));}
   }
-  webSocketError(socket){try{socket.close(1011,"WebSocket error");}catch{}}
+  webSocketError(socket){try{socket.close(1011,"WebSocket error");}catch{}if(this.activeSubscriberCount()===0){this.closeBinanceStream();this.ctx.waitUntil(this.ctx.storage.setAlarm(Date.now()+IDLE_POLL_MS));}}
 }
