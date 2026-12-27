@@ -230,6 +230,7 @@ header{background:#0B0E11!important;backdrop-filter:none!important;-webkit-backd
 </section>
 <section id="instrumentView" class="hidden">
   <div class="instrument-heading compact-instrument-heading"><div><h2 id="selectedName">—</h2><span id="instrumentState" class="status">—</span></div><div class="instrument-price"><small>السعر الحالي</small><strong id="selectedPrice">—</strong></div></div>
+  <div class="panel chart-panel"><div class="chart-heading"><b>Chart · الرسم البياني</b><span class="muted" id="chartHeadingStatus">شموع مجمّعة من قراءات السوق</span></div><div class="chart-tools"><div class="chart-ranges" aria-label="الفواصل الزمنية"><button type="button" data-range="15m" class="range-btn" onclick="setChartRange('15m',this)">15د</button><button type="button" data-range="1h" class="range-btn active" onclick="setChartRange('1h',this)">1س</button><button type="button" data-range="4h" class="range-btn" onclick="setChartRange('4h',this)">4س</button><button type="button" data-range="1d" class="range-btn" onclick="setChartRange('1d',this)">1ي</button><button type="button" data-range="live" class="range-btn" onclick="setChartRange('live',this)">لحظي</button><button type="button" data-range="5s" class="range-btn" onclick="setChartRange('5s',this)">5ث</button></div><div class="chart-zoom-controls"><button type="button" onclick="zoomChart(1.25)" aria-label="تكبير الشارت">＋</button><button type="button" onclick="zoomChart(.8)" aria-label="تصغير الشارت">−</button><button type="button" onclick="resetChartView()" aria-label="إعادة ضبط الشارت">إعادة ضبط</button></div><span class="chart-unit">شموع · USD</span></div><div id="chart" class="chart" role="img" aria-label="الرسم البياني للشموع السعرية"></div><div class="chart-legend"><span class="candle-up">شموع صاعدة</span><span class="candle-down">شموع هابطة</span><span class="ma7">MA7</span><span class="ma25">MA25</span></div><div class="chart-meta"><div class="chart-stat"><small>أعلى سعر ظاهر</small><b id="chartHigh">—</b></div><div class="chart-stat"><small>أدنى سعر ظاهر</small><b id="chartLow">—</b></div><div class="chart-stat"><small>التغير ضمن البيانات</small><b id="chartChange">—</b></div><div class="chart-stat"><small>عدد القراءات</small><b id="chartPoints">—</b></div></div></div>
   <div class="futures-trade-grid">
   <div class="panel order-panel" id="orderPanel">
     <div class="order-title"><div><span class="eyebrow">LIRTAK FUTURES</span><h3>فتح صفقة</h3></div><span class="order-live"><i></i> تداول داخلي</span></div>
@@ -294,7 +295,6 @@ header{background:#0B0E11!important;backdrop-filter:none!important;-webkit-backd
       </div>
     </aside>
   </div>
-  <div class="panel chart-panel"><div class="chart-heading"><b>Chart · الرسم البياني</b><span class="muted" id="chartHeadingStatus">شموع مجمّعة من قراءات السوق</span></div><div class="chart-tools"><div class="chart-ranges" aria-label="الفواصل الزمنية"><button type="button" data-range="15m" class="range-btn" onclick="setChartRange('15m',this)">15د</button><button type="button" data-range="1h" class="range-btn active" onclick="setChartRange('1h',this)">1س</button><button type="button" data-range="4h" class="range-btn" onclick="setChartRange('4h',this)">4س</button><button type="button" data-range="1d" class="range-btn" onclick="setChartRange('1d',this)">1ي</button><button type="button" data-range="live" class="range-btn" onclick="setChartRange('live',this)">لحظي</button><button type="button" data-range="5s" class="range-btn" onclick="setChartRange('5s',this)">5ث</button></div><div class="chart-zoom-controls"><button type="button" onclick="zoomChart(1.25)" aria-label="تكبير الشارت">＋</button><button type="button" onclick="zoomChart(.8)" aria-label="تصغير الشارت">−</button><button type="button" onclick="resetChartView()" aria-label="إعادة ضبط الشارت">إعادة ضبط</button></div><span class="chart-unit">شموع · USD</span></div><div id="chart" class="chart" role="img" aria-label="الرسم البياني للشموع السعرية"></div><div class="chart-legend"><span class="candle-up">شموع صاعدة</span><span class="candle-down">شموع هابطة</span><span class="ma7">MA7</span><span class="ma25">MA25</span></div><div class="chart-meta"><div class="chart-stat"><small>أعلى سعر ظاهر</small><b id="chartHigh">—</b></div><div class="chart-stat"><small>أدنى سعر ظاهر</small><b id="chartLow">—</b></div><div class="chart-stat"><small>التغير ضمن البيانات</small><b id="chartChange">—</b></div><div class="chart-stat"><small>عدد القراءات</small><b id="chartPoints">—</b></div></div></div>
   <div class="positions-tabs" role="tablist" aria-label="الصفقات">
     <button type="button" class="positions-tab active" id="positionsTab" role="tab" aria-selected="true" onclick="showTradeTab('positions')">الصفقات المفتوحة</button>
     <button type="button" class="positions-tab" id="historyTab" role="tab" aria-selected="false" onclick="showTradeTab('history')">سجل الصفقات</button>
@@ -378,13 +378,38 @@ function ensureLightweightChart(){
 function setChartRange(interval,button){chartInterval=interval;chartZoom=1;document.querySelectorAll(".range-btn").forEach(b=>b.classList.toggle("active",b===button));if(chartInstance)chartInstance.applyOptions({timeScale:{secondsVisible:interval==="live"||interval==="5s"}});drawChart()}
 function zoomChart(factor){if(!ensureLightweightChart())return;const ts=chartInstance.timeScale(),opts=ts.options();ts.applyOptions({barSpacing:Math.max(2,Math.min(32,(opts.barSpacing||8)*factor))})}
 function resetChartView(){chartZoom=1;if(ensureLightweightChart()){chartInstance.timeScale().applyOptions({barSpacing:8});chartInstance.timeScale().fitContent()}drawChart()}
+function drawFallbackChart(host,points,liveMode){
+ const canvas=host.querySelector("canvas")||document.createElement("canvas");
+ if(!canvas.parentNode)host.replaceChildren(canvas);
+ const width=Math.max(300,host.clientWidth||300),height=Math.max(300,host.clientHeight||360),ratio=Math.min(2,window.devicePixelRatio||1);
+ canvas.width=Math.floor(width*ratio);canvas.height=Math.floor(height*ratio);canvas.style.width="100%";canvas.style.height="100%";
+ const ctx=canvas.getContext("2d");if(!ctx)return;ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,width,height);
+ const pad={l:12,r:78,t:18,b:24},w=width-pad.l-pad.r,h=height-pad.t-pad.b;
+ ctx.strokeStyle="#1b2b3a";ctx.lineWidth=1;ctx.fillStyle="#9aaabd";ctx.font="11px system-ui";
+ for(let i=0;i<=4;i++){const yy=pad.t+h*i/4;ctx.beginPath();ctx.moveTo(pad.l,yy);ctx.lineTo(width-pad.r,yy);ctx.stroke()}
+ if(!points.length){ctx.fillStyle="#9aaabd";ctx.textAlign="center";ctx.fillText("بانتظار بيانات الشارت",width/2,height/2);return}
+ const values=points.map(p=>p.price),lo=Math.min(...values),hi=Math.max(...values),span=hi-lo||Math.max(Math.abs(hi)*.001,.01);
+ const y=v=>pad.t+h-(v-lo)/span*h,x=i=>pad.l+(points.length===1?w/2:i/(points.length-1)*w);
+ for(let i=0;i<=4;i++){const v=hi-span*i/4;ctx.fillText(v.toLocaleString("en-US",{maximumFractionDigits:4}),width-pad.r+7,pad.t+h*i/4+4)}
+ if(liveMode||points.length<2){ctx.strokeStyle="#25c990";ctx.lineWidth=2;ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(x(i),y(p.price)):ctx.moveTo(x(i),y(p.price)));ctx.stroke()}
+ else{
+  const buckets=new Map(),intervalMs=({"15m":900000,"1h":3600000,"4h":14400000,"1d":86400000}[chartInterval]||3600000);
+  for(const p of points){const t=Math.floor(p.time/intervalMs)*intervalMs;let c=buckets.get(t);if(!c){c={open:p.price,high:p.price,low:p.price,close:p.price};buckets.set(t,c)}c.high=Math.max(c.high,p.price);c.low=Math.min(c.low,p.price);c.close=p.price}
+  const candles=[...buckets.values()],step=w/Math.max(candles.length,1),cw=Math.max(2,Math.min(12,step*.62));
+  candles.forEach((c,i)=>{const xx=pad.l+i*step+step/2;ctx.strokeStyle=c.close>=c.open?"#25c990":"#ef6676";ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.moveTo(xx,y(c.high));ctx.lineTo(xx,y(c.low));ctx.stroke();const top=Math.min(y(c.open),y(c.close)),bh=Math.max(1,Math.abs(y(c.open)-y(c.close)));ctx.fillRect(xx-cw/2,top,cw,bh)});
+ }
+ const last=points[points.length-1];ctx.fillStyle="#25c990";ctx.fillRect(width-pad.r+2,y(last.price)-9,pad.r-5,18);ctx.fillStyle="#081018";ctx.textAlign="center";ctx.fillText(last.price.toLocaleString("en-US",{maximumFractionDigits:4}),width-pad.r/2,y(last.price)+4);
+ const stat=(id,val)=>{const el=$(id);if(el)el.textContent=val};stat("chartHigh",hi.toLocaleString("en-US",{maximumFractionDigits:4}));stat("chartLow",lo.toLocaleString("en-US",{maximumFractionDigits:4}));const change=values[0]?((values[values.length-1]-values[0])/values[0])*100:0;stat("chartChange",(change>0?"+":"")+change.toFixed(2)+"%");stat("chartPoints",String(points.length));
+ const heading=$("chartHeadingStatus");if(heading)heading.textContent="رسم احتياطي";
+}
 function drawChart(){
  const host=$("chart");if(!host)return;
  const stat=(id,val)=>{const el=$(id);if(el)el.textContent=val};
- if(!ensureLightweightChart())return;
+ const chartReady=ensureLightweightChart();
  const raw=historyInstrumentId===selected&&Array.isArray(history)?history.map(v=>({price:Number(v.midMicro)/1e6,time:Date.parse(v.timestamp)})).filter(v=>Number.isFinite(v.price)&&v.price>0&&Number.isFinite(v.time)).sort((a,b)=>a.time-b.time):[];
  const liveMode=chartInterval==="live"||chartInterval==="5s";
  const liveRaw=[...raw,...liveChartTicks.filter(v=>v.instrumentId===selected).map(v=>({price:v.price,time:v.time}))].sort((a,b)=>a.time-b.time);
+ if(!chartReady){drawFallbackChart(host,liveMode?liveRaw:raw,liveMode);return;}
  if(liveMode){
   const points=new Map();
   for(const p of liveRaw){const bucket=chartInterval==="5s"?Math.floor(p.time/5000)*5:Math.floor(p.time/1000);points.set(bucket,{time:bucket,value:p.price})}
