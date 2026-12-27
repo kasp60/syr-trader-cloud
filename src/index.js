@@ -331,65 +331,6 @@ const bytesToBase64 = (bytes) => {
 };
 
 
-const ensureTelegramPriceState = async (db) => {
-  await db.prepare(`CREATE TABLE IF NOT EXISTS telegram_price_state (
-    id INTEGER PRIMARY KEY CHECK(id=1),
-    last_published_price_micro INTEGER,
-    last_sent_at TEXT
-  )`).run();
-};
-
-const notifyTelegramPriceChange = async (env, previousPriceMicro, currentPriceMicro) => {
-  const token=String(env.TELEGRAM_BOT_TOKEN||"").trim();
-  const channelId=String(env.TELEGRAM_CHANNEL_ID||"").trim();
-  if(!token||!channelId)return;
-  const previous=Number(previousPriceMicro),current=Number(currentPriceMicro);
-  if(!Number.isSafeInteger(current)||current<=0||!Number.isSafeInteger(previous)||previous<=0||current===previous)return;
-  const db=env.DB;
-  await ensureTelegramPriceState(db);
-  await db.prepare("INSERT OR IGNORE INTO telegram_price_state(id,last_published_price_micro,last_sent_at) VALUES(1,?,NULL)").bind(previous).run();
-  const state=await db.prepare("SELECT last_published_price_micro AS lastPrice,last_sent_at AS lastSentAt FROM telegram_price_state WHERE id=1").first();
-  const lastPrice=Number(state?.lastPrice||0);
-  if(!lastPrice||lastPrice===current)return;
-  const now=new Date().toISOString();
-  const cutoff=new Date(Date.now()-60000).toISOString();
-  const reservation=await db.prepare(`UPDATE telegram_price_state
-    SET last_published_price_micro=?,last_sent_at=?
-    WHERE id=1 AND last_published_price_micro=?
-      AND (last_sent_at IS NULL OR last_sent_at<=?)`)
-    .bind(current,now,lastPrice,cutoff).run();
-  if(Number(reservation.meta?.changes||0)!==1)return;
-  const price=(current/1000000).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
-  const marker=current>lastPrice?"🟢":"🔴";
-  const updatedAt=new Intl.DateTimeFormat("en-GB",{
-    timeZone:"Asia/Damascus",year:"numeric",month:"2-digit",day:"2-digit",
-    hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"
-  }).format(new Date());
-  const message=[
-    "📊 سعر الصرف المباشر | SYR Trader",
-    "🇸🇾 سعر الدولار في سوريا مقابل الليرة السورية (USD/SYP)",
-    "",
-    `${marker} <b>💵 ${price} ليرة سورية</b>`,
-    "",
-    `🕒 آخر تحديث: ${updatedAt} (توقيت دمشق)`,
-    "",
-    "#سعر_الدولار #سعر_الصرف #الدولار_في_سوريا #SYRTrader"
-  ].join("\n");
-  try {
-    const response=await fetch(`https://api.telegram.org/bot${token}/sendMessage`,{
-      method:"POST",
-      headers:{"content-type":"application/json"},
-      body:JSON.stringify({chat_id:channelId,text:message,parse_mode:"HTML",disable_web_page_preview:true})
-    });
-    const result=await response.json();
-    if(!response.ok||!result.ok)throw new Error(result.description||"Telegram send failed");
-  } catch(error) {
-    await db.prepare("UPDATE telegram_price_state SET last_published_price_micro=?,last_sent_at=NULL WHERE id=1 AND last_published_price_micro=? AND last_sent_at=?")
-      .bind(lastPrice,current,now).run();
-    console.error("SYR_TRADER_TELEGRAM_ERROR",error instanceof Error?error.message:String(error));
-  }
-};
-
 const MARKET_MAX_DEVIATION_MICRO = 500_000; // Fixed maximum deviation: +/-0.5 SYP around the admin reference.
 const MARKET_IMBALANCE_PRESSURE_BPS = 25; // Maximum directional pressure per scheduled tick at a fully one-sided book.
 
@@ -463,7 +404,7 @@ const runScheduledMarketBots = async (db, env) => {
     if(Number(batch[0]?.meta?.changes||0)>0){
       changed++;
       marketUpdates.push({instrumentId:bot.instrumentId,priceMicro:next,updatedAt:now});
-      await notifyTelegramPriceChange(env,previous,next).catch(error=>console.error("SYR_TRADER_TELEGRAM_STATE_ERROR",error instanceof Error?error.message:String(error)));
+      // SYP price notifications are intentionally disabled; the live asset feed publishes gold, silver and BTC.
     }
   }
   await processPendingLimitOrders(db);
