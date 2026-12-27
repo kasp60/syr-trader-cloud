@@ -1,5 +1,7 @@
 const PROVIDER = "https://biquote.io";
 const SYMBOLS = ["XAUUSD", "XAGUSD", "BTCUSD", "USOIL"];
+const LIVE_INSTRUMENT_IDS = ["xau-usd", "xag-usd", "btc-usd", "usoil-usd"];
+export const isSupportedLiveInstrument = id => LIVE_INSTRUMENT_IDS.includes(id);
 const STALE_AFTER_MS = 5 * 60 * 1000;
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" }
@@ -183,7 +185,7 @@ export async function handleLiveMarketRequest(request,env,url) {
   }
   if(url.pathname==="/api/lirtak/history" && request.method==="GET") {
     const id=String(url.searchParams.get("instrumentId")||"");
-    if(!["xau-usd","xag-usd","btc-usd"].includes(id)) return json({ok:false,error:"أداة غير معروفة"},400);
+    if(!isSupportedLiveInstrument(id)) return json({ok:false,error:"أداة غير معروفة"},400);
     const rows=await env.DB.prepare("SELECT mid_micro AS midMicro,provider_timestamp AS timestamp FROM live_market_history WHERE instrument_id=? ORDER BY provider_timestamp DESC LIMIT 180").bind(id).all();
     return json({ok:true,history:(rows.results||[]).reverse()});
   }
@@ -203,7 +205,7 @@ export async function handleLiveMarketRequest(request,env,url) {
     let body;try{body=await request.json();}catch{return json({ok:false,error:"بيانات غير صحيحة"},400);}
     const instrumentId=String(body.instrumentId||""),direction=String(body.direction||""),margin=Number(body.marginUsd),leverage=Number(body.leverage);
     const key=String(body.idempotencyKey||"");
-    if(!["xau-usd","xag-usd","btc-usd"].includes(instrumentId)||!["long","short"].includes(direction)||
+    if(!isSupportedLiveInstrument(instrumentId)||!["long","short"].includes(direction)||
       !Number.isFinite(margin)||margin<1||margin>100000||!Number.isInteger(leverage)||leverage<1||leverage>20||
       !/^[0-9a-f-]{36}$/i.test(key)) return json({ok:false,error:"تحقق من الأداة والاتجاه والهامش والرافعة"},400);
     const prior=await env.DB.prepare("SELECT id FROM demo_trades WHERE user_id=? AND idempotency_key=?").bind(user.id,key).first();
