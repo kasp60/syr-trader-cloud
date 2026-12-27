@@ -33,7 +33,7 @@ export class MarketStream extends DurableObject{
     super(ctx,env);this.env=env;this.latestQuotes=new Map();this.lastPersistAt=new Map();
     this.lastHistoryAt=new Map();this.cacheLoaded=false;this.feedState=null;this.telegramState=null;
     this.stateDirty=false;this.forceStateSave=false;this.lastStateSavedAt=0;
-    this.telegramDirty=false;this.pollDelayMs=POLL_MS;this.pollInFlight=false;
+    this.telegramDirty=false;this.pollDelayMs=POLL_MS;this.pollInFlight=false;this.nextProviderPollAt=0;
     this.binanceSocket=null;this.binanceRetryAt=0;this.binanceRetryMs=POLL_MS;this.lastBinanceMessageAt=0;this.lastHealthLogAt=0;this.quoteStaleState=new Map();
   }
   async ensureFeed(){const now=Date.now(),alarm=await this.ctx.storage.getAlarm();if(alarm===null||alarm>now+100)await this.ctx.storage.setAlarm(now+100);}
@@ -257,8 +257,17 @@ export class MarketStream extends DurableObject{
       if(active){await this.ensureBinanceStream();this.pollDelayMs=POLL_MS;}
       else{this.closeBinanceStream();this.pollDelayMs=IDLE_POLL_MS;}
     }catch(error){console.error("LIRTAK_MARKET_FEED_SETUP_ERROR",error instanceof Error?error.message:String(error));}
-    try{await this.pollProvider();}
-    catch(error){console.error("LIRTAK_MARKET_PROVIDER_POLL_ERROR",error instanceof Error?error.message:String(error));}
+    const now=Date.now();
+    if(now>=this.nextProviderPollAt){
+      try{
+        await this.pollProvider();
+        this.nextProviderPollAt=Date.now()+(active?POLL_MS:IDLE_POLL_MS);
+      }catch(error){
+        console.error("LIRTAK_MARKET_PROVIDER_POLL_ERROR",error instanceof Error?error.message:String(error));
+        const backoff=Math.max(active?POLL_MS:IDLE_POLL_MS,Number(this.pollDelayMs||POLL_MS));
+        this.nextProviderPollAt=Date.now()+Math.min(60000,backoff);
+      }
+    }
     try{await this.flushTelegram();}
     catch(error){console.error("LIRTAK_TELEGRAM_FLUSH_UNHANDLED",error instanceof Error?error.message:String(error));}
     finally{
@@ -270,7 +279,10 @@ export class MarketStream extends DurableObject{
           this.lastStateSavedAt=this.feedState.savedAt;this.stateDirty=false;this.forceStateSave=false;
         }catch(error){console.error("LIRTAK_MARKET_STATE_SAVE_ERROR",String(error));}
       }
-      const nextDelay=active?Math.max(POLL_MS,Math.min(60000,Number(this.pollDelayMs||POLL_MS))):Math.max(IDLE_POLL_MS,Math.min(60000,Number(this.pollDelayMs||IDLE_POLL_MS)));
+      // Keep Telegram delivery checks independent from provider retry/backoff.
+      // A provider 429 may defer the next poll, but must not defer Telegram flushing.
+      const providerDelay=Math.max(0,this.nextProviderPollAt-Date.now());
+      const nextDelay=Math.max(1000,Math.min(providerDelay|| (active?POLL_MS:IDLE_POLL_MS),TELEGRAM_EDIT_MS));
       await this.ctx.storage.setAlarm(Date.now()+nextDelay);
     }
   }
