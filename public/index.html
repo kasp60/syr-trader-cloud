@@ -1670,6 +1670,15 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
         return;
       }
       let update;try{update=JSON.parse(event.data);}catch{return;}
+      if(update?.type==="market_status"){
+        if(update.instrumentId===$("chartInstrument")?.value&&$("page-trading")?.classList.contains("active")){
+          const last=latestChartPoints[latestChartPoints.length-1];
+          const lastAt=last?.createdAt?new Date(last.createdAt).toLocaleString("ar"):"غير متاح";
+          if($("chartUpdated"))$("chartUpdated").textContent=update.stale?"السعر متأخر — آخر تحديث: "+lastAt:"السعر مباشر — آخر تحديث: "+lastAt;
+        }
+        return;
+      }
+
       if(update?.type!=="market_price"||!Number.isSafeInteger(Number(update.priceMicro))||Number(update.priceMicro)<=0)return;
       const selectedId=$("chartInstrument")?.value;
       if(selectedId===update.instrumentId&&$("page-trading")?.classList.contains("active")){
@@ -1679,7 +1688,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
           points.push({priceMicro:Number(update.priceMicro),createdAt:update.updatedAt,source:"live"});
           drawMarketChart(points.slice(-1440),latestOpenTrades);
         }
-        if($("chartUpdated"))$("chartUpdated").textContent="آخر تحديث: "+new Date(update.updatedAt).toLocaleString("ar");
+        if($("chartUpdated"))$("chartUpdated").textContent="السعر مباشر — آخر تحديث: "+new Date(update.updatedAt).toLocaleString("ar");
       }
       const bidPriceMicro=Number(update.bidPriceMicro),askPriceMicro=Number(update.askPriceMicro);
       if(Number.isSafeInteger(bidPriceMicro)&&bidPriceMicro>0&&Number.isSafeInteger(askPriceMicro)&&askPriceMicro>0){
