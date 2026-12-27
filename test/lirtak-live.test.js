@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeProviderTicks, isSupportedLiveInstrument } from "../src/lirtak-live.js";
+import { normalizeProviderTicks, isSupportedLiveInstrument, LIVE_PROVIDER_SYMBOLS } from "../src/lirtak-live.js";
 
 test("normalizes Biquote object keyed by symbol", () => {
   const ticks = normalizeProviderTicks({
@@ -36,4 +36,9 @@ test("ignores malformed provider response values", () => {
 test("allows oil history and demo trading alongside existing instruments", () => {
   for (const id of ["xau-usd", "xag-usd", "btc-usd", "usoil-usd"]) assert.equal(isSupportedLiveInstrument(id), true);
   assert.equal(isSupportedLiveInstrument("unknown"), false);
+});
+
+test("Biquote weekend market feed is limited to metals and oil; crypto uses Bybit 24/7", () => {
+  assert.deepEqual([...LIVE_PROVIDER_SYMBOLS], ["XAUUSD", "XAGUSD", "USOIL"]);
+  assert.equal(LIVE_PROVIDER_SYMBOLS.includes("BTCUSD"), false);
 });
