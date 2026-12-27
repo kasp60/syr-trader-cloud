@@ -41,6 +41,64 @@ export function normalizeProviderTicks(payload) {
     .map(([key, value]) => ({ ...value, symbol: value.symbol ?? key }));
 }
 
+const notifyTelegramLivePrice = async (env, instrumentId, previousPriceMicro, currentPriceMicro, providerTimestamp) => {
+  const token=String(env.TELEGRAM_BOT_TOKEN||"").trim();
+  const channelId=String(env.TELEGRAM_CHANNEL_ID||"").trim();
+  if(!token||!channelId)return;
+  const previous=Number(previousPriceMicro),current=Number(currentPriceMicro);
+  if(!Number.isSafeInteger(current)||current<=0||!Number.isSafeInteger(previous)||previous<=0||current===previous)return;
+  const instruments={
+    "xau-usd":{symbol:"XAU/USD",name:"الذهب",digits:2,tag:"#الذهب"},
+    "xag-usd":{symbol:"XAG/USD",name:"الفضة",digits:3,tag:"#الفضة"},
+    "btc-usd":{symbol:"BTC/USD",name:"البيتكوين",digits:2,tag:"#البيتكوين"}
+  };
+  const instrument=instruments[instrumentId];
+  if(!instrument)return;
+  const db=env.DB;
+  await db.prepare(`CREATE TABLE IF NOT EXISTS telegram_live_price_state (
+    instrument_id TEXT PRIMARY KEY,
+    last_published_price_micro INTEGER NOT NULL,
+    last_sent_at TEXT NOT NULL
+  )`).run();
+  await db.prepare("INSERT OR IGNORE INTO telegram_live_price_state(instrument_id,last_published_price_micro,last_sent_at) VALUES(?,?,?)")
+    .bind(instrumentId,previous,new Date(0).toISOString()).run();
+  const state=await db.prepare("SELECT last_published_price_micro AS lastPrice FROM telegram_live_price_state WHERE instrument_id=?").bind(instrumentId).first();
+  const lastPrice=Number(state?.lastPrice||0);
+  if(!lastPrice||lastPrice===current)return;
+  const now=new Date().toISOString();
+  const reservation=await db.prepare(`UPDATE telegram_live_price_state SET last_published_price_micro=?,last_sent_at=?
+    WHERE instrument_id=? AND last_published_price_micro=?`).bind(current,now,instrumentId,lastPrice).run();
+  if(Number(reservation.meta?.changes||0)!==1)return;
+  const price=(current/1e6).toLocaleString("en-US",{minimumFractionDigits:instrument.digits,maximumFractionDigits:instrument.digits});
+  const marker=current>lastPrice?"🟢":"🔴";
+  const updatedAt=new Intl.DateTimeFormat("en-GB",{
+    timeZone:"Asia/Damascus",year:"numeric",month:"2-digit",day:"2-digit",
+    hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"
+  }).format(new Date(providerTimestamp||now));
+  const message=[
+    "📊 أسعار الأسواق المباشرة | LIRTAK",
+    `${instrument.name} مقابل الدولار (${instrument.symbol})`,
+    "",
+    `${marker} <b>${price} USD</b>`,
+    "",
+    `🕒 آخر تحديث: ${updatedAt} (توقيت دمشق)`,
+    "",
+    `#سعر_الذهب #سعر_الفضة #سعر_البيتكوين ${instrument.tag} #LIRTAK`
+  ].join("\n");
+  try{
+    const response=await fetch(`https://api.telegram.org/bot${token}/sendMessage`,{
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({chat_id:channelId,text:message,parse_mode:"HTML",disable_web_page_preview:true})
+    });
+    const result=await response.json();
+    if(!response.ok||!result.ok)throw new Error(result.description||"Telegram send failed");
+  }catch(error){
+    await db.prepare("UPDATE telegram_live_price_state SET last_published_price_micro=? WHERE instrument_id=? AND last_published_price_micro=? AND last_sent_at=?")
+      .bind(lastPrice,instrumentId,current,now).run();
+    console.error("LIRTAK_TELEGRAM_MARKET_ERROR",error instanceof Error?error.message:String(error));
+  }
+};
+
 export async function refreshLiveQuotes(env) {
   if(!env.DB) throw new Error("D1 binding missing");
   const url = new URL(PROVIDER + "/api/latest");
@@ -63,6 +121,7 @@ export async function refreshLiveQuotes(env) {
     if(![bidMicro,askMicro,midMicro].every(Number.isSafeInteger)||bidMicro<=0||askMicro<bidMicro||midMicro<=0) continue;
     const instrumentId=symbol==="XAUUSD"?"xau-usd":symbol==="XAGUSD"?"xag-usd":"btc-usd";
     const providerTimestamp=new Date(providerAt).toISOString(),receivedAt=new Date().toISOString();
+    const previousQuote=await env.DB.prepare("SELECT mid_micro AS midMicro,provider_timestamp AS providerTimestamp FROM live_market_quotes WHERE instrument_id=?").bind(instrumentId).first();
     await env.DB.batch([
       env.DB.prepare(`INSERT INTO live_market_quotes(instrument_id,bid_micro,ask_micro,mid_micro,provider_timestamp,received_at,source)
         VALUES(?,?,?,?,?,?,'biquote') ON CONFLICT(instrument_id) DO UPDATE SET bid_micro=excluded.bid_micro,ask_micro=excluded.ask_micro,
@@ -71,7 +130,14 @@ export async function refreshLiveQuotes(env) {
       env.DB.prepare(`INSERT OR IGNORE INTO live_market_history(id,instrument_id,bid_micro,ask_micro,mid_micro,provider_timestamp,received_at)
         VALUES(?,?,?,?,?,?,?)`).bind(crypto.randomUUID(),instrumentId,bidMicro,askMicro,midMicro,providerTimestamp,receivedAt)
     ]);
-    await publish(env,instrumentId,midMicro,providerTimestamp).catch(e=>console.error("LIRTAK_STREAM_PUBLISH",String(e)));
+    const accepted=await env.DB.prepare("SELECT mid_micro AS midMicro,provider_timestamp AS providerTimestamp FROM live_market_quotes WHERE instrument_id=?").bind(instrumentId).first();
+    if(accepted&&accepted.providerTimestamp===providerTimestamp){
+      await publish(env,instrumentId,midMicro,providerTimestamp).catch(e=>console.error("LIRTAK_STREAM_PUBLISH",String(e)));
+      if(previousQuote&&Number(previousQuote.midMicro)!==Number(accepted.midMicro)){
+        await notifyTelegramLivePrice(env,instrumentId,Number(previousQuote.midMicro),Number(accepted.midMicro),providerTimestamp)
+          .catch(e=>console.error("LIRTAK_TELEGRAM_NOTIFY",String(e)));
+      }
+    }
     updated++;
   }
   return {updated,provider:"biquote"};
