@@ -44,7 +44,7 @@
 .tp-sl-toggle{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid #303943;border-bottom:1px solid #303943}
 .tp-sl-toggle input{width:19px;height:19px;accent-color:#c9a96e}
 .tp-sl-fields{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:12px 0}
-.tp-sl-fields label{display:grid;gap:7px;font-size:11px}.tp-sl-fields input{width:100%;height:42px;background:#161a1e;border:1px solid #343d47;border-radius:7px;color:#77818c;padding:0 9px}
+.tp-sl-fields label{display:grid;gap:7px;font-size:11px}.tp-sl-fields input{width:100%;height:42px;background:#161a1e;border:1px solid #343d47;border-radius:7px;color:#f5f7fa;padding:0 9px}.tp-sl-fields input:focus{outline:none;border-color:#c9a96e}
 .tp-sl-fields small{grid-column:1/-1;color:#89939e;font-size:10px;line-height:1.6}
 .order-summary{background:#161a1e;border:1px solid #303943;border-radius:9px;padding:13px;margin:16px 0}
 .summary-title{font-size:13px;font-weight:800;color:#eaecef;margin-bottom:10px}
@@ -145,6 +145,13 @@ header{background:#0B0E11!important;backdrop-filter:none!important;-webkit-backd
   #instrumentView>.positions-panel:last-child{margin-bottom:0!important;padding-bottom:12px!important}
   #instrumentView>.positions-panel{margin-top:8px!important;margin-bottom:8px!important}
 }
+
+#marketsTopbar{height:auto!important;min-height:calc(50px + env(safe-area-inset-top,0px))!important;padding:env(safe-area-inset-top,0px) 12px 0!important;box-sizing:border-box}
+@media(max-width:700px){#marketsTopbar{min-height:calc(48px + env(safe-area-inset-top,0px))!important;padding:env(safe-area-inset-top,0px) 9px 0!important}}
+.positions-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 7px 8px;padding:4px;background:#141c25;border:1px solid #303943;border-radius:11px}
+.positions-tab{min-height:42px;border:1px solid transparent;border-radius:8px;background:transparent;color:#aeb7c2;font-weight:800;font-size:13px}
+.positions-tab.active{background:#c9a96e22;border-color:#c9a96e;color:#f2d7a5}
+#positionsPanel,#historyPanel{margin-top:8px!important}
 </style></head><body>
 <header id="marketsTopbar"><button type="button" id="topBack" onclick="headerBack()" aria-label="رجوع">‹ رجوع</button><span class="topbar-connection"><i class="status-dot"></i><small id="topConnection">جارٍ الاتصال…</small></span><strong id="topAsset">الأسواق</strong></header>
 <main>
@@ -161,7 +168,7 @@ header{background:#0B0E11!important;backdrop-filter:none!important;-webkit-backd
 </section>
 <section id="instrumentView" class="hidden">
   <div class="instrument-heading compact-instrument-heading"><div><h2 id="selectedName">—</h2><span id="instrumentState" class="status">—</span></div><div class="instrument-price"><small>السعر الحالي</small><strong id="selectedPrice">—</strong></div></div>
-  <div class="panel chart-panel"><div class="chart-heading"><b>الرسم البياني</b><span class="muted" id="chartHeadingStatus">شموع مجمّعة من قراءات السوق</span></div><div class="chart-tools"><div class="chart-ranges" aria-label="الفواصل الزمنية"><button type="button" data-range="15m" class="range-btn" onclick="setChartRange('15m',this)">15د</button><button type="button" data-range="1h" class="range-btn active" onclick="setChartRange('1h',this)">1س</button><button type="button" data-range="4h" class="range-btn" onclick="setChartRange('4h',this)">4س</button><button type="button" data-range="1d" class="range-btn" onclick="setChartRange('1d',this)">1ي</button><button type="button" data-range="live" class="range-btn" onclick="setChartRange('live',this)">لحظي</button><button type="button" data-range="5s" class="range-btn" onclick="setChartRange('5s',this)">5ث</button></div><div class="chart-zoom-controls"><button type="button" onclick="zoomChart(1.25)" aria-label="تكبير الشارت">＋</button><button type="button" onclick="zoomChart(.8)" aria-label="تصغير الشارت">−</button><button type="button" onclick="resetChartView()" aria-label="إعادة ضبط الشارت">إعادة ضبط</button></div><span class="chart-unit">شموع · USD</span></div><div id="chart" class="chart" role="img" aria-label="الرسم البياني للشموع السعرية"></div><div class="chart-legend"><span class="candle-up">شموع صاعدة</span><span class="candle-down">شموع هابطة</span><span class="ma7">MA7</span><span class="ma25">MA25</span></div><div class="chart-meta"><div class="chart-stat"><small>أعلى سعر ظاهر</small><b id="chartHigh">—</b></div><div class="chart-stat"><small>أدنى سعر ظاهر</small><b id="chartLow">—</b></div><div class="chart-stat"><small>التغير ضمن البيانات</small><b id="chartChange">—</b></div><div class="chart-stat"><small>عدد القراءات</small><b id="chartPoints">—</b></div></div></div>
+  <div class="panel chart-panel"><div class="chart-heading"><b>Chart · الرسم البياني</b><span class="muted" id="chartHeadingStatus">شموع مجمّعة من قراءات السوق</span></div><div class="chart-tools"><div class="chart-ranges" aria-label="الفواصل الزمنية"><button type="button" data-range="15m" class="range-btn" onclick="setChartRange('15m',this)">15د</button><button type="button" data-range="1h" class="range-btn active" onclick="setChartRange('1h',this)">1س</button><button type="button" data-range="4h" class="range-btn" onclick="setChartRange('4h',this)">4س</button><button type="button" data-range="1d" class="range-btn" onclick="setChartRange('1d',this)">1ي</button><button type="button" data-range="live" class="range-btn" onclick="setChartRange('live',this)">لحظي</button><button type="button" data-range="5s" class="range-btn" onclick="setChartRange('5s',this)">5ث</button></div><div class="chart-zoom-controls"><button type="button" onclick="zoomChart(1.25)" aria-label="تكبير الشارت">＋</button><button type="button" onclick="zoomChart(.8)" aria-label="تصغير الشارت">−</button><button type="button" onclick="resetChartView()" aria-label="إعادة ضبط الشارت">إعادة ضبط</button></div><span class="chart-unit">شموع · USD</span></div><div id="chart" class="chart" role="img" aria-label="الرسم البياني للشموع السعرية"></div><div class="chart-legend"><span class="candle-up">شموع صاعدة</span><span class="candle-down">شموع هابطة</span><span class="ma7">MA7</span><span class="ma25">MA25</span></div><div class="chart-meta"><div class="chart-stat"><small>أعلى سعر ظاهر</small><b id="chartHigh">—</b></div><div class="chart-stat"><small>أدنى سعر ظاهر</small><b id="chartLow">—</b></div><div class="chart-stat"><small>التغير ضمن البيانات</small><b id="chartChange">—</b></div><div class="chart-stat"><small>عدد القراءات</small><b id="chartPoints">—</b></div></div></div>
   <div class="panel order-panel" id="orderPanel">
     <div class="order-title"><div><span class="eyebrow">LIRTAK FUTURES</span><h3>فتح صفقة</h3></div><span class="order-live"><i></i> تداول داخلي</span></div>
     <div class="direction-tabs" role="group" aria-label="اتجاه الصفقة">
@@ -185,11 +192,9 @@ header{background:#0B0E11!important;backdrop-filter:none!important;-webkit-backd
       </div>
       <select id="leverage" aria-label="الرافعة المالية"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="5">5×</option><option value="10">10×</option><option value="15">15×</option><option value="20">20×</option></select>
     </div>
-    <div class="tp-sl-toggle"><label for="tpSlToggle">جني الأرباح / وقف الخسارة</label><input type="checkbox" id="tpSlToggle" onchange="toggleTpSl()"></div>
-    <div class="tp-sl-fields hidden" id="tpSlFields">
-      <label>جني الأرباح (TP)<input type="number" disabled placeholder="غير مدعوم حالياً"></label>
-      <label>وقف الخسارة (SL)<input type="number" disabled placeholder="غير مدعوم حالياً"></label>
-      <small>حقول TP/SL غير مفعّلة لأن واجهة API الحالية لا تستقبلها؛ لم أضف سلوكاً وهمياً.</small>
+    <div class="tp-sl-fields" id="tpSlFields">
+      <label for="orderTakeProfit">جني الأرباح (TP)<input id="orderTakeProfit" type="number" min="0" step="any" inputmode="decimal" placeholder="اختياري"></label>
+      <label for="orderStopLoss">وقف الخسارة (SL)<input id="orderStopLoss" type="number" min="0" step="any" inputmode="decimal" placeholder="اختياري"></label>
     </div>
     <div class="order-summary">
       <div class="summary-title">ملخص الصفقة</div>
@@ -203,8 +208,12 @@ header{background:#0B0E11!important;backdrop-filter:none!important;-webkit-backd
     <div class="status" id="message" role="status" aria-live="polite"></div>
     <div class="order-footnote">الهامش يُحجز من رصيد المحفظة، والرافعة تحدد حجم الصفقة.</div>
   </div>
-  <div class="panel positions-panel"><h3>الصفقات المفتوحة</h3><div id="positions" class="muted">لا توجد صفقات مفتوحة.</div></div>
-  <div class="panel positions-panel"><h3>سجل الصفقات</h3><div id="history" class="muted">لا توجد صفقات مغلقة.</div></div>
+  <div class="positions-tabs" role="tablist" aria-label="الصفقات">
+    <button type="button" class="positions-tab active" id="positionsTab" role="tab" aria-selected="true" onclick="showTradeTab('positions')">الصفقات المفتوحة</button>
+    <button type="button" class="positions-tab" id="historyTab" role="tab" aria-selected="false" onclick="showTradeTab('history')">سجل الصفقات</button>
+  </div>
+  <div class="panel positions-panel" id="positionsPanel" role="tabpanel" aria-labelledby="positionsTab"><h3>الصفقات المفتوحة</h3><div id="positions" class="muted">لا توجد صفقات مفتوحة.</div></div>
+  <div class="panel positions-panel hidden" id="historyPanel" role="tabpanel" aria-labelledby="historyTab"><h3>سجل الصفقات</h3><div id="history" class="muted">لا توجد صفقات مغلقة.</div></div>
 </section>
 </main>
 <div id="positionModal" class="position-modal hidden" role="dialog" aria-modal="true" aria-labelledby="positionModalTitle">
@@ -318,8 +327,20 @@ function updateOrderSummary(){
  const feeNode=$("summaryFee");if(feeNode)feeNode.textContent=money(fee/100)+" USD";
  const warning=$("hedgeFeeWarning");if(warning)warning.classList.toggle("hidden",!hedge);
 }
-function toggleTpSl(){$("tpSlFields").classList.toggle("hidden",!$("tpSlToggle").checked)}
-async function openTrade(direction){const button=$("executeTrade");button.disabled=true;try{const d=await api("/api/lirtak/order",{method:"POST",body:JSON.stringify({instrumentId:selected,direction,marginUsd:Number($("margin").value),leverage:Number($("leverage").value),idempotencyKey:crypto.randomUUID()})});$("message").textContent="تم تنفيذ الصفقة بنجاح";await loadPositions();await refresh()}catch(e){$("message").textContent=e.message;try{await loadPositions()}catch{}}finally{button.disabled=false}}
+function showTradeTab(tab){
+ const positions=tab==="positions";
+ $("positionsPanel").classList.toggle("hidden",!positions);
+ $("historyPanel").classList.toggle("hidden",positions);
+ $("positionsTab").classList.toggle("active",positions);
+ $("historyTab").classList.toggle("active",!positions);
+ $("positionsTab").setAttribute("aria-selected",String(positions));
+ $("historyTab").setAttribute("aria-selected",String(!positions));
+}
+async function openTrade(direction){
+ const button=$("executeTrade"),tp=$("orderTakeProfit").value.trim(),sl=$("orderStopLoss").value.trim();
+ button.disabled=true;
+ try{
+  const d=await api("/api/lirtak/order",{method:"POST",body:JSON.stringify({instrumentId:selected,direction,marginUsd:Number($("margin").value),leverage:Number($("leverage").value),takeProfit:tp||null,stopLoss:sl||null,idempotencyKey:crypto.randomUUID()})});$("message").textContent="تم تنفيذ الصفقة بنجاح";await loadPositions();await refresh()}catch(e){$("message").textContent=e.message;try{await loadPositions()}catch{}}finally{button.disabled=false}}
 async function closeTrade(id,button){if(!id)return;const label=button?.textContent||"إغلاق الصفقة";if(button?.disabled)return;if(button){button.disabled=true;button.textContent="جارٍ الإغلاق…"}$("message").textContent="جارٍ إغلاق الصفقة وتسوية الرسوم والهامش…";$("message").style.color="#f0bd62";try{const d=await api("/api/lirtak/close",{method:"POST",body:JSON.stringify({tradeId:String(id)})});$("message").textContent="تم إغلاق الصفقة بنجاح · صافي الربح/الخسارة: "+(d.pnlCents>=0?"+":"")+money(d.pnlCents/100)+" USD · رسوم الإغلاق: "+money(d.closeFeeCents/100)+" USD";$("message").style.color="#25c990";try{await loadPositions();await refresh()}catch(refreshError){$("message").textContent+=" (تم الإغلاق، لكن تعذر تحديث العرض تلقائياً)";}}catch(e){$("message").textContent="فشل إغلاق الصفقة: "+(e.message||"خطأ غير معروف");$("message").style.color="#ef6676";try{await loadPositions()}catch{}}finally{if(button&&button.isConnected){button.disabled=false;button.textContent=label}}}
 async function loadPositions(){const d=await api("/api/lirtak/positions");openPositionsCache=d.open||[];updateOrderSummary();$("balance").textContent=money(d.account.balanceCents/100)+" USD";$("positions").innerHTML=d.open.length?d.open.map(t=>{const pnl=t.pnlCents==null?null:Number(t.pnlCents),fees=Number(t.openFeeCents||0)+Number(t.hedgeFeeCents||0),pnlClass=pnl==null?"":pnl>=0?"up":"down",pnlText=pnl==null?"—":(pnl>=0?"+":"")+money(pnl/100),margin=Number(t.marginCents||0)/100,leverage=Math.max(1,Number(t.leverage||1)),entry=Number(t.entryPriceMicro||0)/1e6,mark=Number(t.currentPriceMicro||t.midMicro||0)/1e6,size=margin*leverage,roi=margin>0&&pnl!=null?pnl/margin*100:null,marginRatio=100/leverage,liq=entry>0?(t.direction==="long"?entry*(1-1/leverage):entry*(1+1/leverage)):0,base=(t.symbol||names[t.instrument_id]||t.instrument_id||"").replace(/\\s*\/\\s*/g,"/");return '<div class="trade position-card futures-card"><div class="futures-top"><div class="futures-symbol"><span class="futures-side '+(t.direction==="long"?"buy":"sell")+'">'+(t.direction==="long"?"ش":"ب")+'</span><b>'+base+'</b><span class="futures-tag">دائم</span><span class="futures-tag">رافعة '+leverage+'x</span></div></div><div class="futures-pnl '+pnlClass+'"><div class="futures-pnl-cell"><small>ROI</small><strong>'+(roi==null?"—":(roi>=0?"+":"")+roi.toFixed(2)+"%")+'</strong></div><div class="futures-pnl-cell primary"><small>الربح / الخسارة (USD)</small><strong>'+(pnl==null?"—":pnlText)+'</strong></div></div><div class="futures-details"><div><small>الرسوم المدفوعة</small><b>'+money(fees/100)+' USD</b></div><div><small>حجم الصفقة</small><b>'+(size?money(size):"—")+' USD</b></div><div><small>الهامش</small><b>'+money(margin)+' USD</b></div><div><small>نسبة الهامش</small><b>'+marginRatio.toFixed(2)+'%</b></div><div><small>سعر الدخول</small><b>'+money(entry)+'</b></div><div><small>السعر الحالي</small><b>'+money(mark)+'</b></div><div><small>سعر التصفية التقديري*</small><b>'+(liq>0?money(liq):"—")+'</b></div></div><div class="futures-risk-levels">'+(t.takeProfitMicro?'<span>جني الأرباح: <b>'+money(t.takeProfitMicro/1e6)+'</b></span>':"")+(t.stopLossMicro?'<span>وقف الخسارة: <b>'+money(t.stopLossMicro/1e6)+'</b></span>':"")+'</div><div class="futures-actions"><button type="button" data-edit-leverage="'+t.id+'">تعديل الرافعة</button><button type="button" data-edit-tpsl="'+t.id+'">جني الأرباح / وقف الخسارة</button><button type="button" class="close-position" data-close-trade="'+t.id+'">إغلاق الصفقة</button></div><div class="futures-disclaimer">* سعر التصفية تقديري مبسط وفق الرافعة فقط، ولا يتضمن هامش الصيانة أو الرسوم.</div></div>'}).join(""):"لا توجد صفقات مفتوحة."; $("positions").querySelectorAll("[data-close-trade]").forEach(button=>button.addEventListener("click",()=>closeTrade(button.dataset.closeTrade,button)));$("positions").querySelectorAll("[data-edit-leverage]").forEach(button=>button.addEventListener("click",()=>openPositionModal("leverage",button.dataset.editLeverage)));$("positions").querySelectorAll("[data-edit-tpsl]").forEach(button=>button.addEventListener("click",()=>openPositionModal("tpsl",button.dataset.editTpsl)));$("history").innerHTML=d.history.length?d.history.map(t=>'<div class="trade">'+t.symbol+' · الرسوم: '+money((Number(t.openFeeCents||0)+Number(t.closeFeeCents||0)+Number(t.hedgeFeeCents||0))/100)+' USD · '+(t.direction==="long"?"شراء":"بيع")+' · '+(t.pnlCents>=0?"+":"")+money(t.pnlCents/100)+' USD</div>').join(""):"لا توجد صفقات مغلقة."}
 
