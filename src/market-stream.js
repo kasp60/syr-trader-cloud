@@ -105,7 +105,7 @@ export class MarketStream extends DurableObject{
       (this.feedState.telegram={chatId:"",messageId:0,text:"",lastSentAt:0,retryAt:0});
     return this.telegramState;
   }
-  telegramText(now=Date.now()){
+  telegramText(){
     const specs=[["xau-usd","🟡 الذهب (XAU/USD)",2],["xag-usd","⚪ الفضة (XAG/USD)",3],
       ["btc-usd","🟠 البيتكوين (BTC/USD)",2],["usoil-usd","🛢️ النفط الخام (USOIL/USD)",2]];
     const lines=["📊 أسعار الأسواق العالمية | LIRTAK","━━━━━━━━━━━━━━"];
@@ -113,8 +113,7 @@ export class MarketStream extends DurableObject{
       const value=Number(this.latestQuotes.get(id)?.midMicro||0);
       lines.push(label,value>0?(value/1e6).toLocaleString("en-US",{minimumFractionDigits:digits,maximumFractionDigits:digits}):"—","");
     }
-    const updated=new Date(now).toLocaleString("en-GB",{timeZone:"Asia/Damascus",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
-    lines.push("━━━━━━━━━━━━━━","🕒 آخر تحديث: "+updated+" (دمشق)",'📲 <a href="https://t.me/syriatrader_app">قناة ليرتك</a>');
+    lines.push("━━━━━━━━━━━━━━",'📲 <a href="https://syr-trader-cloud.syrtrader.workers.dev">افتح تطبيق ليرتك الآن</a>');
     return lines.join("\n");
   }
   async telegramCall(method,payload){
@@ -235,7 +234,8 @@ export class MarketStream extends DurableObject{
   }
   async cronRefreshAndFlush(){
     const refresh=await this.refreshBybitRest();
-    const telegram=await this.flushTelegram(true);
+    // Publish only when the rendered market prices differ from the last Telegram post.
+    const telegram=await this.flushTelegram(false);
     if(this.stateDirty&&this.feedState){
       this.feedState.savedAt=Date.now();
       await this.ctx.storage.put("marketFeedState",this.feedState);
@@ -362,7 +362,7 @@ export class MarketStream extends DurableObject{
     // Minute-cron fallback: Telegram delivery must not depend only on DO alarm cadence.
     if(url.pathname==="/telegram-flush"&&request.method==="POST"){
       await this.loadQuoteCache();
-      const result=await this.flushTelegram(true);
+      const result=await this.flushTelegram(false);
       return Response.json(result,{status:result.ok?200:502});
     }
     if(request.method==="GET"&&request.headers.get("Upgrade")?.toLowerCase()==="websocket"){
