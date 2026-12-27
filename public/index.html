@@ -1990,6 +1990,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     await lookupWalletRecipient();
     return true;
   };
+  window.acceptWalletQrValue=acceptWalletQrValue;
   const startWalletScanner=async()=>{
     if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){
       $("walletScannerWrap").classList.add("hidden");
