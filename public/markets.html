@@ -53,9 +53,14 @@ function drawChart(){
  const x=c.getContext("2d");x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);x.fillStyle="#09131e";x.fillRect(0,0,w,h);
  const p={l:Math.max(76,w*.17),r:16,t:22,b:42},pw=w-p.l-p.r,ph=h-p.t-p.b;
  const stat=(id,val)=>{const el=$(id);if(el)el.textContent=val};
- let raw=Array.isArray(history)?history.map(v=>({v:Number(v.midMicro)/1e6,t:Date.parse(v.timestamp)})).filter(v=>Number.isFinite(v.v)&&v.v>0&&Number.isFinite(v.t)).sort((a,b)=>a.t-b.t):[];
- const cutoff=Date.now()-chartRange*60000;raw=raw.filter(v=>v.t>=cutoff);
- if(!raw.length){x.fillStyle="#b8c7d6";x.font="600 14px system-ui";x.textAlign="center";x.textBaseline="middle";x.fillText("لا توجد قراءات تاريخية كافية لهذا النطاق",w/2,h/2);["chartHigh","chartLow","chartChange","chartPoints"].forEach(id=>stat(id,"—"));return}
+ let allRaw=Array.isArray(history)?history.map(v=>({v:Number(v.midMicro)/1e6,t:Date.parse(v.timestamp)})).filter(v=>Number.isFinite(v.v)&&v.v>0&&Number.isFinite(v.t)).sort((a,b)=>a.t-b.t):[];
+ const cutoff=Date.now()-chartRange*60000;
+ const inRange=allRaw.filter(v=>v.t>=cutoff);
+ // When the market is closed, retain and display the latest saved candles instead of an empty chart.
+ const showingLastSaved=inRange.length===0&&allRaw.length>0;
+ let raw=inRange.length?inRange:allRaw;
+ if(!raw.length){x.fillStyle="#b8c7d6";x.font="600 14px system-ui";x.textAlign="center";x.textBaseline="middle";x.fillText("بانتظار أول قراءة سعرية",w/2,h/2);["chartHigh","chartLow","chartChange","chartPoints"].forEach(id=>stat(id,"—"));return}
+ if(showingLastSaved){x.fillStyle="#e4bd79";x.font="600 11px system-ui";x.textAlign="left";x.textBaseline="top";x.fillText("السوق مغلق · عرض آخر البيانات المحفوظة",p.l,5)}
  const bucketMs=chartRange===60?60000:180000,buckets=new Map();
  for(const a of raw){const k=Math.floor(a.t/bucketMs)*bucketMs;let b=buckets.get(k);if(!b){b={t:k,o:a.v,h:a.v,l:a.v,c:a.v,n:0};buckets.set(k,b)}b.h=Math.max(b.h,a.v);b.l=Math.min(b.l,a.v);b.c=a.v;b.n++}
  const candles=[...buckets.values()].sort((a,b)=>a.t-b.t),vals=candles.flatMap(v=>[v.h,v.l]);
