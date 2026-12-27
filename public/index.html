@@ -275,6 +275,8 @@
       footer{margin-top:28px}
     }
  
+    .support-transfer-button{display:flex;align-items:center;justify-content:center;width:100%;min-height:46px;margin:10px 0 14px;padding:12px 16px;border:1px solid rgba(75,160,245,.45);border-radius:12px;background:linear-gradient(135deg,#1769aa,#2589d8);color:#fff!important;font-weight:800;text-align:center;text-decoration:none;box-shadow:0 5px 16px rgba(23,105,170,.18)}
+    .support-transfer-button:hover{filter:brightness(1.08)}
     .wallet-qr-actions{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
     .wallet-qr-actions button{flex:1;min-width:145px}
     .wallet-qr-panel{margin:14px 0;padding:18px;border:1px solid rgba(201,169,110,.25);border-radius:16px;background:linear-gradient(145deg,rgba(201,169,110,.07),rgba(16,25,35,.9))}
@@ -526,6 +528,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
               <div class="form-actions"><button class="primary" type="submit">إرسال طلب الإيداع</button></div>
             </form>
             <div id="depositMessage" class="message" role="status"></div>
+            <a id="depositSupportLink" class="support-transfer-button" href="https://t.me/Lirtak963" target="_blank" rel="noopener noreferrer">تواصل مع الدعم لإتمام التحويل (@Lirtak963)</a>
             <div class="divider"></div>
             <h3 style="margin-top:22px">طلب سحب</h3>
             <form id="withdrawForm">
@@ -534,6 +537,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
               <div class="form-actions"><button type="submit">إرسال طلب السحب</button></div>
             </form>
             <div id="withdrawMessage" class="message" role="status"></div>
+            <a id="withdrawSupportLink" class="support-transfer-button" href="https://t.me/Lirtak963" target="_blank" rel="noopener noreferrer">تواصل مع الدعم لإتمام التحويل (@Lirtak963)</a>
             <div class="divider"></div>
           </section>
           <section class="subpanel"><h3>طلبات الإيداع والسحب والتحويلات</h3><div id="financeRequestList" class="muted">جارٍ تحميل السجل...</div></section>
@@ -663,12 +667,28 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
   <footer>ليرتك | LIRTAK
     <span aria-hidden="true"> · </span>
     <a href="https://t.me/syriatrader_app" aria-label="فتح قناة ليرتك على تيليجرام">قناة ليرتك على تيليجرام</a>
+    <span aria-hidden="true"> · </span>
+    <a href="https://t.me/Lirtak963" aria-label="التواصل المباشر مع دعم وتحويلات ليرتك">الدعم والتحويلات (@Lirtak963)</a>
   </footer>
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
   let mode = "login";
   let currentWalletRate = 0;
+  let currentMemberCode = "";
+  const supportTransferUrl = (amount, currency) => {
+    const amountText = amount !== "" && Number.isFinite(Number(amount)) && Number(amount) > 0
+      ? Number(amount).toLocaleString("en-US",{maximumFractionDigits:2}) + " " + currency
+      : "غير محدد";
+    const text = "مرحباً، أرغب بإتمام عملية تحويل في ليرتك. رقم عضويتي: " +
+      (currentMemberCode || "غير متاح") + ". المبلغ: " + amountText;
+    return "https://t.me/Lirtak963?text=" + encodeURIComponent(text);
+  };
+  const refreshSupportTransferLinks = () => {
+    const deposit = $("depositSupportLink"), withdrawal = $("withdrawSupportLink");
+    if (deposit) deposit.href = supportTransferUrl($("depositAmount")?.value || "", "USD");
+    if (withdrawal) withdrawal.href = supportTransferUrl($("withdrawAmount")?.value || "", "ليرة سورية");
+  };
   const message = (target, text, kind = "") => {
     target.textContent = text;
     target.className = "message" + (kind ? " " + kind : "");
@@ -720,6 +740,8 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
   };
   const showAccount = (data) => {
     walletQrMemberCode = String(data.memberCode || "");
+    currentMemberCode = walletQrMemberCode;
+    refreshSupportTransferLinks();
     window.__syrCurrentUserId = data.user.id;
     window.__syrIsAdmin = data.user.role === "admin";
     const adminNav = document.querySelector('[data-app-page="admin"]');
@@ -1790,6 +1812,9 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     } catch(error) { message($("marketAdminMessage"),error.message,"error"); }
     finally { button.disabled=false; }
   });
+  $("depositAmount").addEventListener("input",refreshSupportTransferLinks);
+  $("withdrawAmount").addEventListener("input",refreshSupportTransferLinks);
+  refreshSupportTransferLinks();
   $("depositForm").addEventListener("submit",async event=>{
     event.preventDefault();const form=$("depositForm"),button=form.querySelector("button[type=submit]");button.disabled=true;
     message($("depositMessage"),"جارٍ تجهيز صورة الإثبات وإرسال الطلب...");
