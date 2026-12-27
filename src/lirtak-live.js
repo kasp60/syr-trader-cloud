@@ -292,7 +292,7 @@ export async function handleLiveMarketRequest(request,env,url) {
     } catch(error) {
       const detail=error instanceof Error?error.message:String(error);
       console.error("LIRTAK_ORDER_SCHEMA_ERROR",detail);
-      return json({ok:false,error:"تعذر تجهيز مخطط الصفقات",debugError:detail},500);
+      return json({ok:false,error:detail,message:detail,publicError:"تعذر تجهيز مخطط الصفقات"},500);
     }
     let body;try{body=await request.json();}catch{return json({ok:false,error:"بيانات غير صحيحة"},400);}
     const optionalPrice=value=>value==null||String(value).trim()===""?null:Number(value);
@@ -314,7 +314,7 @@ export async function handleLiveMarketRequest(request,env,url) {
     if(!Number.isSafeInteger(price)||price<=0)
       return json({ok:false,error:"سعر العرض أو الطلب غير صالح؛ لم تُفتح الصفقة"},409);
     const marginCents=Math.round(margin*100),notionalCents=marginCents*leverage;
-    if(!Number.isSafeInteger(notionalCents)||notionalCents<=0) return json({ok:false,error:"قيمة الصفقة خارج النطاق"},400);
+    if(!Number.isSafeInteger(marginCents)||marginCents<=0||!Number.isSafeInteger(notionalCents)||notionalCents<=0) return json({ok:false,error:"قيمة الصفقة خارج النطاق"},400);
     const quantityBig=(BigInt(notionalCents)*10000000000n)/BigInt(price);
     if(quantityBig<=0n||quantityBig>BigInt(Number.MAX_SAFE_INTEGER)) return json({ok:false,error:"حجم الصفقة خارج النطاق"},400);
     const quantityMicro=Number(quantityBig);
@@ -358,7 +358,7 @@ export async function handleLiveMarketRequest(request,env,url) {
       } catch(duplicateCheckError) {
         console.error("LIRTAK_ORDER_DUPLICATE_CHECK_ERROR",duplicateCheckError instanceof Error?duplicateCheckError.message:String(duplicateCheckError));
       }
-      return json({ok:false,error:"حدث خطأ أثناء إدخال الصفقة",debugError:detail},500);
+      return json({ok:false,error:detail,message:detail,publicError:"حدث خطأ أثناء إدخال الصفقة"},500);
     }
     if(!result?.[0]?.meta?.changes||!result?.[1]?.meta?.changes) return json({ok:false,error:"الرصيد غير كافٍ للهامش ورسوم فتح الصفقة"},409);
     return json({ok:true,tradeId:id,entryPriceMicro:price,marginCents,leverage,quantityMicro,openFeeCents,takeProfitMicro:tpMicro,stopLossMicro:slMicro,hedge:isHedge,feeRateBps});
