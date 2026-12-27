@@ -379,7 +379,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     .app-bar-icon{width:36px;height:36px;display:grid;place-items:center;padding:7px;border:0!important;border-radius:50%;background:transparent!important;color:#d9e0e8}
     .app-bar-icon svg,.app-nav svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
     .app-bar-icon:active{color:#F0B90B}
-    .connection-indicator{width:8px;height:8px;border-radius:50%;background:#0ecb81;box-shadow:0 0 8px rgba(14,203,129,.65)}
+     .connection-indicator{display:inline-block;width:8px;height:8px;flex:0 0 8px;font-size:0;overflow:hidden;border-radius:50%;background:#0ecb81;box-shadow:0 0 8px rgba(14,203,129,.65)}
     .connection-indicator.is-offline{background:#ef5350;box-shadow:0 0 8px rgba(239,83,80,.55)}
     .app-bar-icon.is-refreshing svg{animation:lirtak-refresh-spin 1.15s linear infinite}
     @keyframes lirtak-refresh-spin{to{transform:rotate(360deg)}}
@@ -2010,8 +2010,15 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     if(document.visibilityState==="visible"&&$("page-trading")?.classList.contains("active")&&(!marketSocket||marketSocket.readyState!==WebSocket.OPEN))loadTradingChart();
   },5000);
   api("/api/health", { headers: {} })
-    .then((data) => { $("serverStatus").textContent = data.database === "connected" ? "متصل" : "الخادم متصل"; })
-    .catch(() => { $("serverStatus").textContent = "غير متصل"; });
+    .then((data) => {
+      const connected=data.database === "connected";
+      $("serverStatus").classList.toggle("is-offline",!connected);
+      $("serverStatus").setAttribute("aria-label",connected?"متصل":"الخادم متصل");
+    })
+    .catch(() => {
+      $("serverStatus").classList.add("is-offline");
+      $("serverStatus").setAttribute("aria-label","غير متصل");
+    });
   api("/api/auth/me", { headers: {} })
     .then(showAccount)
     .catch(() => showAuth());
