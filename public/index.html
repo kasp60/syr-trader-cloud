@@ -676,6 +676,8 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
   let mode = "login";
   let currentWalletRate = 0;
   let currentMemberCode = "";
+  let lastDepositSupportAmount = "";
+  let lastWithdrawSupportAmount = "";
   const supportTransferUrl = (amount, currency) => {
     const amountText = amount !== "" && Number.isFinite(Number(amount)) && Number(amount) > 0
       ? Number(amount).toLocaleString("en-US",{maximumFractionDigits:2}) + " " + currency
@@ -686,8 +688,10 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
   };
   const refreshSupportTransferLinks = () => {
     const deposit = $("depositSupportLink"), withdrawal = $("withdrawSupportLink");
-    if (deposit) deposit.href = supportTransferUrl($("depositAmount")?.value || "", "USD");
-    if (withdrawal) withdrawal.href = supportTransferUrl($("withdrawAmount")?.value || "", "ليرة سورية");
+    const depositAmount = $("depositAmount")?.value || lastDepositSupportAmount;
+    const withdrawalAmount = $("withdrawAmount")?.value || lastWithdrawSupportAmount;
+    if (deposit) deposit.href = supportTransferUrl(depositAmount, "USD");
+    if (withdrawal) withdrawal.href = supportTransferUrl(withdrawalAmount, "ليرة سورية");
   };
   const message = (target, text, kind = "") => {
     target.textContent = text;
@@ -1812,8 +1816,8 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     } catch(error) { message($("marketAdminMessage"),error.message,"error"); }
     finally { button.disabled=false; }
   });
-  $("depositAmount").addEventListener("input",refreshSupportTransferLinks);
-  $("withdrawAmount").addEventListener("input",refreshSupportTransferLinks);
+  $("depositAmount").addEventListener("input",() => { lastDepositSupportAmount=$("depositAmount").value; refreshSupportTransferLinks(); });
+  $("withdrawAmount").addEventListener("input",() => { lastWithdrawSupportAmount=$("withdrawAmount").value; refreshSupportTransferLinks(); });
   refreshSupportTransferLinks();
   $("depositForm").addEventListener("submit",async event=>{
     event.preventDefault();const form=$("depositForm"),button=form.querySelector("button[type=submit]");button.disabled=true;
