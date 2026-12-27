@@ -1,5 +1,5 @@
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
-const b64url=bytes=>{let s="";for(const b of bytes)s+=String.fromCharCode(b);return btoa(s).replace(/=/g,"").replace(/\\+/g,"-").replace(/\\//g,"_");};
+const b64url=bytes=>{let s="";for(const b of bytes)s+=String.fromCharCode(b);return btoa(s).replaceAll("=","").replaceAll("+","-").replaceAll("/","_");};
 const sha256=async value=>b64url(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value))));
 async function adminFor(request,db){
  const cookie=request.headers.get("Cookie")||"";
@@ -18,7 +18,7 @@ export async function handleLirtakVirtualCapital(request,env,url){
   const rows=await env.DB.prepare("SELECT setting_key,setting_value FROM lirtak_live_settings WHERE setting_key IN ('simulated_operating_capital_minor','simulated_trading_mode','live_trading_enabled')").all();
   const values=new Map((rows.results||[]).map(x=>[x.setting_key,x.setting_value]));
   const minor=Number(values.get("simulated_operating_capital_minor")||0);
-  return json({ok:true,mode:"simulated_internal",simulated:true,withdrawable:false,capitalMinor:Number.isSafeInteger(minor)?minor:null,capitalUsd:Number.isSafeInteger(minor)?minor/100:null,liveTradingEnabled:values.get("live_trading_enabled")==="1",notice:"رأس مال تشغيلي افتراضي للمحاكاة فقط، وليس أموالاً ممولة أو قابلة للسحب."});
+  return json({ok:true,mode:"simulated_internal",simulated:true,withdrawable:false,capitalMinor:Number.isSafeInteger(minor)?minor:null,capitalUsd:Number.isSafeInteger(minor)?minor/100:null,liveTradingEnabled:values.get("live_trading_enabled")==="1",notice:"رأس مال تشغيلي للمحاكاة الداخلية فقط، وليس أموالاً ممولة أو قابلة للسحب."});
  }
  if(request.method==="POST"){
   if(request.headers.get("Origin")!==url.origin)return json({ok:false,error:"طلب غير موثوق"},403);
@@ -26,8 +26,8 @@ export async function handleLirtakVirtualCapital(request,env,url){
   const usd=Number(body.capitalUsd);
   if(!Number.isFinite(usd)||usd<0||usd>10000000000||!Number.isInteger(usd*100))return json({ok:false,error:"القيمة يجب أن تكون بين صفر و10 مليارات دولار"},400);
   const minor=String(Math.round(usd*100));
-  await env.DB.prepare("UPDATE lirtak_live_settings SET setting_value=?,updated_at=? WHERE setting_key='simulated_operating_capital_minor'").bind(minor,new Date().toISOString()).run();
-  return json({ok:true,mode:"simulated_internal",simulated:true,withdrawable:false,capitalMinor:Number(minor),capitalUsd:Number(minor)/100,liveTradingEnabled:false,notice:"تم تحديث السقف الافتراضي فقط؛ لم يتغير رصيد الخزينة أو أرصدة المستخدمين."});
+  await env.DB.prepare("INSERT INTO lirtak_live_settings(setting_key,setting_value,updated_at) VALUES ('simulated_operating_capital_minor',?,?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=excluded.updated_at").bind(minor,new Date().toISOString()).run();
+  return json({ok:true,mode:"simulated_internal",simulated:true,withdrawable:false,capitalMinor:Number(minor),capitalUsd:Number(minor)/100,liveTradingEnabled:false,notice:"تم تحديث رأس المال التشغيلي فقط؛ لم يتغير رصيد الخزينة أو أرصدة المستخدمين."});
  }
  return json({ok:false,error:"Method not allowed"},405);
 }

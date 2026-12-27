@@ -480,8 +480,9 @@ const walletApi = async (request, env, url) => {
   if (url.pathname === "/api/admin/users" && request.method === "GET") {
     if (user.role !== "admin") return json({ ok: false, error: "غير مصرح" }, 403);
     const rows = await env.DB.prepare(
-      `SELECT u.id, u.email, u.display_name AS displayName, u.role, u.status, u.created_at AS createdAt, m.code AS memberCode
-       FROM users u LEFT JOIN member_codes m ON m.user_id=u.id ORDER BY u.created_at DESC LIMIT 500`
+      `SELECT u.id, u.email, u.display_name AS displayName, u.role, u.status, u.created_at AS createdAt,
+              (SELECT m.code FROM member_codes m WHERE m.user_id=u.id LIMIT 1) AS memberCode
+       FROM users u ORDER BY u.created_at DESC LIMIT 500`
     ).all();
     return json({ ok: true, users: rows.results || [] });
   }
