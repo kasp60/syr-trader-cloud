@@ -250,10 +250,10 @@ export async function handleLiveMarketRequest(request,env,url) {
   if(url.pathname==="/api/lirtak/order" && request.method==="POST") {
     if(request.headers.get("Origin")!==url.origin) return json({ok:false,error:"طلب غير موثوق"},403);
     let body;try{body=await request.json();}catch{return json({ok:false,error:"بيانات غير صحيحة"},400);}
-    const instrumentId=String(body.instrumentId||""),direction=String(body.direction||""),margin=Number(body.marginUsd),leverage=Number(body.leverage);
+    const instrumentId=String(body.instrumentId||""),direction=String(body.direction||""),margin=Number(body.marginUsd),leverage=Number(body.leverage),tp=body.takeProfit==null||body.takeProfit===""?null:Number(body.takeProfit),sl=body.stopLoss==null||body.stopLoss===""?null:Number(body.stopLoss);
     const key=String(body.idempotencyKey||"");
     if(!isSupportedLiveInstrument(instrumentId)||!["long","short"].includes(direction)||
-      !Number.isFinite(margin)||margin<1||margin>100000||!Number.isInteger(leverage)||leverage<1||leverage>20||
+      !Number.isFinite(margin)||margin<1||margin>100000||!Number.isInteger(leverage)||leverage<1||leverage>20||\n      (tp!==null&&(!Number.isFinite(tp)||tp<=0||tp>1e9))||(sl!==null&&(!Number.isFinite(sl)||sl<=0||sl>1e9))||
       !/^[0-9a-f-]{36}$/i.test(key)) return json({ok:false,error:"تحقق من الأداة والاتجاه والهامش والرافعة"},400);
     const prior=await env.DB.prepare("SELECT id FROM demo_trades WHERE user_id=? AND idempotency_key=?").bind(user.id,key).first();
     if(prior) return json({ok:false,error:"تم استلام هذا الأمر مسبقاً"},409);
@@ -265,6 +265,11 @@ export async function handleLiveMarketRequest(request,env,url) {
     const quantityBig=(BigInt(notionalCents)*10000000000n)/BigInt(price);
     if(quantityBig<=0n||quantityBig>BigInt(Number.MAX_SAFE_INTEGER)) return json({ok:false,error:"حجم الصفقة خارج النطاق"},400);
     const quantityMicro=Number(quantityBig);
+    const tpMicro=tp===null?null:Math.round(tp*1e6),slMicro=sl===null?null:Math.round(sl*1e6);
+    if((tpMicro!==null&&!Number.isSafeInteger(tpMicro))||(slMicro!==null&&!Number.isSafeInteger(slMicro))||
+      (tpMicro!==null&&(direction==="long"?tpMicro<=price:tpMicro>=price))||
+      (slMicro!==null&&(direction==="long"?slMicro>=price:slMicro<=price)))
+      return json({ok:false,error:"تحقق من موضع TP/SL بالنسبة لسعر الدخول واتجاه الصفقة"},400);
     const wallet=await env.DB.prepare("SELECT w.id FROM wallets w JOIN assets a ON a.id=w.asset_id WHERE w.user_id=? AND a.symbol='USD'").bind(user.id).first();
     if(!wallet) return json({ok:false,error:"محفظة الدولار غير موجودة"},409);
     const feeSettings=await env.DB.prepare("SELECT standard_fee_bps AS standardFeeBps,hedge_open_fee_bps AS hedgeOpenFeeBps FROM lirtak_fee_settings WHERE id=1").first();
@@ -279,8 +284,8 @@ export async function handleLiveMarketRequest(request,env,url) {
     try {
       result=await env.DB.batch([
         env.DB.prepare("UPDATE wallets SET balance_minor=balance_minor-?,updated_at=? WHERE id=? AND balance_minor>=?").bind(totalDebit,now,wallet.id,totalDebit),
-        env.DB.prepare(`INSERT INTO demo_trades(id,user_id,instrument_id,direction,margin_cents,leverage,quantity_micro,entry_price_micro,status,opened_at,idempotency_key,open_fee_cents)
-          SELECT ?,?,?,?,?,?,?,?,'open',?,?,? WHERE changes()=1`).bind(id,user.id,instrumentId,direction,marginCents,leverage,quantityMicro,price,now,key,openFeeCents),
+        env.DB.prepare(`INSERT INTO demo_trades(id,user_id,instrument_id,direction,margin_cents,leverage,quantity_micro,entry_price_micro,status,opened_at,idempotency_key,open_fee_cents,take_profit_micro,stop_loss_micro)
+          SELECT ?,?,?,?,?,?,?,?,'open',?,?,?,?,? WHERE changes()=1`).bind(id,user.id,instrumentId,direction,marginCents,leverage,quantityMicro,price,now,key,openFeeCents,tpMicro,slMicro),
         env.DB.prepare("INSERT INTO ledger_entries(id,wallet_id,entry_type,amount_minor,idempotency_key,created_by,note) SELECT ?,?,'debit',?,?,?,? WHERE changes()=1")
           .bind(crypto.randomUUID(),wallet.id,totalDebit,"lirtak-trade:"+id+":margin-and-open-fee",user.id,"حجز الهامش ورسوم فتح الصفقة"),
         env.DB.prepare("INSERT INTO lirtak_fee_events(id,user_id,trade_id,fee_type,amount_cents,notional_cents,rate_bps,idempotency_key,created_at) SELECT ?,?,?,'open',?,?,?,?,? WHERE changes()=1")
@@ -292,7 +297,7 @@ export async function handleLiveMarketRequest(request,env,url) {
       throw error;
     }
     if(!result?.[0]?.meta?.changes||!result?.[1]?.meta?.changes) return json({ok:false,error:"الرصيد غير كافٍ للهامش ورسوم فتح الصفقة"},409);
-    return json({ok:true,tradeId:id,entryPriceMicro:price,marginCents,leverage,quantityMicro,openFeeCents,hedge:isHedge,feeRateBps});
+    return json({ok:true,tradeId:id,entryPriceMicro:price,marginCents,leverage,quantityMicro,openFeeCents,takeProfitMicro:tpMicro,stopLossMicro:slMicro,hedge:isHedge,feeRateBps});
   }
   if(url.pathname==="/api/lirtak/position-leverage" && request.method==="POST") {
     if(request.headers.get("Origin")!==url.origin) return json({ok:false,error:"طلب غير موثوق"},403);
