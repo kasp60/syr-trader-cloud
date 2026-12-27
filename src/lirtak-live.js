@@ -267,7 +267,7 @@ export async function handleLiveMarketRequest(request,env,url) {
     });
     const dailyClosed=await env.DB.prepare(`SELECT COALESCE(SUM(COALESCE(pnl_cents,0)-COALESCE(open_fee_cents,0)-COALESCE(close_fee_cents,0)-COALESCE(hedge_fee_cents,0)),0) AS pnlCents
       FROM demo_trades WHERE user_id=? AND status='closed' AND closed_at>=?`).bind(user.id,dayStart).first();
-    const dailyOpenPnl=stillOpen.map(trade=>({...trade,currentPriceMicro:Number(trade.midMicro||0)})).reduce((sum,trade)=>{
+    const dailyOpenPnl=open.reduce((sum,trade)=>{
       if(!trade.openedAt||trade.openedAt<dayStart||trade.pnlCents==null)return sum;
       return sum+Number(trade.pnlCents||0)-Number(trade.openFeeCents||0)-Number(trade.hedgeFeeCents||0);
     },0);
