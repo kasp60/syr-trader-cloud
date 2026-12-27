@@ -77,7 +77,7 @@ export async function handleLirtakLiveEngine(request, env, url) {
     if(qtyBig<=0n||qtyBig>BigInt(Number.MAX_SAFE_INTEGER)) return json({ok:false,error:"حجم الصفقة خارج النطاق"},400);
     const wallet=await db.prepare("SELECT id FROM wallets w JOIN assets a ON a.id=w.asset_id WHERE w.user_id=? AND a.symbol='USD' LIMIT 1").bind(user.id).first();
     if(!wallet) return json({ok:false,error:"محفظة الدولار غير موجودة"},409);
-    const treasury=await db.prepare("SELECT available_minor FROM lirtak_treasury_accounts WHERE currency='USD' LIMIT 1").first();
+    const treasury=await db.prepare("SELECT available_minor,reserved_minor FROM lirtak_treasury_accounts WHERE currency='USD' LIMIT 1").first();
     const settings=await db.prepare("SELECT setting_value FROM lirtak_live_settings WHERE setting_key='internal_market_maker_limit_minor'").first();
     const cap=Number(settings?.setting_value||0);
     if(!safeInt(Number(treasury?.available_minor))||Number(treasury.available_minor)<notional)
@@ -127,8 +127,8 @@ export async function handleLirtakLiveEngine(request, env, url) {
       db.prepare(`UPDATE lirtak_live_trades SET status='closed',exit_price_micro=?,realized_pnl_minor=?,closed_at=?
         WHERE id=? AND user_id=? AND status='open'
         AND EXISTS(SELECT 1 FROM wallets WHERE id=? AND balance_minor<=9007199254740991-?)
-        AND EXISTS(SELECT 1 FROM lirtak_treasury_accounts WHERE currency='USD' AND reserved_minor>=?)`)
-        .bind(exit,pnl,at,id,user.id,wallet.id,credit,reserve),
+        AND EXISTS(SELECT 1 FROM lirtak_treasury_accounts WHERE currency='USD' AND reserved_minor>=? AND available_minor<=9007199254740991-?)`)
+        .bind(exit,pnl,at,id,user.id,wallet.id,credit,reserve,treasuryDelta),
       db.prepare("UPDATE wallets SET balance_minor=balance_minor+?,updated_at=? WHERE id=? AND changes()=1").bind(credit,at,wallet.id),
       db.prepare("UPDATE lirtak_treasury_accounts SET reserved_minor=reserved_minor-?,available_minor=available_minor+?,updated_at=? WHERE currency='USD' AND reserved_minor>=? AND available_minor<=9007199254740991-? AND changes()=1")
         .bind(reserve,treasuryDelta,at,reserve,treasuryDelta),
