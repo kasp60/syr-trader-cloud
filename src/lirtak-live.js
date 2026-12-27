@@ -79,7 +79,7 @@ const notifyTelegramLivePrice = async (env, instrumentId, previousPriceMicro, cu
   const format=(value,digits,locale="en-US")=>Number.isFinite(value)&&value>0
     ?(value/1e6).toLocaleString(locale,{minimumFractionDigits:digits,maximumFractionDigits:digits})
     :"—";
-  const appUrl="https://syr-trader-cloud.syrtrader.workers.dev";
+  const appUrl="https://github.com/kasp60/syr-trader-cloud/releases/download/android-6/app-release.apk";
   const message=[
     "📊 أسعار الأسواق العالمية",
     "━━━━━━━━━━━━━━",
