@@ -44,12 +44,12 @@ export function normalizeProviderTicks(payload) {
     .map(([key, value]) => ({ ...value, symbol: value.symbol ?? key }));
 }
 
-const notifyTelegramLivePrice = async (env, instrumentId, previousPriceMicro, currentPriceMicro, providerTimestamp) => {
+const notifyTelegramLivePrice = async (env, instrumentId, previousPriceMicro, currentPriceMicro, providerTimestamp, marketClosed = false) => {
   const token=String(env.TELEGRAM_BOT_TOKEN||"").trim();
   const channelId=String(env.TELEGRAM_CHANNEL_ID||"").trim();
   if(!token||!channelId)return;
   const previous=Number(previousPriceMicro),current=Number(currentPriceMicro);
-  if(!Number.isSafeInteger(current)||current<=0||!Number.isSafeInteger(previous)||previous<=0||current===previous)return;
+  if(!Number.isSafeInteger(current)||current<=0)return;
   const instruments={
     "xau-usd":{symbol:"XAU/USD",name:"الذهب",digits:2,tag:"#الذهب"},
     "xag-usd":{symbol:"XAG/USD",name:"الفضة",digits:3,tag:"#الفضة"},
@@ -63,17 +63,19 @@ const notifyTelegramLivePrice = async (env, instrumentId, previousPriceMicro, cu
     last_published_price_micro INTEGER NOT NULL,
     last_sent_at TEXT NOT NULL
   )`).run();
+  const seedPrice=Number.isSafeInteger(previousPriceMicro)&&previousPriceMicro>0?previousPriceMicro:current;
   await db.prepare("INSERT OR IGNORE INTO telegram_live_price_state(instrument_id,last_published_price_micro,last_sent_at) VALUES(?,?,?)")
-    .bind(instrumentId,previous,new Date(0).toISOString()).run();
-  const state=await db.prepare("SELECT last_published_price_micro AS lastPrice FROM telegram_live_price_state WHERE instrument_id=?").bind(instrumentId).first();
+    .bind(instrumentId,seedPrice,new Date(0).toISOString()).run();
+  const state=await db.prepare("SELECT last_published_price_micro AS lastPrice,last_sent_at AS lastSentAt FROM telegram_live_price_state WHERE instrument_id=?").bind(instrumentId).first();
   const lastPrice=Number(state?.lastPrice||0);
-  if(!lastPrice||lastPrice===current)return;
+  const lastSentAt=String(state?.lastSentAt||new Date(0).toISOString());
   const now=new Date().toISOString();
+  if(lastPrice===current&&Date.now()-Date.parse(lastSentAt)<15*60*1000)return;
   const reservation=await db.prepare(`UPDATE telegram_live_price_state SET last_published_price_micro=?,last_sent_at=?
-    WHERE instrument_id=? AND last_published_price_micro=?`).bind(current,now,instrumentId,lastPrice).run();
+    WHERE instrument_id=? AND last_published_price_micro=? AND last_sent_at=?`).bind(current,now,instrumentId,lastPrice,lastSentAt).run();
   if(Number(reservation.meta?.changes||0)!==1)return;
   const price=(current/1e6).toLocaleString("en-US",{minimumFractionDigits:instrument.digits,maximumFractionDigits:instrument.digits});
-  const marker=current>lastPrice?"🟢":"🔴";
+  const marker=current>lastPrice?"🟢":current<lastPrice?"🔴":"⚪";
   const updatedAt=new Intl.DateTimeFormat("en-GB",{
     timeZone:"Asia/Damascus",year:"numeric",month:"2-digit",day:"2-digit",
     hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"
@@ -81,6 +83,7 @@ const notifyTelegramLivePrice = async (env, instrumentId, previousPriceMicro, cu
   const message=[
     "📊 أسعار الأسواق المباشرة | LIRTAK",
     `${instrument.name} مقابل الدولار (${instrument.symbol})`,
+    marketClosed?"🔒 السوق مغلق – آخر سعر متاح":"🟢 سعر السوق",
     "",
     `${marker} <b>${price} USD</b>`,
     "",
@@ -141,10 +144,8 @@ export async function refreshLiveQuotes(env) {
     const accepted=await env.DB.prepare("SELECT mid_micro AS midMicro,provider_timestamp AS providerTimestamp FROM live_market_quotes WHERE instrument_id=?").bind(instrumentId).first();
     if(accepted&&accepted.providerTimestamp===providerTimestamp){
       await publish(env,instrumentId,midMicro,providerTimestamp).catch(e=>console.error("LIRTAK_STREAM_PUBLISH",String(e)));
-      if(previousQuote&&Number(previousQuote.midMicro)!==Number(accepted.midMicro)){
-        await notifyTelegramLivePrice(env,instrumentId,Number(previousQuote.midMicro),Number(accepted.midMicro),providerTimestamp)
-          .catch(e=>console.error("LIRTAK_TELEGRAM_NOTIFY",String(e)));
-      }
+      await notifyTelegramLivePrice(env,instrumentId,Number(previousQuote?.midMicro||accepted.midMicro),Number(accepted.midMicro),providerTimestamp,marketClosed||providerStale)
+        .catch(e=>console.error("LIRTAK_TELEGRAM_NOTIFY",String(e)));
     }
     updated++;
   }
