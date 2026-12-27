@@ -557,28 +557,13 @@
           <div id="marketAdminMessage" class="message" role="status" aria-live="polite"></div>
           </div>
           <section class="subpanel" id="exchangeRateAdmin" style="margin-top:22px">
-            <h3>تحديد سعر الصرف من الإدارة</h3>
-            <p class="muted">أدخل السعر الذي تريد اعتماده: كم ليرة تساوي دولاراً واحداً؟</p>
-            <label for="exchangeRateInput">السعر الجديد</label>
-            <input id="exchangeRateInput" type="number" min="0.000001" step="0.01" placeholder="أدخل السعر المعتمد">
-            <label for="rateTransitionMinutes">مدة الوصول التدريجي (بالدقائق)</label>
-            <input id="rateTransitionMinutes" type="number" min="1" max="1440" step="1" value="15" required>
-            <div class="form-actions"><button class="primary" type="button" id="saveRateButton">تحديد السعر واعتماده</button></div>
+            <h3>تحديد سعر الصرف</h3>
+            <p class="muted">أدخل السعر المعتمد: كم ليرة تساوي دولاراً واحداً؟</p>
+            <label for="exchangeRateInput">السعر الجديد (ليرة)</label>
+            <input id="exchangeRateInput" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="مثال: 155.00" required>
+            <div class="form-actions"><button class="primary" type="button" id="saveRateButton">اعتماد السعر الآن</button></div>
+            <div id="approvedRate" class="notice" role="status" aria-live="polite">السعر المعتمد حالياً: جارٍ التحميل...</div>
             <div class="message" id="rateMessage" role="status" aria-live="polite"></div>
-            <p class="muted">بعد الاعتماد يتحرك سعر السوق والشارت تدريجياً نحو السعر الذي حددته خلال المدة المختارة، ويستمر المحرك بالعمل على الخادم.</p>
-          </section>
-          <section class="subpanel" id="marketPriceBandAdmin" style="margin-top:22px">
-            <h3>نطاق حركة سعر السوق</h3>
-            <p class="muted">حدد الحد الأدنى والحد الأعلى بدقة القرش. سيتحرك السعر والشارت عشوائياً داخل هذا النطاق، ولن يتجاوزه المحرك.</p>
-            <form id="marketPriceBandForm">
-              <label for="marketPriceLower">الحد الأدنى للسعر (ليرة)</label>
-              <input id="marketPriceLower" type="number" min="0.01" step="0.01" inputmode="decimal" required>
-              <label for="marketPriceUpper">الحد الأعلى للسعر (ليرة)</label>
-              <input id="marketPriceUpper" type="number" min="0.02" step="0.01" inputmode="decimal" required>
-              <div id="marketPriceBandInfo" class="notice" role="status">جارٍ تحميل نطاق السعر الحالي...</div>
-              <div class="form-actions"><button class="primary" type="submit" id="saveMarketPriceBandButton">حفظ نطاق الحركة</button></div>
-            </form>
-            <div class="message" id="marketPriceBandMessage" role="status" aria-live="polite"></div>
           </section>
           <section class="subpanel" id="virtualCapitalPanel" style="margin:14px 0">
             <h3>رأس المال التشغيلي الافتراضي</h3>
@@ -655,8 +640,12 @@
       ? "سعر الإدارة: 1 دولار = " + Number(data.exchangeRate.rate).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}) + " ليرة"
       : "سعر الصرف غير محدد من الإدارة بعد.";
     $("exchangeRateView").textContent = rateText;
-    if (data.user.role === "admin" && data.exchangeRate?.rate > 0) $("exchangeRateInput").value = Number(data.exchangeRate.rate).toFixed(2);
-    $("exchangeRateInput").dataset.originalRate = String(data.exchangeRate.rate);
+    const approvedRate=Number(data.exchangeRate?.rate||0);
+    if (approvedRate>0) {
+      $("approvedRate").textContent="السعر المعتمد حالياً: "+approvedRate.toFixed(2)+" ليرة لكل دولار";
+      if(data.user.role==="admin")$("exchangeRateInput").value=approvedRate.toFixed(2);
+    } else $("approvedRate").textContent="السعر المعتمد حالياً: غير محدد";
+    $("exchangeRateInput").dataset.originalRate = String(data.exchangeRate?.rate||"");
     loadLedger();
     loadFinanceRequests();
     loadPaperMarket();
@@ -665,7 +654,7 @@
     connectMarketStream();
     if (data.user.role === "admin") {
       $("adminPanel").classList.remove("hidden");
-      loadAdminUsers(); loadAdminWallets(); loadAdminMarketInstruments(); loadAdminFinanceRequests(); loadMarketPriceBand(); loadVirtualCapital();
+      loadAdminUsers(); loadAdminWallets(); loadAdminMarketInstruments(); loadAdminFinanceRequests(); loadVirtualCapital();
     } else $("adminPanel").classList.add("hidden");
   };
   let pullStartY=0,pullStartX=0,pullTracking=false,pullReady=false,pullRefreshing=false,pullHoldTimer=null;
@@ -686,7 +675,7 @@
       const activePage=document.querySelector(".app-page.active")?.id;
       if(activePage==="page-wallet"){await loadLedger();await loadFinanceRequests();}
       if(activePage==="page-trading"){await loadPaperMarket();await loadPaperHistory();}
-      if(activePage==="page-admin"&&window.__syrIsAdmin){await loadAdminUsers();await loadAdminWallets();await loadAdminMarketInstruments();await loadAdminFinanceRequests();await loadPlatformReserve();await loadMarketPriceBand();}
+      if(activePage==="page-admin"&&window.__syrIsAdmin){await loadAdminUsers();await loadAdminWallets();await loadAdminMarketInstruments();await loadAdminFinanceRequests();await loadPlatformReserve();}
       refreshed=true;
     }catch(error){
       if(error?.status===401||/unauthorized|انتهت الجلسة/i.test(error?.message||"")){location.reload();return;}
@@ -1271,7 +1260,7 @@
     }catch(error){$("chartUpdated").textContent=error.message;}
     finally{tradingChartRefreshBusy=false;}
   };
-  document.querySelectorAll("[data-app-page]").forEach(button=>button.addEventListener("click",()=>{const page=button.dataset.appPage;document.querySelectorAll(".app-page").forEach(section=>section.classList.toggle("active",section.id==="page-"+page));document.querySelectorAll("[data-app-page]").forEach(item=>{if(item===button)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current");});$("accountPanel").classList.toggle("trading-fullscreen",page==="trading");if(page==="trading"){loadPaperMarket();loadPaperHistory();loadTradingChart();window.scrollTo({top:0,behavior:"instant"});}else if(page==="wallet"){loadLedger();loadFinanceRequests();}else if(page==="admin"&&window.__syrIsAdmin){loadAdminUsers();loadAdminWallets();loadAdminMarketInstruments();loadAdminFinanceRequests();loadPlatformReserve();loadMarketPriceBand();}}));
+  document.querySelectorAll("[data-app-page]").forEach(button=>button.addEventListener("click",()=>{const page=button.dataset.appPage;document.querySelectorAll(".app-page").forEach(section=>section.classList.toggle("active",section.id==="page-"+page));document.querySelectorAll("[data-app-page]").forEach(item=>{if(item===button)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current");});$("accountPanel").classList.toggle("trading-fullscreen",page==="trading");if(page==="trading"){loadPaperMarket();loadPaperHistory();loadTradingChart();window.scrollTo({top:0,behavior:"instant"});}else if(page==="wallet"){loadLedger();loadFinanceRequests();}else if(page==="admin"&&window.__syrIsAdmin){loadAdminUsers();loadAdminWallets();loadAdminMarketInstruments();loadAdminFinanceRequests();loadPlatformReserve();}}));
   const updateAdminDailyEvent=()=>{
     if(!window.__syrIsAdmin)return;
     const status=$("adminDailyEventStatus"),time=$("adminDailyEventTime"),countdown=$("adminDailyEventCountdown");
@@ -1335,34 +1324,6 @@
       $("virtualCapitalStatus").textContent="السقف الحالي: "+Number(data.capitalUsd).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار · افتراضي فقط · لم تتغير أرصدة الخزينة أو المستخدمين.";
       message($("virtualCapitalMessage"),"تم حفظ السقف التشغيلي الافتراضي فقط.","success");
     }catch(error){message($("virtualCapitalMessage"),error.message,"error");}
-    finally{button.disabled=false;}
-  });
-  const loadMarketPriceBand = async () => {
-    if(!window.__syrIsAdmin)return;
-    try{
-      const data=await api("/api/admin/market-price-band",{headers:{}});
-      $("marketPriceLower").value=Number(data.lowerPrice).toFixed(2);
-      $("marketPriceUpper").value=Number(data.upperPrice).toFixed(2);
-      $("marketPriceBandInfo").textContent=data.configured
-        ?"النطاق المعتمد حالياً: "+Number(data.lowerPrice).toFixed(2)+" إلى "+Number(data.upperPrice).toFixed(2)+" ليرة."
-        :"النطاق الافتراضي الحالي: "+Number(data.lowerPrice).toFixed(2)+" إلى "+Number(data.upperPrice).toFixed(2)+" ليرة. يمكنك تحديد نطاقك الخاص.";
-    }catch(error){message($("marketPriceBandMessage"),error.message,"error");}
-  };
-  $("marketPriceBandForm").addEventListener("submit",async event=>{
-    event.preventDefault();
-    const button=$("saveMarketPriceBandButton");
-    const lowerPrice=Number($("marketPriceLower").value),upperPrice=Number($("marketPriceUpper").value);
-    if(!Number.isFinite(lowerPrice)||!Number.isFinite(upperPrice)||lowerPrice<=0||upperPrice<=lowerPrice||
-      Math.abs(lowerPrice*100-Math.round(lowerPrice*100))>1e-8||Math.abs(upperPrice*100-Math.round(upperPrice*100))>1e-8){
-      message($("marketPriceBandMessage"),"تحقق من السعرين؛ يجب أن يكون الحد الأعلى أكبر من الأدنى، وبمنزلتين عشريتين كحد أقصى.","error");return;
-    }
-    button.disabled=true;message($("marketPriceBandMessage"),"جارٍ حفظ نطاق حركة السوق...");
-    try{
-      const result=await api("/api/admin/market-price-band",{method:"POST",body:JSON.stringify({lowerPrice,upperPrice})});
-      $("marketPriceBandInfo").textContent="النطاق المعتمد: "+Number(result.lowerPrice).toFixed(2)+" إلى "+Number(result.upperPrice).toFixed(2)+" ليرة. يبدأ تطبيقه مع أول تحديث لمحرك السوق.";
-      message($("marketPriceBandMessage"),"تم حفظ النطاق بنجاح. لن يتجاوز محرك الأسعار الحدين المحددين.","success");
-      await loadTradingChart();
-    }catch(error){message($("marketPriceBandMessage"),error.message,"error");}
     finally{button.disabled=false;}
   });
   const loadPlatformReserve = async () => {
@@ -1640,26 +1601,18 @@
     finally { button.disabled = false; }
   });
   $("saveRateButton").addEventListener("click", async () => {
-    const button = $("saveRateButton");
-    const rateInput = $("exchangeRateInput");
-    const originalRate = Number(rateInput.dataset.originalRate);
-    const rateValue = Number.isFinite(originalRate) && rateInput.value === originalRate.toFixed(2)
-      ? originalRate
-      : Number(rateInput.value);
-    button.disabled = true;
-    message($("rateMessage"), "جارٍ حفظ سعر الصرف...");
-    try {
-      const data = await api("/api/admin/exchange-rate", {
-        method: "POST",
-        body: JSON.stringify({ rate: rateValue, transitionMinutes: Number($("rateTransitionMinutes").value || 15) })
-      });
-      rateInput.dataset.originalRate = String(rateValue);
-      rateInput.value = rateValue.toFixed(2);
-      message($("rateMessage"), "تم اعتماد السعر الجديد، وسيصل إليه السوق تدريجياً خلال " + data.transitionMinutes + " دقيقة.", "success");
-      await loadPaperMarket();
-      await loadTradingChart();
-    } catch (error) { message($("rateMessage"), error.message, "error"); }
-    finally { button.disabled = false; }
+    const button=$("saveRateButton"),rateInput=$("exchangeRateInput"),rateValue=Number(rateInput.value);
+    if(!Number.isFinite(rateValue)||rateValue<=0){message($("rateMessage"),"أدخل سعر صرف صحيحاً أكبر من صفر.","error");return;}
+    button.disabled=true;message($("rateMessage"),"جارٍ اعتماد السعر مباشرة...");
+    try{
+      const data=await api("/api/admin/exchange-rate",{method:"POST",body:JSON.stringify({rate:rateValue})});
+      rateInput.value=Number(data.rate).toFixed(2);
+      rateInput.dataset.originalRate=String(data.rate);
+      $("approvedRate").textContent="السعر المعتمد حالياً: "+Number(data.rate).toFixed(2)+" ليرة لكل دولار";
+      message($("rateMessage"),"تم اعتماد السعر وتحديث السوق والشارت فوراً.","success");
+      await Promise.all([loadPaperMarket(),loadTradingChart(),loadPaperHistory()]);
+    }catch(error){message($("rateMessage"),error.message,"error");}
+    finally{button.disabled=false;}
   });
 
   $("paperOrderForm").addEventListener("submit", async event => {
