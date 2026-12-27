@@ -1,5 +1,5 @@
 import { marketQuote, tradeReserveLock } from "./reserve-risk.js";
-import { nextMarketPrice } from "./market-motion.js";
+
 import { summarizeOpenTradePnl } from "./trading-performance.js";
 export { MarketStream } from "./market-stream.js";
 
@@ -331,105 +331,27 @@ const bytesToBase64 = (bytes) => {
 };
 
 
-const MARKET_MAX_DEVIATION_MICRO = 500_000; // Fixed maximum deviation: +/-0.5 SYP around the admin reference.
-const MARKET_IMBALANCE_PRESSURE_BPS = 25; // Maximum directional pressure per scheduled tick at a fully one-sided book.
-
 const runScheduledMarketBots = async (db, env) => {
+  // USD/SYP is an admin-set fixed quote. Scheduled jobs must not randomize
+  // or gradually transition the price; they only process pending orders.
   await ensurePaperSchema(db);
   await ensurePlatformReserveSchema(db);
-  const result = await db.prepare(`SELECT b.instrument_id AS instrumentId,b.volatility_bps AS volatilityBps,
-    b.drift_bps AS driftBps,p.price_micro AS priceMicro,t.target_price_micro AS targetPriceMicro,
-    t.from_price_micro AS fromPriceMicro,t.transition_started_at AS transitionStartedAt,
-    t.transition_seconds AS transitionSeconds,band.lower_price_micro AS lowerPriceMicro,
-    band.upper_price_micro AS upperPriceMicro
-    FROM market_bots b JOIN market_prices p ON p.instrument_id=b.instrument_id
-    JOIN market_instruments i ON i.id=b.instrument_id
-    LEFT JOIN market_price_targets t ON t.instrument_id=b.instrument_id
-    LEFT JOIN market_price_bands band ON band.instrument_id=b.instrument_id
-    WHERE b.enabled=1 AND i.is_active=1 AND i.symbol='USD/SYP'`).all();
-  let changed=0;
-  const marketUpdates=[];
-  for (const bot of (result.results || [])) {
-    const previous=Number(bot.priceMicro),target=Number(bot.targetPriceMicro||0);
-    const started=Date.parse(String(bot.transitionStartedAt||""));
-    const durationMs=Number(bot.transitionSeconds||0)*1000;
-    const elapsed=Date.now()-started;
-    const transitioning=Number.isSafeInteger(target)&&target>0&&Number.isSafeInteger(Number(bot.fromPriceMicro))&&
-      Number(bot.fromPriceMicro)>0&&Number.isFinite(started)&&durationMs>=60000&&elapsed>=0&&elapsed<durationMs;
-    const fallbackReference=Number((await db.prepare("SELECT rate*1000000 AS price FROM exchange_rates WHERE base_symbol='USD' AND quote_symbol='SYP' LIMIT 1").first())?.price||previous);
-    let reference=target>0?target:fallbackReference;
-    if(transitioning){
-      const from=BigInt(bot.fromPriceMicro),to=BigInt(target);
-      reference=Number(from+(to-from)*BigInt(Math.max(0,elapsed))/BigInt(durationMs));
-    }
-
-    // Net open customer exposure is measured in SYP notional. A net-long book
-    // applies downward pressure; a net-short book applies upward pressure.
-    const positions=await db.prepare("SELECT direction,quantity_micro AS quantityMicro,liquidation_price_micro AS liquidationPriceMicro FROM paper_trades WHERE instrument_id=? AND status='open'").bind(bot.instrumentId).all();
-    let longNotional=0n,shortNotional=0n;
-    for(const position of (positions.results||[])){
-      const notional=BigInt(position.quantityMicro)*BigInt(previous)/1000000000000n;
-      if(position.direction==="long")longNotional+=notional;
-      else shortNotional+=notional;
-    }
-    const totalNotional=longNotional+shortNotional;
-    const netNotional=longNotional-shortNotional;
-    const imbalanceBps=totalNotional>0n?Number(netNotional*10000n/totalNotional):0;
-    const imbalancePressureBps=Math.round(-imbalanceBps*MARKET_IMBALANCE_PRESSURE_BPS/10000);
-
-    // Vary both direction and step size on every scheduled tick. The
-    // helper keeps movement inside the admin reference band without pinning
-    // ordinary updates to the +/-0.5 SYP edges.
-    const randomBytes=new Uint32Array(2);
-    crypto.getRandomValues(randomBytes);
-    const next=nextMarketPrice({
-      previous,
-      reference,
-      volatilityBps:Number(bot.volatilityBps),
-      driftBps:Number(bot.driftBps),
-      pressureBps:imbalancePressureBps,
-      ...(bot.lowerPriceMicro!==null&&bot.upperPriceMicro!==null
-        ? {lowerBound:Number(bot.lowerPriceMicro),upperBound:Number(bot.upperPriceMicro)}
-        : {}),
-      magnitudeSample:randomBytes[0]/4294967296,
-      directionSample:randomBytes[1]/4294967296
-    });
-    if(!Number.isSafeInteger(next)||next<=0||next===previous)continue;
-    const now=new Date().toISOString();
-    const batch=await db.batch([
-      db.prepare("UPDATE market_prices SET price_micro=?,updated_at=? WHERE instrument_id=? AND price_micro=? AND EXISTS (SELECT 1 FROM market_bots WHERE instrument_id=? AND enabled=1)").bind(next,now,bot.instrumentId,previous,bot.instrumentId),
-      db.prepare("INSERT INTO market_price_history (id,instrument_id,price_micro,source,created_at) SELECT ?,?,?,'bot',? WHERE changes()=1").bind(crypto.randomUUID(),bot.instrumentId,next,now),
-      db.prepare("UPDATE market_bots SET last_tick_at=? WHERE instrument_id=? AND enabled=1").bind(now,bot.instrumentId)
-    ]);
-    if(Number(batch[0]?.meta?.changes||0)>0){
-      changed++;
-      marketUpdates.push({instrumentId:bot.instrumentId,priceMicro:next,updatedAt:now});
-      // SYP price notifications are intentionally disabled; the live asset feed publishes gold, silver and BTC.
-    }
-  }
   await processPendingLimitOrders(db);
   await settleLiquidatedTrades(db);
-  for(const update of marketUpdates)await publishMarketPrice(env,update);
-  return {checked:(result.results||[]).length,changed};
+  return {checked:0,changed:0};
 };
 
 
 const getReserveReferenceBounds = async (db, targetOverride = null) => {
-  const row=await db.prepare("SELECT p.price_micro AS priceMicro,t.target_price_micro AS targetPriceMicro,t.from_price_micro AS fromPriceMicro,t.transition_started_at AS transitionStartedAt,t.transition_seconds AS transitionSeconds,b.lower_price_micro AS lowerPriceMicro,b.upper_price_micro AS upperPriceMicro FROM market_prices p LEFT JOIN market_price_targets t ON t.instrument_id=p.instrument_id LEFT JOIN market_price_bands b ON b.instrument_id=p.instrument_id WHERE p.instrument_id='syr-usd-syp'").first();
-  const bandLower=Number(row?.lowerPriceMicro),bandUpper=Number(row?.upperPriceMicro);
-  if(Number.isSafeInteger(bandLower)&&bandLower>0&&Number.isSafeInteger(bandUpper)&&bandUpper>bandLower)
-    return {minReference:bandLower,maxReference:bandUpper};
-  const fallback=Number(row?.priceMicro||(await db.prepare("SELECT CAST(ROUND(rate*1000000) AS INTEGER) AS price FROM exchange_rates WHERE base_symbol='USD' AND quote_symbol='SYP' LIMIT 1").first())?.price||0);
-  let current=Number(row?.targetPriceMicro||fallback);
-  const started=Date.parse(String(row?.transitionStartedAt||"")),duration=Number(row?.transitionSeconds||0)*1000,elapsed=Date.now()-started;
-  if(row?.fromPriceMicro&&row?.targetPriceMicro&&Number.isFinite(started)&&duration>=60000&&elapsed>=0&&elapsed<duration){
-    const from=BigInt(row.fromPriceMicro),to=BigInt(row.targetPriceMicro);
-    current=Number(from+(to-from)*BigInt(Math.max(0,elapsed))/BigInt(duration));
+  const row=await db.prepare("SELECT price_micro AS priceMicro FROM market_prices WHERE instrument_id='syr-usd-syp'").first();
+  const fallback=Number((await db.prepare("SELECT CAST(ROUND(rate*1000000) AS INTEGER) AS price FROM exchange_rates WHERE base_symbol='USD' AND quote_symbol='SYP' LIMIT 1").first())?.price||0);
+  const reference=targetOverride===null?Number(row?.priceMicro||fallback):Number(targetOverride);
+  if(!Number.isSafeInteger(reference)||reference<=0){
+    const open=await db.prepare("SELECT COUNT(*) AS count FROM paper_trades WHERE status='open'").first();
+    if(Number(open?.count||0)>0)throw new Error("تعذر تحديد السعر المرجعي لصفقات مفتوحة");
+    return {minReference:1,maxReference:1};
   }
-  const target=targetOverride===null?Number(row?.targetPriceMicro||current):Number(targetOverride);
-  const refs=[current,target].filter(value=>Number.isSafeInteger(value)&&value>0);
-  if(!refs.length){const open=await db.prepare("SELECT COUNT(*) AS count FROM paper_trades WHERE status='open'").first();if(Number(open?.count||0)>0)throw new Error("تعذر تحديد السعر المرجعي لصفقات مفتوحة");return {minReference:1,maxReference:1};}
-  return {minReference:Math.min(...refs),maxReference:Math.max(...refs)};
+  return {minReference:reference,maxReference:reference};
 };
 
 const reserveRequirements = async (db, bounds) => {
@@ -768,20 +690,8 @@ const walletApi = async (request, env, url) => {
     if (!Number.isSafeInteger(priceMicro)||priceMicro<=0) return json({ok:false,error:"دقة السعر غير مقبولة"},400);
     const exists=await env.DB.prepare("SELECT id,symbol FROM market_instruments WHERE id=? AND is_active=1").bind(instrumentId).first();
     if(!exists)return json({ok:false,error:"الأداة غير موجودة"},404);
-    if(exists.symbol==="USD/SYP"){
-      const band=await env.DB.prepare("SELECT lower_price_micro AS lowerPriceMicro,upper_price_micro AS upperPriceMicro FROM market_price_bands WHERE instrument_id=?").bind(instrumentId).first();
-      const hasBand=Number.isSafeInteger(Number(band?.lowerPriceMicro))&&Number(band?.lowerPriceMicro)>0&&Number.isSafeInteger(Number(band?.upperPriceMicro))&&Number(band.upperPriceMicro)>Number(band.lowerPriceMicro);
-      if(hasBand){
-        if(priceMicro<Number(band.lowerPriceMicro)||priceMicro>Number(band.upperPriceMicro))
-          return json({ok:false,error:"السعر اليدوي يجب أن يكون داخل الحدّين المحددين من الإدارة."},409);
-      }else{
-        const bounds=await getReserveReferenceBounds(env.DB);
-        const lower=BigInt(Math.max(1,Math.floor(bounds.minReference)))-BigInt(MARKET_MAX_DEVIATION_MICRO);
-        const upper=BigInt(Math.ceil(bounds.maxReference))+BigInt(MARKET_MAX_DEVIATION_MICRO);
-        if(BigInt(priceMicro)<(lower>0n?lower:1n)||BigInt(priceMicro)>upper)
-          return json({ok:false,error:"السعر اليدوي يجب أن يبقى ضمن نطاق ±0.5 ليرة من السعر المرجعي الذي حددته الإدارة."},409);
-      }
-    }
+    if(exists.symbol==="USD/SYP")
+      return json({ok:false,error:"استخدم بطاقة تحديد سعر الصرف لتعديل سعر الدولار مقابل الليرة."},409);
     const previousRow=await env.DB.prepare("SELECT price_micro AS priceMicro FROM market_prices WHERE instrument_id=?").bind(instrumentId).first();
     const previousPriceMicro=Number(previousRow?.priceMicro||0);
     const updatedAt=new Date().toISOString();
@@ -1033,32 +943,42 @@ const walletApi = async (request, env, url) => {
     if (!requireSameOrigin(request, url)) return json({ ok: false, error: "طلب غير موثوق" }, 403);
     let body;
     try { body = await readJson(request); } catch { return json({ ok: false, error: "بيانات الطلب غير صحيحة" }, 400); }
-    const rate = Number(body.rate);
-    if (!Number.isFinite(rate) || rate <= 0 || rate > 1000000000) {
-      return json({ ok: false, error: "سعر الصرف غير صحيح" }, 400);
-    }
-    const now=new Date().toISOString(),priceMicro=Math.round(rate*1000000);
-    const transitionMinutes=Number(body.transitionMinutes??15);
-    if(!Number.isSafeInteger(priceMicro)||priceMicro<=0)return json({ok:false,error:"سعر الصرف خارج النطاق المقبول"},400);
-    if(!Number.isInteger(transitionMinutes)||transitionMinutes<1||transitionMinutes>1440)
-      return json({ok:false,error:"مدة الوصول يجب أن تكون بين دقيقة و24 ساعة"},400);
+    const rate=Number(body.rate);
+    if(!Number.isFinite(rate)||rate<=0||rate>1000000000)
+      return json({ok:false,error:"سعر الصرف غير صحيح"},400);
+    const priceMicro=Math.round(rate*1000000),now=new Date().toISOString();
+    if(!Number.isSafeInteger(priceMicro)||priceMicro<=0)
+      return json({ok:false,error:"سعر الصرف خارج النطاق المقبول"},400);
     await ensureSypMarket(env.DB);
     const current=await env.DB.prepare("SELECT price_micro AS priceMicro FROM market_prices WHERE instrument_id='syr-usd-syp'").first();
-    const fromPriceMicro=Number(current?.priceMicro||priceMicro);
-    if(!Number.isSafeInteger(fromPriceMicro)||fromPriceMicro<=0)return json({ok:false,error:"تعذر قراءة السعر الحالي"},409);
-    await env.DB.prepare("INSERT OR IGNORE INTO market_prices(instrument_id,price_micro,updated_by,updated_at) VALUES('syr-usd-syp',?,?,?)").bind(fromPriceMicro,user.id,now).run();
-    const nextBounds=await getReserveReferenceBounds(env.DB,priceMicro),required=await reserveRequirements(env.DB,nextBounds);
+    const previousPriceMicro=Number(current?.priceMicro||priceMicro);
+    if(!Number.isSafeInteger(previousPriceMicro)||previousPriceMicro<=0)
+      return json({ok:false,error:"تعذر قراءة السعر الحالي"},409);
+    const required=await reserveRequirements(env.DB,{minReference:priceMicro,maxReference:priceMicro});
     const requiredSyp=Number(required.SYP),requiredUsd=Number(required.USD);
-    if(!Number.isSafeInteger(requiredSyp)||!Number.isSafeInteger(requiredUsd))return json({ok:false,error:"التغطية المطلوبة تتجاوز النطاق المحاسبي"},409);
+    if(!Number.isSafeInteger(requiredSyp)||!Number.isSafeInteger(requiredUsd))
+      return json({ok:false,error:"التغطية المطلوبة تتجاوز النطاق المحاسبي"},409);
     const changes=await env.DB.batch([
-      env.DB.prepare("UPDATE platform_reserve_balances SET required_minor=CASE asset_symbol WHEN 'SYP' THEN ? ELSE ? END,reserved_minor=CASE asset_symbol WHEN 'SYP' THEN ? ELSE ? END,updated_at=? WHERE asset_symbol IN ('SYP','USD') AND (SELECT COUNT(*) FROM platform_reserve_balances WHERE deficit_minor=0 AND ((asset_symbol='SYP' AND balance_minor>=?) OR (asset_symbol='USD' AND balance_minor>=?)))=2").bind(requiredSyp,requiredUsd,requiredSyp,requiredUsd,now,requiredSyp,requiredUsd),
-      env.DB.prepare("INSERT INTO market_price_targets(instrument_id,target_price_micro,from_price_micro,transition_started_at,transition_seconds,updated_by,updated_at) SELECT 'syr-usd-syp',?,?,?,?,?,? WHERE changes()=2 ON CONFLICT(instrument_id) DO UPDATE SET target_price_micro=excluded.target_price_micro,from_price_micro=excluded.from_price_micro,transition_started_at=excluded.transition_started_at,transition_seconds=excluded.transition_seconds,updated_by=excluded.updated_by,updated_at=excluded.updated_at").bind(priceMicro,fromPriceMicro,now,transitionMinutes*60,user.id,now),
-      env.DB.prepare("INSERT INTO market_bots(instrument_id,enabled,volatility_bps,drift_bps,updated_by,updated_at) SELECT 'syr-usd-syp',1,80,0,?,? WHERE changes()=1 ON CONFLICT(instrument_id) DO UPDATE SET enabled=1,updated_by=excluded.updated_by,updated_at=excluded.updated_at").bind(user.id,now),
-      env.DB.prepare("INSERT INTO exchange_rates(id,base_symbol,quote_symbol,rate,updated_by,updated_at) SELECT 'usd-syp','USD','SYP',?,?,? WHERE changes()=1 ON CONFLICT(base_symbol,quote_symbol) DO UPDATE SET rate=excluded.rate,updated_by=excluded.updated_by,updated_at=excluded.updated_at").bind(rate,user.id,now)
+      env.DB.prepare("UPDATE platform_reserve_balances SET required_minor=CASE asset_symbol WHEN 'SYP' THEN ? ELSE ? END,reserved_minor=CASE asset_symbol WHEN 'SYP' THEN ? ELSE ? END,updated_at=? WHERE asset_symbol IN ('SYP','USD') AND (SELECT COUNT(*) FROM platform_reserve_balances WHERE deficit_minor=0 AND ((asset_symbol='SYP' AND balance_minor>=?) OR (asset_symbol='USD' AND balance_minor>=?)))=2")
+        .bind(requiredSyp,requiredUsd,requiredSyp,requiredUsd,now,requiredSyp,requiredUsd),
+      env.DB.prepare("UPDATE market_prices SET price_micro=?,updated_by=?,updated_at=? WHERE instrument_id='syr-usd-syp' AND changes()=2")
+        .bind(priceMicro,user.id,now),
+      env.DB.prepare("INSERT INTO market_price_history(id,instrument_id,price_micro,source,created_at) SELECT ?,'syr-usd-syp',?,'manual',? WHERE changes()=1")
+        .bind(crypto.randomUUID(),priceMicro,now),
+      env.DB.prepare("INSERT INTO exchange_rates(id,base_symbol,quote_symbol,rate,updated_by,updated_at) SELECT 'usd-syp','USD','SYP',?,?,? WHERE changes()=1 ON CONFLICT(base_symbol,quote_symbol) DO UPDATE SET rate=excluded.rate,updated_by=excluded.updated_by,updated_at=excluded.updated_at")
+        .bind(rate,user.id,now),
+      env.DB.prepare("INSERT INTO market_price_targets(instrument_id,target_price_micro,from_price_micro,transition_started_at,transition_seconds,updated_by,updated_at) SELECT 'syr-usd-syp',?,?,?,60,?,? WHERE changes()=1 ON CONFLICT(instrument_id) DO UPDATE SET target_price_micro=excluded.target_price_micro,from_price_micro=excluded.from_price_micro,transition_started_at=excluded.transition_started_at,transition_seconds=60,updated_by=excluded.updated_by,updated_at=excluded.updated_at")
+        .bind(priceMicro,priceMicro,now,user.id,now),
+      env.DB.prepare("INSERT INTO market_bots(instrument_id,enabled,volatility_bps,drift_bps,updated_by,updated_at) SELECT 'syr-usd-syp',0,80,0,?,? WHERE changes()=1 ON CONFLICT(instrument_id) DO UPDATE SET enabled=0,updated_by=excluded.updated_by,updated_at=excluded.updated_at")
+        .bind(user.id,now)
     ]);
-    if(!changes?.[1]?.meta?.changes)return json({ok:false,error:"لا يمكن اعتماد السعر الجديد: الاحتياطي لا يغطي الأرباح القصوى المحتملة للصفقات المفتوحة ضمن نطاق ±0.5 ليرة. موّل الاحتياطي أولاً."},409);
-    const bot=await env.DB.prepare("SELECT enabled FROM market_bots WHERE instrument_id='syr-usd-syp'").first();
-    return json({ok:true,targetRate:rate,fromPrice:Number(fromPriceMicro)/1000000,transitionMinutes,botEnabled:true});
+    if(!changes?.[1]?.meta?.changes)
+      return json({ok:false,error:"تعذر اعتماد السعر: الاحتياطي الحالي لا يغطي متطلبات الصفقات المفتوحة عند السعر الجديد."},409);
+    const update={instrumentId:"syr-usd-syp",priceMicro,updatedAt:now};
+    await publishMarketPrice(env,update);
+    if(previousPriceMicro!==priceMicro)
+      await notifyTelegramPriceChange(env,previousPriceMicro,priceMicro).catch(error=>console.error("SYR_TRADER_TELEGRAM_STATE_ERROR",error instanceof Error?error.message:String(error)));
+    return json({ok:true,rate,priceMicro,updatedAt:now,appliedImmediately:true,botEnabled:false});
   }
 
   if (url.pathname === "/api/wallet/member-code" && request.method === "GET") {
