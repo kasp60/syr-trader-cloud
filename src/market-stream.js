@@ -214,6 +214,38 @@ export class MarketStream extends DurableObject{
     if(different){this.broadcast({instrumentId,...quote});this.telegramDirty=true;this.stateDirty=true;}
     if(this.stateDirty)this.feedState.quotes=Object.fromEntries(this.latestQuotes);
   }
+  async refreshBybitRest(){
+    await this.loadQuoteCache();
+    const response=await fetch("https://api.bybit.com/v5/market/tickers?category=spot&symbol=BTCUSDT",{
+      headers:{accept:"application/json"},signal:AbortSignal.timeout(10000)
+    });
+    if(!response.ok)throw new Error("Bybit REST HTTP "+response.status);
+    const payload=await response.json();
+    if(Number(payload?.retCode)!==0)throw new Error("Bybit REST error "+String(payload?.retCode)+": "+String(payload?.retMsg||"unknown"));
+    const row=Array.isArray(payload?.result?.list)?payload.result.list[0]:null;
+    const quote=normalizeBybitTicker({ts:payload.time,topic:"tickers.BTCUSDT",data:row});
+    if(!quote)throw new Error("Bybit REST returned an invalid or stale BTCUSDT quote");
+    const instrumentId="btc-usd",previous=this.latestQuotes.get(instrumentId);
+    if(!isPlausibleQuoteMove(previous?.midMicro,quote.midMicro))
+      throw new Error("Bybit REST BTC quote rejected by market-move safety guard");
+    const different=!previous||previous.bidMicro!==quote.bidMicro||previous.askMicro!==quote.askMicro||previous.midMicro!==quote.midMicro;
+    this.latestQuotes.set(instrumentId,quote);
+    this.feedState.quotes=Object.fromEntries(this.latestQuotes);
+    await this.persistQuote(instrumentId,quote,Date.now());
+    this.stateDirty=true;
+    if(different){this.broadcast({instrumentId,...quote});this.telegramDirty=true;}
+    return {ok:true,instrumentId,source:quote.source,priceMicro:quote.midMicro,providerTimestamp:quote.providerTimestamp,changed:different};
+  }
+  async cronRefreshAndFlush(){
+    const refresh=await this.refreshBybitRest();
+    const telegram=await this.flushTelegram(true);
+    if(this.stateDirty&&this.feedState){
+      this.feedState.savedAt=Date.now();
+      await this.ctx.storage.put("marketFeedState",this.feedState);
+      this.lastStateSavedAt=this.feedState.savedAt;this.stateDirty=false;this.forceStateSave=false;
+    }
+    return {ok:telegram.ok,refresh,telegram};
+  }
   async pollProvider(){
     if(this.pollInFlight)return;this.pollInFlight=true;
     try{
@@ -303,6 +335,17 @@ export class MarketStream extends DurableObject{
       await this.loadQuoteCache();
       const result=await this.flushTelegram(true,true);
       return Response.json(result,{status:result.ok?200:502});
+    }
+    // Minute Cron: refresh BTC directly from Bybit REST before publishing Telegram.
+    if(url.pathname==="/cron-refresh"&&request.method==="POST"){
+      try{
+        const result=await this.cronRefreshAndFlush();
+        return Response.json(result,{status:result.ok?200:502});
+      }catch(error){
+        const detail=error instanceof Error?error.message:String(error);
+        console.error("LIRTAK_BYBIT_CRON_REFRESH_ERROR",detail);
+        return Response.json({ok:false,error:detail},{status:502});
+      }
     }
     // Minute-cron fallback: Telegram delivery must not depend only on DO alarm cadence.
     if(url.pathname==="/telegram-flush"&&request.method==="POST"){
