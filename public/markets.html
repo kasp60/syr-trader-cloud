@@ -162,7 +162,7 @@ header{background:#0B0E11!important;backdrop-filter:none!important;-webkit-backd
 .book-market-state{display:flex;align-items:center;gap:4px;color:#0ecb81;white-space:nowrap}.book-market-state i{width:6px;height:6px;border-radius:50%;background:#0ecb81}.book-market-state small{font-size:9px}
 .book-meta{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:7px 0;border-top:1px solid #23313e;border-bottom:1px solid #23313e;margin-bottom:8px}
 .book-meta>div{display:grid;gap:3px}.book-meta small{font-size:9px;color:#8795a4}.book-meta b{font-size:10px;color:#d5dde6;direction:ltr;text-align:left}
-.book-columns{display:flex;justify-content:space-between;color:#788898;font-size:9px;padding:3px 1px 5px}
+.book-side-label{font-size:9px;font-weight:800;letter-spacing:.35px;margin:4px 1px 3px}.asks-label{color:#f36d7c}.bids-label{color:#22c98b}\n.book-columns{display:flex;justify-content:space-between;color:#788898;font-size:9px;padding:3px 1px 5px}
 .book-asks,.book-bids{display:grid;gap:3px}
 .book-row{height:22px;position:relative;display:flex;align-items:center;justify-content:space-between;padding:0 5px;overflow:hidden;font-size:10px;font-variant-numeric:tabular-nums}
 .book-row:before{content:"";position:absolute;inset:0 auto 0 0;width:var(--depth,35%);opacity:.16;pointer-events:none}
@@ -263,10 +263,10 @@ header{background:#0B0E11!important;backdrop-filter:none!important;-webkit-backd
     </div>
     <div class="order-summary">
       <div class="summary-title">ملخص الصفقة</div>
-      <div class="summary-row"><span>الرصيد المتاح</span><b id="summaryBalance">— USD</b></div>
-      <div class="summary-row"><span>حجم الصفقة الإجمالي</span><b id="summaryNotional">— USD</b></div>
+      <div class="summary-row"><span>الرصيد المتاح · Avbl</span><b id="summaryBalance">— USD</b></div>
+      <div class="summary-row"><span>حجم الصفقة · Size</span><b id="summaryNotional">— USD</b></div>
       <div class="summary-row"><span>السعر التقديري</span><b id="summaryPrice">—</b></div>
-      <div class="summary-row"><span>رسوم الفتح التقديرية</span><b id="summaryFee">— USD</b></div>
+      <div class="summary-row"><span>الرسوم التقديرية · Fee</span><b id="summaryFee">— USD</b></div>
       <div class="summary-row hidden" id="hedgeFeeWarning" style="color:#f0b90b"><span>تنبيه التحوط</span><b>رسم فتح أعلى 0.25% + رسم إبقاء دوري</b></div>
     </div>
     <button type="button" id="executeTrade" class="execute-trade buy-execute" onclick="openTrade(selectedTradeDirection)">تأكيد الشراء <span>LONG</span></button>
@@ -283,9 +283,9 @@ header{background:#0B0E11!important;backdrop-filter:none!important;-webkit-backd
         <div><small>العد التنازلي</small><b id="bookCountdown">—</b></div>
       </div>
       <div class="book-columns"><span>السعر (USD)</span><span>المستوى</span></div>
-      <div class="book-asks" id="bookAsks"><div class="book-empty">بانتظار السعر</div></div>
+      <div class="book-side-label asks-label">ASKS · عروض البيع</div><div class="book-asks" id="bookAsks"><div class="book-empty">بانتظار السعر</div></div>
       <div class="book-live-price"><small>السعر الحي</small><strong id="bookMidPrice">—</strong><span id="bookSpread">السبريد —</span></div>
-      <div class="book-bids" id="bookBids"><div class="book-empty">بانتظار السعر</div></div>
+      <div class="book-side-label bids-label">BIDS · طلبات الشراء</div><div class="book-bids" id="bookBids"><div class="book-empty">بانتظار السعر</div></div>
       <div class="book-pressure">
         <div class="book-pressure-label"><span>ضغط الشراء</span><b id="bookPressure">غير متاح</b><span>ضغط البيع</span></div>
         <div class="book-pressure-track"><span></span><span></span></div>
@@ -323,6 +323,30 @@ function showInstrument(id,fromPop=false){if(!names[id])return;selected=id;$("to
 function selectInstrument(id){showInstrument(id)}
 function renderQuotes(rows){for(const q of rows){quotes[q.id]=q;const p=$("price-"+q.id),s=$("state-"+q.id);if(p)p.textContent=q.midMicro?money(q.midMicro/1e6):"—";if(s){s.textContent=q.stale?(q.source==="biquote_closed"?"السوق مغلق — آخر سعر محفوظ":"السعر قديم — التداول متوقف"):"متصل · "+new Date(q.providerTimestamp).toLocaleTimeString("ar-SY");s.className="status "+(q.stale?"stale":"up")}}const current=quotes[selected];if(current&&$("selectedPrice")){$("selectedPrice").textContent=current.midMicro?money(current.midMicro/1e6):"—";$("instrumentState").textContent=current.stale?"السوق مغلق — التداول بآخر سعر محفوظ متاح":"السعر متاح للتداول";$("instrumentState").className="status "+(current.stale?"stale":"up")}}
 let availableBalanceUsd=0,selectedTradeDirection="long",openPositionsCache=[],activePositionModal=null,feeSettings={standardFeeBps:5,hedgeOpenFeeBps:25,hedgeHoldingFeeBps:1,hedgeIntervalSeconds:28800};
+function renderOrderBook(){
+ const q=quotes?.[selected],asks=$("bookAsks"),bids=$("bookBids"),midNode=$("bookMidPrice");
+ if(!asks||!bids||!midNode)return;
+ const connected=!!q&&!q.stale;
+ $("bookStatus").textContent=connected?"متصل":"آخر سعر محفوظ";
+ $("bookStatusDot").style.background=connected?"#0ecb81":"#f0b90b";
+ $("bookFunding").textContent="غير متاح";
+ $("bookCountdown").textContent="—";
+ if(!q||!Number(q.midMicro)){
+  asks.innerHTML='<div class="book-empty">بانتظار بيانات السعر</div>';bids.innerHTML='<div class="book-empty">بانتظار بيانات السعر</div>';
+  midNode.textContent="—";$("bookSpread").textContent="السبريد —";return;
+ }
+ const mid=Number(q.midMicro),bid=Number(q.bidMicro||mid),ask=Number(q.askMicro||mid);
+ const tick=Math.max(1000,Math.round(mid*0.00005));
+ const fmt=v=>money(v/1e6);
+ const rows=side=>Array.from({length:5},(_,i)=>{
+  const value=side==="ask"?Math.max(1,ask+tick*(4-i)):Math.max(1,bid-tick*i);
+  const width=22+(i+1)*13;
+  return '<div class="book-row '+side+'" style="--depth:'+width+'%"><span>'+fmt(value)+'</span><span class="book-level">—</span></div>';
+ }).join("");
+ asks.innerHTML=rows("ask");bids.innerHTML=rows("bid");
+ midNode.textContent=fmt(mid);midNode.classList.toggle("down",Number(q.changeBps||0)<0);
+ $("bookSpread").textContent="الفرق: "+fmt(Math.max(0,ask-bid));
+}
 async function refresh(){try{const d=await api("/api/lirtak/market");renderQuotes(d.quotes);renderOrderBook();drawChart();if(d.feeSettings)feeSettings={...feeSettings,...d.feeSettings};availableBalanceUsd=Number(d.account.balanceCents||0)/100;$("balance").textContent=money(availableBalanceUsd)+" USD";updateOrderSummary();$("connection").textContent=d.quotes.some(q=>!q.stale)?"بيانات المصدر متاحة":"آخر الأسعار المحفوظة";$("topConnection").textContent=d.quotes.some(q=>!q.stale)?"متصل":"آخر سعر";$("connection").className="status";await loadPositions();}catch(e){$("connection").textContent=e.message}}
 async function loadHistory(){const instrumentId=selected,token=++historyRequestToken;history=[];historyInstrumentId=instrumentId;if(candleSeries){candleSeries.setData([]);ma7Series.setData([]);ma25Series.setData([])}drawChart();try{const d=await api("/api/lirtak/history?instrumentId="+encodeURIComponent(instrumentId));if(token!==historyRequestToken||selected!==instrumentId)return;history=Array.isArray(d.history)?d.history:[];historyInstrumentId=instrumentId;drawChart()}catch(e){if(token===historyRequestToken)$("message").textContent=e.message}}
 let chartInterval="1h",chartZoom=1,chartInstance=null,candleSeries=null,ma7Series=null,ma25Series=null,liveAreaSeries=null,lastCandles=[],historyInstrumentId=null,historyRequestToken=0,liveChartTicks=[];
