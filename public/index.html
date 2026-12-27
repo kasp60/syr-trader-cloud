@@ -1306,7 +1306,52 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     document.querySelectorAll("[data-admin-tab]").forEach(item=>{const active=item===button;item.classList.toggle("active",active);item.setAttribute("aria-selected",String(active));});
     document.querySelectorAll("[data-admin-panel]").forEach(panel=>{const active=panel.dataset.adminPanel===selected;panel.classList.toggle("active",active);panel.hidden=!active;});
   }));
-  document.querySelectorAll("[data-app-page]").forEach(button=>button.addEventListener("click",()=>{const page=button.dataset.appPage;document.querySelectorAll(".app-page").forEach(section=>section.classList.toggle("active",section.id==="page-"+page));document.querySelectorAll("[data-app-page]").forEach(item=>{if(item===button)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current");});$("accountPanel").classList.toggle("trading-fullscreen",page==="trading");document.body.classList.toggle("trading-mode",page==="trading");if(page==="trading"){loadPaperMarket();loadPaperHistory();loadTradingChart();window.scrollTo({top:0,behavior:"instant"});}else if(page==="wallet"){loadLedger();loadFinanceRequests();}else if(page==="admin"&&window.__syrIsAdmin){loadAdminUsers();loadAdminWallets();loadAdminMarketInstruments();loadAdminFinanceRequests();loadPlatformReserve();}}));
+  let activeAppPage="dashboard";
+  const marketsFrame=$("lirtakLiveMarketsFrame");
+  const appNavState=(page,marketView="markets",instrumentId=null,guard=false)=>({lirtakNav:{page,marketView,instrumentId,guard}});
+  const sendMarketsRestore=(state)=>{if(!marketsFrame?.contentWindow)return;marketsFrame.contentWindow.postMessage({type:"lirtak-nav-restore",view:state?.marketView==="instrument"?"instrument":"markets",instrumentId:state?.instrumentId||null},location.origin);};
+  const applyAppPage=(page,marketState=null)=>{
+    if(!document.querySelector('[data-app-page="'+page+'"]'))page="dashboard";
+    activeAppPage=page;
+    document.querySelectorAll(".app-page").forEach(section=>section.classList.toggle("active",section.id==="page-"+page));
+    document.querySelectorAll("[data-app-page]").forEach(item=>{if(item.dataset.appPage===page)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current");});
+    $("accountPanel").classList.toggle("trading-fullscreen",page==="trading");
+    document.body.classList.toggle("trading-mode",page==="trading");
+    if(page==="trading"){loadPaperMarket();loadPaperHistory();loadTradingChart();window.scrollTo({top:0,behavior:"instant"});if(marketState)sendMarketsRestore(marketState);}
+    else if(page==="wallet"){loadLedger();loadFinanceRequests();}
+    else if(page==="admin"&&window.__syrIsAdmin){loadAdminUsers();loadAdminWallets();loadAdminMarketInstruments();loadAdminFinanceRequests();loadPlatformReserve();}
+  };
+  document.querySelectorAll("[data-app-page]").forEach(button=>button.addEventListener("click",()=>{
+    const page=button.dataset.appPage;
+    if(page===activeAppPage)return;
+    const state=appNavState(page,"markets",null,false);
+    history.pushState(state,"",location.href);
+    applyAppPage(page,state.lirtakNav);
+  }));
+  history.replaceState(appNavState("dashboard","home",null,false),"",location.href);
+  history.pushState(appNavState("dashboard","home",null,true),"",location.href);
+  window.addEventListener("popstate",event=>{
+    const previousPage=activeAppPage;
+    const nav=event.state?.lirtakNav||{page:"dashboard",marketView:"home",instrumentId:null,guard:false};
+    if(previousPage==="dashboard"&&nav.page==="dashboard"&&!nav.guard){
+      const leave=window.confirm("هل تريد الخروج من التطبيق؟");
+      if(!leave){history.pushState(appNavState("dashboard","home",null,true),"",location.href);return;}
+    }
+    applyAppPage(nav.page,nav);
+  });
+  window.addEventListener("message",event=>{
+    if(event.origin!==location.origin||event.source!==marketsFrame?.contentWindow)return;
+    const data=event.data||{};
+    if(data.type==="lirtak-nav-back"){history.back();return;}
+    if(data.type==="lirtak-market-view"&&activeAppPage==="trading"){
+      const current=history.state?.lirtakNav||{page:"trading",marketView:"markets"};
+      if(current.marketView==="instrument"&&data.view==="markets"){history.back();return;}
+      if(data.view==="instrument"&&data.instrumentId&&current.instrumentId!==data.instrumentId){
+        history.pushState(appNavState("trading","instrument",data.instrumentId,false),"",location.href);
+      }
+    }
+  });
+  marketsFrame?.addEventListener("load",()=>{if(activeAppPage==="trading")sendMarketsRestore(history.state?.lirtakNav);});
   $("quickDeposit")?.addEventListener("click",()=>{document.querySelector('[data-app-page="wallet"]').click();$("depositAmount")?.focus();});
   $("quickWithdraw")?.addEventListener("click",()=>{document.querySelector('[data-app-page="wallet"]').click();$("withdrawAmount")?.focus();});
   $("quickTrade")?.addEventListener("click",()=>document.querySelector('[data-app-page="trading"]').click());
