@@ -582,7 +582,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
         <section id="page-wallet" class="app-page">
           <section class="subpanel">
             <h3>تحويل الليرة</h3>
-            <div class="notice" style="margin:12px 0"><a href="https://t.me/Lirtak963" target="_blank" rel="noopener noreferrer">@Lirtak963 · الدعم</a></div>
+            <div class="notice" style="margin:12px 0"><a id="walletSupportLink" href="https://t.me/Lirtak963" target="_blank" rel="noopener">الدعم · @Lirtak963</a></div>
             <div class="wallet-qr-actions">
               <button type="button" class="primary" id="openReceiveQr">استلام ليرة · QR</button>
               <button type="button" id="openSendQr">إرسال ليرة · مسح QR</button>
@@ -620,7 +620,6 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
               <div class="form-actions"><button class="primary" type="submit">إرسال طلب الإيداع</button></div>
             </form>
             <div id="depositMessage" class="message" role="status"></div>
-            <a id="depositSupportLink" class="support-transfer-button" href="https://t.me/Lirtak963" target="_blank" rel="noopener noreferrer">تواصل مع الدعم لإتمام التحويل (@Lirtak963)</a>
             <div class="divider"></div>
             <h3 style="margin-top:22px">طلب سحب</h3>
             <form id="withdrawForm">
@@ -629,7 +628,6 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
               <div class="form-actions"><button type="submit">إرسال طلب السحب</button></div>
             </form>
             <div id="withdrawMessage" class="message" role="status"></div>
-            <a id="withdrawSupportLink" class="support-transfer-button" href="https://t.me/Lirtak963" target="_blank" rel="noopener noreferrer">تواصل مع الدعم لإتمام التحويل (@Lirtak963)</a>
             <div class="divider"></div>
           </section>
           <section class="subpanel"><h3>طلبات الإيداع والسحب والتحويلات</h3><div id="financeRequestList" class="muted">جارٍ تحميل السجل...</div></section>
@@ -785,11 +783,16 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     return "https://t.me/Lirtak963?text=" + encodeURIComponent(text);
   };
   const refreshSupportTransferLinks = () => {
-    const deposit = $("depositSupportLink"), withdrawal = $("withdrawSupportLink");
+    const walletSupport = $("walletSupportLink");
     const depositAmount = $("depositAmount")?.value || lastDepositSupportAmount;
     const withdrawalAmount = $("withdrawAmount")?.value || lastWithdrawSupportAmount;
-    if (deposit) deposit.href = supportTransferUrl(depositAmount, "USD");
-    if (withdrawal) withdrawal.href = supportTransferUrl(withdrawalAmount, "ليرة سورية");
+    if (walletSupport) {
+      const hasDepositAmount = depositAmount !== "" && Number.isFinite(Number(depositAmount)) && Number(depositAmount) > 0;
+      const hasWithdrawalAmount = withdrawalAmount !== "" && Number.isFinite(Number(withdrawalAmount)) && Number(withdrawalAmount) > 0;
+      walletSupport.href = hasDepositAmount
+        ? supportTransferUrl(depositAmount, "USD")
+        : supportTransferUrl(hasWithdrawalAmount ? withdrawalAmount : "", "ليرة سورية");
+    }
   };
   const message = (target, text, kind = "") => {
     target.textContent = text;
