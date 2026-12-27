@@ -287,7 +287,6 @@ async function savePositionModal(){
    await api("/api/lirtak/position-leverage",{method:"POST",body:JSON.stringify({tradeId:activePositionModal.id,leverage:Number($("positionLeverage").value)})});
   }else{
    const tp=$("positionTakeProfit").value,sl=$("positionStopLoss").value;
-   if(!tp&&!sl)throw new Error("أدخل TP أو SL واحداً على الأقل");
    await api("/api/lirtak/position-tpsl",{method:"POST",body:JSON.stringify({tradeId:activePositionModal.id,takeProfit:tp||null,stopLoss:sl||null})});
   }
   closePositionModal();await loadPositions();
