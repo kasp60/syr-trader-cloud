@@ -305,10 +305,11 @@ export async function handleLiveMarketRequest(request,env,url) {
     const prior=await env.DB.prepare("SELECT id FROM demo_trades WHERE user_id=? AND idempotency_key=?").bind(user.id,key).first();
     if(prior) return json({ok:false,error:"تم استلام هذا الأمر مسبقاً"},409);
     const quote=await getQuote(env.DB,instrumentId);
-    const quoteMid=Number(quote?.midMicro),quoteAge=Number(quote?.ageSeconds);
-    if(!quote||!Number.isSafeInteger(quoteMid)||quoteMid<=0||
-      (quote.source!=="biquote_closed"&&(!Number.isFinite(quoteAge)||quoteAge<0||quoteAge>300)))
-      return json({ok:false,error:"السعر غير متاح أو قديم؛ لم تُفتح الصفقة"},409);
+    // Execute using the latest persisted quote even when its provider timestamp is old.
+    // Never reject solely because of quote age; require a complete, positive quote.
+    const quoteMid=Number(quote?.midMicro);
+    if(!quote||!Number.isSafeInteger(quoteMid)||quoteMid<=0)
+      return json({ok:false,error:"لا يوجد سعر محفوظ صالح لهذه الأداة؛ لم تُفتح الصفقة"},409);
     const price=direction==="long"?Number(quote.askMicro):Number(quote.bidMicro);
     if(!Number.isSafeInteger(price)||price<=0)
       return json({ok:false,error:"سعر العرض أو الطلب غير صالح؛ لم تُفتح الصفقة"},409);
