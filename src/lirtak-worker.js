@@ -13,7 +13,7 @@ export default {
       try { return await handleLirtakVirtualCapital(request, env, url); }
       catch (error) {
         console.error("LIRTAK_VIRTUAL_CAPITAL_ERROR", error instanceof Error ? error.message : String(error));
-        return new Response(JSON.stringify({ok:false,error:"تعذر تحديث رأس المال الافتراضي"}),{status:500,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
+        return new Response(JSON.stringify({ok:false,error:"تعذر تحديث رأس المال التشغيلي"}),{status:500,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
       }
     }
     if (url.pathname === "/api/lirtak/treasury-status") {
