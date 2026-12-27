@@ -31,6 +31,16 @@ const publish = async (env,id,mid,at) => {
   await stub.fetch("https://market-stream.internal/publish",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({instrumentId:id,priceMicro:mid,updatedAt:at})});
 };
 
+// Biquote /api/latest may return an object keyed by provider symbol rather than an array.
+export function normalizeProviderTicks(payload) {
+  const source = payload?.items ?? payload?.ticks ?? payload?.data ?? payload;
+  if (Array.isArray(source)) return source.filter(t => t && typeof t === "object");
+  if (!source || typeof source !== "object") return [];
+  return Object.entries(source)
+    .filter(([, value]) => value && typeof value === "object" && !Array.isArray(value))
+    .map(([key, value]) => ({ ...value, symbol: value.symbol ?? key }));
+}
+
 export async function refreshLiveQuotes(env) {
   if(!env.DB) throw new Error("D1 binding missing");
   const url = new URL(PROVIDER + "/api/latest");
@@ -38,7 +48,7 @@ export async function refreshLiveQuotes(env) {
   const response = await fetch(url,{headers:{"accept":"application/json"},signal:AbortSignal.timeout(12000)});
   if(!response.ok) throw new Error("Biquote HTTP "+response.status);
   const payload = await response.json();
-  const ticks = Array.isArray(payload) ? payload : (payload.items || payload.ticks || payload.data || (payload && typeof payload === "object" ? Object.values(payload) : []));
+  const ticks = normalizeProviderTicks(payload);
   const bySymbol = new Map(ticks.map(t=>[String(t.symbol||"").toUpperCase(),t]));
   let updated=0;
   for(const symbol of SYMBOLS) {
@@ -70,13 +80,15 @@ export async function refreshLiveQuotes(env) {
 export async function handleLiveMarketRequest(request,env,url) {
   if(!url.pathname.startsWith("/api/lirtak/")) return null;
   if(!env.DB) return json({ok:false,error:"Database unavailable"},503);
+
+  // Authenticate before opening the socket; otherwise anyone could subscribe to account market traffic.
+  const user=await currentUser(request,env.DB);
+  if(!user||user.status!=="active") return json({ok:false,error:"سجّل الدخول أولاً"},401);
   if(url.pathname==="/api/lirtak/stream" && request.headers.get("Upgrade")?.toLowerCase()==="websocket") {
     if(!env.MARKET_STREAM) return json({ok:false,error:"Live stream unavailable"},503);
     const stub=env.MARKET_STREAM.get(env.MARKET_STREAM.idFromName("market"));
     return stub.fetch("https://market-stream.internal/socket",{headers:request.headers});
   }
-  const user=await currentUser(request,env.DB);
-  if(!user||user.status!=="active") return json({ok:false,error:"سجّل الدخول أولاً"},401);
   await ensureAccount(env.DB,user.id);
   if(url.pathname==="/api/lirtak/market" && request.method==="GET") {
     const rows=await env.DB.prepare(`SELECT i.id,i.symbol,i.name,q.bid_micro AS bidMicro,q.ask_micro AS askMicro,q.mid_micro AS midMicro,
@@ -119,16 +131,24 @@ export async function handleLiveMarketRequest(request,env,url) {
     const price=direction==="long"?Number(quote.askMicro):Number(quote.bidMicro);
     const marginCents=Math.round(margin*100),notionalCents=marginCents*leverage;
     if(!Number.isSafeInteger(notionalCents)||notionalCents<=0) return json({ok:false,error:"قيمة الصفقة خارج النطاق"},400);
-    const quantityMicro=Math.max(1,Math.round(notionalCents*1e10/price));
-    if(!Number.isSafeInteger(quantityMicro)) return json({ok:false,error:"حجم الصفقة خارج النطاق"},400);
+    const quantityBig=(BigInt(notionalCents)*10000000000n)/BigInt(price);
+    if(quantityBig<=0n||quantityBig>BigInt(Number.MAX_SAFE_INTEGER)) return json({ok:false,error:"حجم الصفقة خارج النطاق"},400);
+    const quantityMicro=Number(quantityBig);
     const id=crypto.randomUUID(),now=new Date().toISOString();
-    const result=await env.DB.batch([
-      env.DB.prepare("UPDATE demo_accounts SET balance_cents=balance_cents-?,updated_at=? WHERE user_id=? AND balance_cents>=?").bind(marginCents,now,user.id,marginCents),
-      env.DB.prepare(`INSERT INTO demo_trades(id,user_id,instrument_id,direction,margin_cents,leverage,quantity_micro,entry_price_micro,status,opened_at,idempotency_key)
-        SELECT ?,?,?,?,?,?,?,?,'open',?,? WHERE changes()=1`).bind(id,user.id,instrumentId,direction,marginCents,leverage,quantityMicro,price,now,key),
-      env.DB.prepare("INSERT INTO demo_ledger(id,user_id,trade_id,event_type,amount_cents,balance_after_cents,created_at) SELECT ?,?,?,'open',?,balance_cents,? FROM demo_accounts WHERE user_id=? AND changes()=1")
-        .bind(crypto.randomUUID(),user.id,id,-marginCents,now,user.id)
-    ]);
+    let result;
+    try {
+      result=await env.DB.batch([
+        env.DB.prepare("UPDATE demo_accounts SET balance_cents=balance_cents-?,updated_at=? WHERE user_id=? AND balance_cents>=?").bind(marginCents,now,user.id,marginCents),
+        env.DB.prepare(`INSERT INTO demo_trades(id,user_id,instrument_id,direction,margin_cents,leverage,quantity_micro,entry_price_micro,status,opened_at,idempotency_key)
+          SELECT ?,?,?,?,?,?,?,?,'open',?,? WHERE changes()=1`).bind(id,user.id,instrumentId,direction,marginCents,leverage,quantityMicro,price,now,key),
+        env.DB.prepare("INSERT INTO demo_ledger(id,user_id,trade_id,event_type,amount_cents,balance_after_cents,created_at) SELECT ?,?,?,'open',?,balance_cents,? FROM demo_accounts WHERE user_id=? AND changes()=1")
+          .bind(crypto.randomUUID(),user.id,id,-marginCents,now,user.id)
+      ]);
+    } catch(error) {
+      const duplicate=await env.DB.prepare("SELECT id FROM demo_trades WHERE user_id=? AND idempotency_key=?").bind(user.id,key).first();
+      if(duplicate) return json({ok:false,error:"تم استلام هذا الأمر مسبقاً"},409);
+      throw error;
+    }
     if(!result?.[0]?.meta?.changes||!result?.[1]?.meta?.changes) return json({ok:false,error:"رصيد التداول التجريبي غير كافٍ"},409);
     return json({ok:true,tradeId:id,entryPriceMicro:price,marginCents,leverage,quantityMicro});
   }
@@ -143,8 +163,9 @@ export async function handleLiveMarketRequest(request,env,url) {
     if(!quote||Number(quote.ageSeconds)>300) return json({ok:false,error:"السعر غير متاح أو قديم؛ لم تغلق الصفقة"},409);
     const exit=trade.direction==="long"?Number(quote.bidMicro):Number(quote.askMicro);
     const move=trade.direction==="long"?exit-Number(trade.entry_price_micro):Number(trade.entry_price_micro)-exit;
-    const raw=Math.trunc(Number(trade.margin_cents)*Number(trade.leverage)*move/Number(trade.entry_price_micro));
-    const pnl=Math.max(-Number(trade.margin_cents),Math.min(9007199254740991-Number(trade.margin_cents),raw));
+    const raw=(BigInt(trade.margin_cents)*BigInt(trade.leverage)*BigInt(move))/BigInt(trade.entry_price_micro);
+    const minPnl=-BigInt(trade.margin_cents),maxPnl=BigInt(Number.MAX_SAFE_INTEGER)-BigInt(trade.margin_cents);
+    const pnl=Number(raw<minPnl?minPnl:raw>maxPnl?maxPnl:raw);
     const credit=Number(trade.margin_cents)+pnl,now=new Date().toISOString();
     const result=await env.DB.batch([
       env.DB.prepare("UPDATE demo_accounts SET balance_cents=balance_cents+?,updated_at=? WHERE user_id=? AND balance_cents<=9007199254740991-? AND EXISTS(SELECT 1 FROM demo_trades WHERE id=? AND user_id=? AND status='open')").bind(credit,now,user.id,credit,id,user.id),
