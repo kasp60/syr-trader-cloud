@@ -1199,6 +1199,15 @@ const walletApi = async (request, env, url) => {
     if(!batch?.[1]?.meta?.changes)return json({ok:false,error:"تعذر إضافة المبلغ إلى محفظة "+targetLabel},409);
     return json({ok:true,sourceSymbol,targetSymbol,sourceMinor,targetMinor,rate});
   }
+  if (url.pathname === "/api/wallet/member" && request.method === "GET") {
+    if(!requireSameOrigin(request,url))return json({ok:false,error:"طلب غير موثوق"},403);
+    const code=String(url.searchParams.get("code")||"").trim();
+    if(!/^[0-9]{10}$/.test(code))return json({ok:false,error:"رقم الحساب غير صحيح"},400);
+    const recipient=await env.DB.prepare("SELECT u.id,u.display_name AS displayName,m.code AS memberCode FROM member_codes m JOIN users u ON u.id=m.user_id WHERE m.code=? AND u.status='active'").bind(code).first();
+    if(!recipient)return json({ok:false,error:"الحساب غير موجود أو غير نشط"},404);
+    if(recipient.id===user.id)return json({ok:false,error:"لا يمكنك التحويل إلى حسابك نفسه"},400);
+    return json({ok:true,displayName:recipient.displayName,memberCode:recipient.memberCode});
+  }
   if (url.pathname === "/api/wallet/transfer" && request.method === "POST") {
     if(!requireSameOrigin(request,url))return json({ok:false,error:"طلب غير موثوق"},403);
     let body;try{body=await readJson(request);}catch{return json({ok:false,error:"بيانات الطلب غير صحيحة"},400);}

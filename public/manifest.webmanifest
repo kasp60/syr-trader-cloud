@@ -1,16 +1,16 @@
 {
   "id": "/",
-  "name": "SYR TRADER",
-  "short_name": "SYR TRADER",
-  "description": "منصة SYR TRADER لإدارة المحفظة ومتابعة السوق والتداول",
+  "name": "ليرتك | LIRTAK",
+  "short_name": "ليرتك",
+  "description": "ليرتك — محفظتك وإدارة أصولك وتداولك في مكان واحد",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#080f1c",
-  "theme_color": "#080f1c",
+  "background_color": "#080d14",
+  "theme_color": "#080d14",
   "icons": [
     {
       "src": "/icons/icon-192.svg",
