@@ -253,7 +253,8 @@ export async function handleLiveMarketRequest(request,env,url) {
     const instrumentId=String(body.instrumentId||""),direction=String(body.direction||""),margin=Number(body.marginUsd),leverage=Number(body.leverage),tp=body.takeProfit==null||body.takeProfit===""?null:Number(body.takeProfit),sl=body.stopLoss==null||body.stopLoss===""?null:Number(body.stopLoss);
     const key=String(body.idempotencyKey||"");
     if(!isSupportedLiveInstrument(instrumentId)||!["long","short"].includes(direction)||
-      !Number.isFinite(margin)||margin<1||margin>100000||!Number.isInteger(leverage)||leverage<1||leverage>20||\n      (tp!==null&&(!Number.isFinite(tp)||tp<=0||tp>1e9))||(sl!==null&&(!Number.isFinite(sl)||sl<=0||sl>1e9))||
+      !Number.isFinite(margin)||margin<1||margin>100000||!Number.isInteger(leverage)||leverage<1||leverage>20||
+      (tp!==null&&(!Number.isFinite(tp)||tp<=0||tp>1e9))||(sl!==null&&(!Number.isFinite(sl)||sl<=0||sl>1e9))||
       !/^[0-9a-f-]{36}$/i.test(key)) return json({ok:false,error:"تحقق من الأداة والاتجاه والهامش والرافعة"},400);
     const prior=await env.DB.prepare("SELECT id FROM demo_trades WHERE user_id=? AND idempotency_key=?").bind(user.id,key).first();
     if(prior) return json({ok:false,error:"تم استلام هذا الأمر مسبقاً"},409);
