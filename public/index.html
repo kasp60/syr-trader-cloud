@@ -1932,6 +1932,18 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     } catch(error) { message($("marketAdminMessage"),error.message,"error"); }
     finally { button.disabled=false; }
   });
+  $("telegramPublishNowButton").addEventListener("click",async()=>{
+    const button=$("telegramPublishNowButton"),output=$("telegramPublishResult");
+    button.disabled=true;output.textContent="جارٍ الاتصال بواجهة Telegram API…";
+    try{
+      const response=await fetch("/api/admin/telegram-test",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"content-type":"application/json"}});
+      const raw=await response.text();let parsed;try{parsed=JSON.parse(raw);}catch{parsed={rawResponse:raw};}
+      output.textContent=JSON.stringify({httpStatus:response.status,httpOk:response.ok,response:parsed},null,2);
+      output.className="message "+(response.ok&&parsed.ok?"success":"error");
+    }catch(error){
+      output.textContent=JSON.stringify({networkError:error?.message||String(error)},null,2);output.className="message error";
+    }finally{button.disabled=false;}
+  });
   $("depositAmount").addEventListener("input",() => { lastDepositSupportAmount=$("depositAmount").value; refreshSupportTransferLinks(); });
   $("withdrawAmount").addEventListener("input",() => { lastWithdrawSupportAmount=$("withdrawAmount").value; refreshSupportTransferLinks(); });
   refreshSupportTransferLinks();
