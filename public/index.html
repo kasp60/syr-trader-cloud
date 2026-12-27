@@ -1709,7 +1709,7 @@
     try{
       const original=$("depositProof").files[0];
       if(!original)throw new Error("اختر صورة إثبات التحويل أولاً.");
-      if(!/^image\\/(jpeg|png|webp)$/i.test(original.type))throw new Error("صيغة الصورة غير مدعومة. استخدم JPG أو PNG أو WEBP.");
+      if(!/^image\/(jpeg|png|webp)$/i.test(original.type))throw new Error("صيغة الصورة غير مدعومة. استخدم JPG أو PNG أو WEBP.");
       const bitmap=await createImageBitmap(original);
       const scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height));
       const canvas=document.createElement("canvas");
