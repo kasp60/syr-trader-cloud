@@ -370,7 +370,7 @@ async function loadMarketSentiment(){
 }
 async function refresh(){try{const d=await api("/api/lirtak/market");renderQuotes(d.quotes);renderOrderBook();loadMarketSentiment();drawChart();if(d.feeSettings)feeSettings={...feeSettings,...d.feeSettings};availableBalanceUsd=Number(d.account.balanceCents||0)/100;$("balance").textContent=money(availableBalanceUsd)+" USD";updateOrderSummary();$("connection").textContent=d.quotes.some(q=>!q.stale)?"بيانات المصدر متاحة":"آخر الأسعار المحفوظة";$("topConnection").textContent=d.quotes.some(q=>!q.stale)?"متصل":"آخر سعر";$("connection").className="status";await loadPositions();}catch(e){console.error("LIRTAK_ORDER_POST_SUCCESS_MARKET_REFRESH_FAILED",e);$("connection").textContent=e?.message||String(e)}}
 async function loadHistory(){const instrumentId=selected,token=++historyRequestToken;history=[];historyInstrumentId=instrumentId;if(candleSeries){candleSeries.setData([]);ma7Series.setData([]);ma25Series.setData([])}drawChart();try{const d=await api("/api/lirtak/history?instrumentId="+encodeURIComponent(instrumentId));if(token!==historyRequestToken||selected!==instrumentId)return;history=Array.isArray(d.history)?d.history:[];historyInstrumentId=instrumentId;drawChart()}catch(e){if(token===historyRequestToken)$("message").textContent=e.message}}
-let chartInterval="1h",chartZoom=1,chartInstance=null,candleSeries=null,ma7Series=null,ma25Series=null,liveAreaSeries=null,lastCandles=[],historyInstrumentId=null,historyRequestToken=0,liveChartTicks=[];
+let chartInterval="1h",chartZoom=1,chartInstance=null,candleSeries=null,ma7Series=null,ma25Series=null,liveAreaSeries=null,lastCandles=[],historyInstrumentId=null,historyRequestToken=0,liveChartTicks=[],lastLiveLineTime=null;
 function ensureLightweightChart(){
  const host=$("chart");if(!host||!window.LightweightCharts)return false;
  if(chartInstance)return true;
@@ -449,7 +449,7 @@ function drawChart(){
  const liveTicks=liveChartTicks.filter(v=>v.instrumentId===selected).map(v=>({price:v.price,time:v.time}));
  const currentQuote=Number(quotes[selected]?.midMicro)/1e6;
  const liveRaw=[...historyRaw,...liveTicks];
- if(Number.isFinite(currentQuote)&&currentQuote>0)liveRaw.push({price:currentQuote,time:Date.now()});
+ if(Number.isFinite(currentQuote)&&currentQuote>0){const quoteTime=Date.parse(quotes[selected]?.providerTimestamp||"");liveRaw.push({price:currentQuote,time:Number.isFinite(quoteTime)?quoteTime:Date.now()});}
  liveRaw.sort((a,b)=>a.time-b.time);
  const raw=liveRaw;
  if(!chartReady&&liveMode){drawFallbackChart(host,liveRaw,true);return;}
@@ -460,6 +460,7 @@ function drawChart(){
   candleSeries.setData([]);ma7Series.setData([]);ma25Series.setData([]);
   candleSeries.applyOptions({visible:false});ma7Series.applyOptions({visible:false});ma25Series.applyOptions({visible:false});liveAreaSeries.applyOptions({visible:true});
   liveAreaSeries.setData(line);
+  lastLiveLineTime=line.length?line[line.length-1].time:null;
   if(line.length){const values=line.map(x=>x.value),first=line[0].value,last=line[line.length-1].value,change=first?((last-first)/first)*100:0;stat("chartHigh",money(Math.max(...values)));stat("chartLow",money(Math.min(...values)));stat("chartChange",(change>0?"+":"")+change.toFixed(2)+"%");stat("chartPoints",String(line.length));}
   else{stat("chartHigh","—");stat("chartLow","—");stat("chartChange","—");stat("chartPoints","0")}
   const heading=$("chartHeadingStatus");if(heading)heading.textContent=chartInterval==="5s"?"خط سعري مباشر · تجميع بصري 5 ثوانٍ":"خط سعري مباشر عبر بث السوق";
@@ -489,6 +490,51 @@ function drawChart(){
  if(candles.length){chartInstance.timeScale().fitContent();const last=candles[candles.length-1],first=candles[0],change=first.open?((last.close-first.open)/first.open)*100:0;stat("chartHigh",money(Math.max(...candles.map(v=>v.high))));stat("chartLow",money(Math.min(...candles.map(v=>v.low))));stat("chartChange",(change>0?"+":"")+change.toFixed(2)+"%");stat("chartPoints",String(candles.length));}
  else{stat("chartHigh","—");stat("chartLow","—");stat("chartChange","—");stat("chartPoints","0")}
  const heading=$("chartHeadingStatus");if(heading)heading.textContent=(backfilledCount?"شموع تاريخية + استكمال تقديري · ":"شموع OHLC مجمّعة · ")+({"15m":"15 دقيقة","1h":"ساعة","4h":"4 ساعات","1d":"يوم"}[chartInterval]||"");
+}
+function updateLiveChartTick(price,timeMs){
+ const value=Number(price),timestamp=Number(timeMs);
+ if(!Number.isFinite(value)||value<=0||!Number.isFinite(timestamp))return;
+ if(!ensureLightweightChart()){drawChart();return;}
+ const stat=(id,val)=>{const node=$(id);if(node)node.textContent=val};
+ if(chartInterval==="live"||chartInterval==="5s"){
+  const bucket=chartInterval==="5s"?Math.floor(timestamp/5000)*5:Math.floor(timestamp/1000);
+  if(lastLiveLineTime!==null&&bucket<lastLiveLineTime){drawChart();return;}
+  candleSeries.applyOptions({visible:false});ma7Series.applyOptions({visible:false});ma25Series.applyOptions({visible:false});
+  liveAreaSeries.applyOptions({visible:true});
+  liveAreaSeries.update({time:bucket,value});
+  lastLiveLineTime=bucket;
+  const values=liveChartTicks.filter(t=>t.instrumentId===selected).map(t=>Number(t.price)).filter(v=>Number.isFinite(v)&&v>0);
+  if(values.length){
+   const first=values[0],last=values[values.length-1],change=first?((last-first)/first)*100:0;
+   stat("chartHigh",money(Math.max(...values)));stat("chartLow",money(Math.min(...values)));
+   stat("chartChange",(change>0?"+":"")+change.toFixed(2)+"%");stat("chartPoints",String(values.length));
+  }
+  return;
+ }
+ const intervalMs=({"15m":900000,"1h":3600000,"4h":14400000,"1d":86400000}[chartInterval]||3600000);
+ if(!lastCandles.length){drawChart();return;}
+ const bucket=Math.floor(timestamp/intervalMs)*intervalMs/1000;
+ const previous=lastCandles[lastCandles.length-1];
+ if(bucket<previous.time){drawChart();return;}
+ let candle,isNew=bucket>previous.time;
+ if(isNew){
+  candle={time:bucket,open:previous.close,high:Math.max(previous.close,value),low:Math.min(previous.close,value),close:value};
+  lastCandles.push(candle);
+ }else{
+  candle=previous;candle.high=Math.max(candle.high,value);candle.low=Math.min(candle.low,value);candle.close=value;
+ }
+ if(lastCandles.length>80){drawChart();return;}
+ candleSeries.applyOptions({visible:true});ma7Series.applyOptions({visible:true});ma25Series.applyOptions({visible:true});liveAreaSeries.applyOptions({visible:false});
+ candleSeries.update(candle);
+ const movingAverage=period=>lastCandles.length>=period
+  ?{time:candle.time,value:lastCandles.slice(-period).reduce((sum,item)=>sum+item.close,0)/period}:null;
+ const ma7=movingAverage(7),ma25=movingAverage(25);
+ if(ma7)ma7Series.update(ma7);
+ if(ma25)ma25Series.update(ma25);
+ const highs=lastCandles.map(item=>item.high),lows=lastCandles.map(item=>item.low);
+ const first=lastCandles[0],change=first.open?((candle.close-first.open)/first.open)*100:0;
+ stat("chartHigh",money(Math.max(...highs)));stat("chartLow",money(Math.min(...lows)));
+ stat("chartChange",(change>0?"+":"")+change.toFixed(2)+"%");stat("chartPoints",String(lastCandles.length));
 }
 function selectTradeDirection(direction){
  selectedTradeDirection=direction==="short"?"short":"long";
@@ -616,6 +662,61 @@ async function savePositionModal(){
   closePositionModal();await loadPositions();
  }catch(e){$("positionModalMessage").textContent=e.message}finally{save.disabled=false}
 }
-function connect(){const scheme=location.protocol==="https:"?"wss:":"ws:";socket=new WebSocket(scheme+"//"+location.host+"/api/lirtak/stream");socket.onopen=()=>{retry=1000;$("connection").textContent="متصل لحظياً";$("topConnection").textContent="متصل"};socket.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.type==="market_price"){const q=quotes[m.instrumentId];if(q){q.midMicro=m.priceMicro;q.bidMicro=m.bidPriceMicro;q.askMicro=m.askPriceMicro;q.providerTimestamp=m.updatedAt;q.stale=false;renderQuotes(Object.values(quotes));renderOrderBook();updateOpenPositionMarks(m.instrumentId,m.bidPriceMicro,m.askPriceMicro);if(m.instrumentId===selected){liveChartTicks.push({instrumentId:m.instrumentId,price:Number(m.priceMicro)/1e6,time:Date.parse(m.updatedAt)||Date.now()});if(liveChartTicks.length>3000)liveChartTicks=liveChartTicks.slice(-3000);drawChart()}schedulePositionMonitor();}}}catch{}};socket.onclose=()=>{ $("connection").textContent="إعادة الاتصال…";$("topConnection").textContent="إعادة الاتصال";setTimeout(connect,retry);retry=Math.min(15000,retry*2)};socket.onerror=()=>socket.close()}
-$("positionModalClose").addEventListener("click",closePositionModal);$("positionModal").addEventListener("click",e=>{if(e.target.id==="positionModal")closePositionModal()});$("positionModalSave").addEventListener("click",savePositionModal);document.querySelectorAll(".leverage-chip").forEach(b=>{});selectTradeDirection("long");setLeverage(1);const routeParams=new URLSearchParams(location.search);const routeInstrument=routeParams.get("instrumentId")||routeParams.get("instrument")||routeParams.get("symbol")||routeParams.get("market")||location.hash.slice(1);const routeSymbol=String(routeInstrument).toUpperCase().replace(/[^A-Z]/g,"");const symbolMap={BTC:"btc-usd",BTCUSD:"btc-usd",XAU:"xau-usd",XAUUSD:"xau-usd",XAG:"xag-usd",XAGUSD:"xag-usd",OIL:"usoil-usd",USOIL:"usoil-usd"};const initialInstrument=names[routeInstrument]?routeInstrument:(symbolMap[routeSymbol]||null);if(initialInstrument)selected=initialInstrument;refresh().then(()=>{if(initialInstrument)showInstrument(initialInstrument,false)});connect();setInterval(()=>{if(!socket||socket.readyState!==WebSocket.OPEN)refresh()},30000);window.addEventListener("message",event=>{if(event.origin!==location.origin||event.source!==window.parent)return;const data=event.data||{};if(data.type!=="lirtak-nav-restore")return;if(data.view==="instrument"&&names[data.instrumentId])showInstrument(data.instrumentId,true);else showMarkets(true)});window.addEventListener("resize",()=>drawChart());
+let socketHeartbeatTimer=null,socketPongTimer=null,lastSocketQuoteAt=0,btcRestPollBusy=false;
+function connect(){
+ const scheme=location.protocol==="https:"?"wss:":"ws:";
+ socket=new WebSocket(scheme+"//"+location.host+"/api/lirtak/stream");
+ socket.onopen=()=>{
+  retry=1000;lastSocketQuoteAt=Date.now();
+  $("connection").textContent="متصل لحظياً";$("topConnection").textContent="متصل";
+  if(socketHeartbeatTimer)clearInterval(socketHeartbeatTimer);
+  socketHeartbeatTimer=setInterval(()=>{
+   if(!socket||socket.readyState!==WebSocket.OPEN)return;
+   try{
+    socket.send("ping");
+    if(socketPongTimer)clearTimeout(socketPongTimer);
+    socketPongTimer=setTimeout(()=>{if(socket&&socket.readyState===WebSocket.OPEN)socket.close(4000,"heartbeat timeout")},10000);
+   }catch{socket.close()}
+  },20000);
+ };
+ socket.onmessage=e=>{
+  if(e.data==="pong"){if(socketPongTimer){clearTimeout(socketPongTimer);socketPongTimer=null;}return;}
+  try{
+   const m=JSON.parse(e.data);
+   if(m.type==="market_price"){
+    const q=quotes[m.instrumentId];
+    if(q){
+     q.midMicro=m.priceMicro;q.bidMicro=m.bidPriceMicro;q.askMicro=m.askPriceMicro;q.providerTimestamp=m.updatedAt;q.source=m.source||q.source;q.stale=false;
+     if(m.instrumentId==="btc-usd")lastSocketQuoteAt=Date.now();
+     renderQuotes(Object.values(quotes));renderOrderBook();
+     updateOpenPositionMarks(m.instrumentId,m.bidPriceMicro,m.askPriceMicro);
+     if(m.instrumentId===selected){
+      const tickTime=Date.parse(m.updatedAt)||Date.now(),tickPrice=Number(m.priceMicro)/1e6;
+      liveChartTicks.push({instrumentId:m.instrumentId,price:tickPrice,time:tickTime});
+      if(liveChartTicks.length>3000)liveChartTicks=liveChartTicks.slice(-3000);
+      updateLiveChartTick(tickPrice,tickTime);
+     }
+     schedulePositionMonitor();
+    }
+   }
+  }catch(error){console.warn("LIRTAK_MARKET_STREAM_MESSAGE",error)}
+ };
+ socket.onclose=()=>{
+  if(socketHeartbeatTimer){clearInterval(socketHeartbeatTimer);socketHeartbeatTimer=null;}
+  if(socketPongTimer){clearTimeout(socketPongTimer);socketPongTimer=null;}
+  $("connection").textContent="إعادة الاتصال…";$("topConnection").textContent="إعادة الاتصال";
+  setTimeout(connect,retry);retry=Math.min(15000,retry*2);
+ };
+ socket.onerror=()=>socket.close();
+}
+$("positionModalClose").addEventListener("click",closePositionModal);$("positionModal").addEventListener("click",e=>{if(e.target.id==="positionModal")closePositionModal()});$("positionModalSave").addEventListener("click",savePositionModal);document.querySelectorAll(".leverage-chip").forEach(b=>{});selectTradeDirection("long");setLeverage(1);const routeParams=new URLSearchParams(location.search);const routeInstrument=routeParams.get("instrumentId")||routeParams.get("instrument")||routeParams.get("symbol")||routeParams.get("market")||location.hash.slice(1);const routeSymbol=String(routeInstrument).toUpperCase().replace(/[^A-Z]/g,"");const symbolMap={BTC:"btc-usd",BTCUSD:"btc-usd",XAU:"xau-usd",XAUUSD:"xau-usd",XAG:"xag-usd",XAGUSD:"xag-usd",OIL:"usoil-usd",USOIL:"usoil-usd"};const initialInstrument=names[routeInstrument]?routeInstrument:(symbolMap[routeSymbol]||null);if(initialInstrument)selected=initialInstrument;refresh().then(()=>{if(initialInstrument)showInstrument(initialInstrument,false)});connect();
+setInterval(()=>{
+ if(document.visibilityState!=="visible"||selected!=="btc-usd"||btcRestPollBusy)return;
+ const socketUnavailable=!socket||socket.readyState!==WebSocket.OPEN;
+ const streamQuiet=Date.now()-lastSocketQuoteAt>8000;
+ if(!socketUnavailable&&!streamQuiet)return;
+ btcRestPollBusy=true;
+ api("/api/lirtak/refresh-btc",{method:"POST"}).catch(error=>console.warn("LIRTAK_BYBIT_REST_FALLBACK",error)).finally(()=>{btcRestPollBusy=false});
+},5000);
+setInterval(()=>{if(!socket||socket.readyState!==WebSocket.OPEN)refresh()},30000);window.addEventListener("message",event=>{if(event.origin!==location.origin||event.source!==window.parent)return;const data=event.data||{};if(data.type!=="lirtak-nav-restore")return;if(data.view==="instrument"&&names[data.instrumentId])showInstrument(data.instrumentId,true);else showMarkets(true)});window.addEventListener("resize",()=>drawChart());
 </script></body></html>
