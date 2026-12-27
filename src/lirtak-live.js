@@ -25,24 +25,6 @@ const ensureAccount = async (db,userId) => {
   ]);
 };
 const getWalletAccount = async (db,userId) => db.prepare("SELECT w.balance_minor AS balanceCents FROM wallets w JOIN assets a ON a.id=w.asset_id WHERE w.user_id=? AND a.symbol='USD' LIMIT 1").bind(userId).first();
-let positionControlsSchemaPromise=null;
-const ensurePositionControlsSchema=async db=>{
-  if(!positionControlsSchemaPromise){
-    positionControlsSchemaPromise=(async()=>{
-      const readColumns=async()=>new Set(((await db.prepare("PRAGMA table_info(demo_trades)").all()).results||[]).map(column=>column.name));
-      let columns=await readColumns();
-      for(const name of ["take_profit_micro","stop_loss_micro"]){
-        if(!columns.has(name)){
-          try{await db.prepare("ALTER TABLE demo_trades ADD COLUMN "+name+" INTEGER").run();}
-          catch(error){columns=await readColumns();if(!columns.has(name))throw error;}
-          columns=await readColumns();
-        }
-      }
-    })();
-  }
-  try{await positionControlsSchemaPromise;}catch(error){positionControlsSchemaPromise=null;throw error;}
-};
-
 const getQuote = async (db,id) => db.prepare(`SELECT i.id,i.symbol,i.name,q.bid_micro AS bidMicro,q.ask_micro AS askMicro,q.mid_micro AS midMicro,
   q.provider_timestamp AS providerTimestamp,q.received_at AS receivedAt,q.source,
   (julianday('now')-julianday(q.provider_timestamp))*86400 AS ageSeconds
@@ -192,7 +174,6 @@ export async function handleLiveMarketRequest(request,env,url) {
     return stub.fetch("https://market-stream.internal/socket",{headers:request.headers});
   }
   await ensureAccount(env.DB,user.id);
-  if(["/api/lirtak/order","/api/lirtak/positions","/api/lirtak/position-leverage","/api/lirtak/position-tpsl"].includes(url.pathname)) await ensurePositionControlsSchema(env.DB);
   if(url.pathname==="/api/lirtak/market" && request.method==="GET") {
     const rows=await env.DB.prepare(`SELECT i.id,i.symbol,i.name,q.bid_micro AS bidMicro,q.ask_micro AS askMicro,q.mid_micro AS midMicro,
       q.provider_timestamp AS providerTimestamp,q.received_at AS receivedAt,q.source,
