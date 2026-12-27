@@ -465,13 +465,12 @@
             <p class="muted">أدخل المبلغ وأرفق إثبات الإيداع.</p>
             <form id="depositForm">
               <label for="depositAmount">مبلغ الإيداع بالدولار</label><input id="depositAmount" type="number" min="0.01" max="10000000" step="0.01" required><small class="muted">المبلغ بالدولار، من 0.01 حتى 10,000,000 وبحد أقصى منزلتين عشريتين.</small>
-              <label for="depositProof">صورة إثبات التحويل (JPG / PNG / WEBP، حتى 850 كيلوبايت)</label><input id="depositProof" type="file" accept="image/jpeg,image/png,image/webp" required>
+              <label for="depositProof">صورة إثبات التحويل</label><input id="depositProof" type="file" accept="image/jpeg,image/png,image/webp" required>
               <div class="form-actions"><button class="primary" type="submit">إرسال طلب الإيداع</button></div>
             </form>
             <div id="depositMessage" class="message" role="status"></div>
             <div class="divider"></div>
             <h3 style="margin-top:22px">طلب سحب</h3>
-            <p class="muted">يُحجز المبلغ من رصيدك عند إرسال الطلب. بعد تنفيذ التحويل لك خارج التطبيق، يعتمد المدير الطلب؛ وإذا رفضه يرجع المبلغ تلقائياً إلى محفظتك.</p>
             <form id="withdrawForm">
               <label for="withdrawAmount">مبلغ السحب بالليرة</label><input id="withdrawAmount" type="number" min="1" step="1" required>
               <label for="withdrawDetails">بيانات الاستلام أو معرّف المحفظة</label><textarea id="withdrawDetails" rows="3" maxlength="300" required></textarea>
