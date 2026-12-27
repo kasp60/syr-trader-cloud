@@ -895,7 +895,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       if($("adminPendingWithdrawals"))$("adminPendingWithdrawals").textContent=String(pendingCount(data.withdrawals));
       const render=(heading,items,type)=>{
         const title=document.createElement("h4");title.textContent=heading;container.appendChild(title);
-        if(!items.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="لا توجد طلبات.";container.appendChild(empty);return;}
+        if(!items.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="لا توجد طلبات معلقة.";container.appendChild(empty);return;}
         items.forEach(item=>{
           const row=document.createElement("div");row.className="admin-wallet-row";
           const info=document.createElement("div"),name=document.createElement("strong"),detail=document.createElement("div");
