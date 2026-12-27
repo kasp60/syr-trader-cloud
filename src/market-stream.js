@@ -233,15 +233,28 @@ export class MarketStream extends DurableObject{
     return {ok:true,instrumentId,source:quote.source,priceMicro:quote.midMicro,bidPriceMicro:quote.bidMicro,askPriceMicro:quote.askMicro,providerTimestamp:quote.providerTimestamp,changed:different};
   }
   async cronRefreshAndFlush(){
-    const refresh=await this.refreshBybitRest();
-    // Publish only when the rendered market prices differ from the last Telegram post.
-    const telegram=await this.flushTelegram(false);
+    // BTC provider failures must never prevent independent Telegram delivery.
+    let refresh={ok:false,error:"Bybit refresh not completed"};
+    try{
+      refresh=await this.refreshBybitRest();
+    }catch(error){
+      refresh={ok:false,error:error instanceof Error?error.message:String(error)};
+      console.error("LIRTAK_BYBIT_CRON_REFRESH_ERROR",refresh.error);
+    }
+    // Publish from the latest available cached quotes even when BTC refresh fails.
+    let telegram;
+    try{
+      telegram=await this.flushTelegram(false);
+    }catch(error){
+      telegram={ok:false,error:error instanceof Error?error.message:String(error)};
+      console.error("LIRTAK_TELEGRAM_CRON_FLUSH_ERROR",telegram.error);
+    }
     if(this.stateDirty&&this.feedState){
       this.feedState.savedAt=Date.now();
       await this.ctx.storage.put("marketFeedState",this.feedState);
       this.lastStateSavedAt=this.feedState.savedAt;this.stateDirty=false;this.forceStateSave=false;
     }
-    return {ok:telegram.ok,refresh,telegram};
+    return {ok:telegram?.ok===true,refresh,telegram};
   }
   async pollProvider(){
     if(this.pollInFlight)return;this.pollInFlight=true;
