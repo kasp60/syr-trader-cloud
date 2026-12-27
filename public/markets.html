@@ -530,8 +530,33 @@ function showTradeTab(tab){
 async function openTrade(direction){
  const button=$("executeTrade"),enabled=$("tpSlEnabled").checked,tp=enabled?$("orderTakeProfit").value.trim():"",sl=enabled?$("orderStopLoss").value.trim():"";
  button.disabled=true;
+ let opened=false;
  try{
-  const d=await api("/api/lirtak/order",{method:"POST",body:JSON.stringify({instrumentId:selected,direction,marginUsd:Number($("margin").value),leverage:Number($("leverage").value),takeProfit:tp||null,stopLoss:sl||null,idempotencyKey:crypto.randomUUID()})});$("message").textContent="تم تنفيذ الصفقة بنجاح";await loadPositions();await refresh()}catch(e){$("message").textContent=e.message;try{await loadPositions()}catch{}}finally{button.disabled=false}}
+  await api("/api/lirtak/order",{method:"POST",body:JSON.stringify({instrumentId:selected,direction,marginUsd:Number($("margin").value),leverage:Number($("leverage").value),takeProfit:tp||null,stopLoss:sl||null,idempotencyKey:crypto.randomUUID()})});
+  opened=true;
+  $("message").textContent="تم تنفيذ الصفقة بنجاح";$("message").style.color="#25c990";
+ }catch(e){
+  console.error("LIRTAK_ORDER_SUBMIT_FAILED",e);
+  $("message").textContent="فشل فتح الصفقة: "+(e?.message||String(e));$("message").style.color="#ef6676";
+  button.disabled=false;return;
+ }
+ // Refreshing balances/positions is a separate UI task: it must never turn a saved trade into a failure.
+ if(opened){
+  try{await loadPositions();}
+  catch(refreshError){
+   console.error("LIRTAK_ORDER_POST_SUCCESS_POSITIONS_REFRESH_FAILED",refreshError);
+   $("message").textContent="تم تنفيذ الصفقة بنجاح، لكن تعذر تحديث قائمة الصفقات/الرصيد: "+(refreshError?.message||String(refreshError));
+   $("message").style.color="#f0bd62";
+  }
+  try{await refresh();}
+  catch(refreshError){
+   console.error("LIRTAK_ORDER_POST_SUCCESS_MARKET_REFRESH_FAILED",refreshError);
+   $("message").textContent="تم تنفيذ الصفقة بنجاح، لكن تعذر تحديث بيانات السوق: "+(refreshError?.message||String(refreshError));
+   $("message").style.color="#f0bd62";
+  }
+ }
+ button.disabled=false;
+}
 async function closeTrade(id,button){if(!id)return;const label=button?.textContent||"إغلاق الصفقة";if(button?.disabled)return;if(button){button.disabled=true;button.textContent="جارٍ الإغلاق…"}$("message").textContent="جارٍ إغلاق الصفقة وتسوية الرسوم والهامش…";$("message").style.color="#f0bd62";try{const d=await api("/api/lirtak/close",{method:"POST",body:JSON.stringify({tradeId:String(id)})});$("message").textContent="تم إغلاق الصفقة بنجاح · صافي الربح/الخسارة: "+(d.pnlCents>=0?"+":"")+money(d.pnlCents/100)+" USD · رسوم الإغلاق: "+money(d.closeFeeCents/100)+" USD";$("message").style.color="#25c990";try{await loadPositions();await refresh()}catch(refreshError){$("message").textContent+=" (تم الإغلاق، لكن تعذر تحديث العرض تلقائياً)";}}catch(e){$("message").textContent="فشل إغلاق الصفقة: "+(e.message||"خطأ غير معروف");$("message").style.color="#ef6676";try{await loadPositions()}catch{}}finally{if(button&&button.isConnected){button.disabled=false;button.textContent=label}}}
 async function loadPositions(){const d=await api("/api/lirtak/positions");openPositionsCache=d.open||[];updateOrderSummary();$("balance").textContent=money(d.account.balanceCents/100)+" USD";$("positions").innerHTML=d.open.length?d.open.map(t=>{const pnl=t.pnlCents==null?null:Number(t.pnlCents),fees=Number(t.openFeeCents||0)+Number(t.hedgeFeeCents||0),pnlClass=pnl==null?"":pnl>=0?"up":"down",pnlText=pnl==null?"—":(pnl>=0?"+":"")+money(pnl/100),margin=Number(t.marginCents||0)/100,leverage=Math.max(1,Number(t.leverage||1)),entry=Number(t.entryPriceMicro||0)/1e6,mark=Number(t.currentPriceMicro||t.midMicro||0)/1e6,size=margin*leverage,roi=margin>0&&pnl!=null?pnl/margin*100:null,marginRatio=100/leverage,liq=entry>0?(t.direction==="long"?entry*(1-1/leverage):entry*(1+1/leverage)):0,base=(t.symbol||names[t.instrument_id]||t.instrument_id||"").replace(/\\s*\/\\s*/g,"/");return '<div class="trade position-card futures-card" data-trade-id="'+t.id+'" data-instrument-id="'+t.instrument_id+'"><div class="futures-top"><div class="futures-symbol"><span class="futures-side '+(t.direction==="long"?"buy":"sell")+'">'+(t.direction==="long"?"ش":"ب")+'</span><b>'+base+'</b><span class="futures-tag">دائم</span><span class="futures-tag">رافعة '+leverage+'x</span></div></div><div class="futures-pnl '+pnlClass+'"><div class="futures-pnl-cell"><small>ROI</small><strong>'+(roi==null?"—":(roi>=0?"+":"")+roi.toFixed(2)+"%")+'</strong></div><div class="futures-pnl-cell primary"><small>الربح / الخسارة (USD)</small><strong>'+(pnl==null?"—":pnlText)+'</strong></div></div><div class="futures-details"><div><small>الرسوم المدفوعة</small><b>'+money(fees/100)+' USD</b></div><div><small>حجم الصفقة</small><b>'+(size?money(size):"—")+' USD</b></div><div><small>الهامش</small><b>'+money(margin)+' USD</b></div><div><small>نسبة الهامش</small><b>'+marginRatio.toFixed(2)+'%</b></div><div><small>سعر الدخول</small><b>'+money(entry)+'</b></div><div><small>السعر الحالي</small><b>'+money(mark)+'</b></div><div><small>سعر التصفية التقديري*</small><b>'+(liq>0?money(liq):"—")+'</b></div></div><div class="futures-risk-levels">'+(t.takeProfitMicro?'<span>جني الأرباح: <b>'+money(t.takeProfitMicro/1e6)+'</b></span>':"")+(t.stopLossMicro?'<span>وقف الخسارة: <b>'+money(t.stopLossMicro/1e6)+'</b></span>':"")+'</div><div class="futures-actions"><button type="button" data-edit-leverage="'+t.id+'">تعديل الرافعة</button><button type="button" data-edit-tpsl="'+t.id+'">جني الأرباح / وقف الخسارة</button><button type="button" class="close-position" data-close-trade="'+t.id+'">إغلاق الصفقة</button></div><div class="futures-disclaimer">* سعر التصفية تقديري مبسط وفق الرافعة فقط، ولا يتضمن هامش الصيانة أو الرسوم.</div></div>'}).join(""):"لا توجد صفقات مفتوحة."; $("positions").querySelectorAll("[data-close-trade]").forEach(button=>button.addEventListener("click",()=>closeTrade(button.dataset.closeTrade,button)));$("positions").querySelectorAll("[data-edit-leverage]").forEach(button=>button.addEventListener("click",()=>openPositionModal("leverage",button.dataset.editLeverage)));$("positions").querySelectorAll("[data-edit-tpsl]").forEach(button=>button.addEventListener("click",()=>openPositionModal("tpsl",button.dataset.editTpsl)));$("history").innerHTML=d.history.length?d.history.map(t=>'<div class="trade">'+t.symbol+' · الرسوم: '+money((Number(t.openFeeCents||0)+Number(t.closeFeeCents||0)+Number(t.hedgeFeeCents||0))/100)+' USD · '+(t.direction==="long"?"شراء":"بيع")+' · '+(t.pnlCents>=0?"+":"")+money(t.pnlCents/100)+' USD</div>').join(""):"لا توجد صفقات مغلقة."}
 
