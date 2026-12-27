@@ -1543,7 +1543,7 @@ export default {
       headers.set("x-content-type-options", "nosniff");
       headers.set("x-frame-options", "DENY");
       headers.set("referrer-policy", "strict-origin-when-cross-origin");
-      headers.set("permissions-policy", "camera=(), microphone=(), geolocation=()");
+      headers.set("permissions-policy", "camera=(self), microphone=(), geolocation=()");
       return new Response(assetResponse.body, {
         status: assetResponse.status,
         statusText: assetResponse.statusText,
