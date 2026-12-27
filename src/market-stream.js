@@ -268,6 +268,7 @@ export class MarketStream extends DurableObject{
     const url=new URL(request.url);
     if(url.pathname==="/start-feed"&&request.method==="POST"){await this.ensureFeed();return Response.json({ok:true,nextPollMs:POLL_MS});}
     if(request.method==="GET"&&request.headers.get("Upgrade")?.toLowerCase()==="websocket"){
+      this.quoteStaleState.clear();
       await this.ensureFeed();const pair=new WebSocketPair(),[client,server]=Object.values(pair);
       this.ctx.acceptWebSocket(server);return new Response(null,{status:101,webSocket:client});
     }
