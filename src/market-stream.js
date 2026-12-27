@@ -105,7 +105,7 @@ export class MarketStream extends DurableObject{
       (this.feedState.telegram={chatId:"",messageId:0,text:"",lastEditAt:0,retryAt:0});
     return this.telegramState;
   }
-  telegramText(){
+  telegramText(now=Date.now()){
     const specs=[["xau-usd","🟡 الذهب (XAU/USD)",2],["xag-usd","⚪ الفضة (XAG/USD)",3],
       ["btc-usd","🟠 البيتكوين (BTC/USD)",2],["usoil-usd","🛢️ النفط الخام (USOIL/USD)",2]];
     const lines=["📊 أسعار الأسواق العالمية | LIRTAK","━━━━━━━━━━━━━━"];
@@ -113,7 +113,8 @@ export class MarketStream extends DurableObject{
       const value=Number(this.latestQuotes.get(id)?.midMicro||0);
       lines.push(label,value>0?(value/1e6).toLocaleString("en-US",{minimumFractionDigits:digits,maximumFractionDigits:digits}):"—","");
     }
-    lines.push("━━━━━━━━━━━━━━",'📲 <a href="https://t.me/syriatrader_app">قناة ليرتك</a>');
+    const updated=new Date(now).toLocaleString("en-GB",{timeZone:"Asia/Damascus",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
+    lines.push("━━━━━━━━━━━━━━","🕒 آخر تحديث: "+updated+" (دمشق)",'📲 <a href="https://t.me/syriatrader_app">قناة ليرتك</a>');
     return lines.join("\n");
   }
   async telegramCall(method,payload){
@@ -127,11 +128,10 @@ export class MarketStream extends DurableObject{
   async flushTelegram(force=false){
     const chatId=String(this.env.TELEGRAM_CHANNEL_ID||"").trim();
     if(!chatId)return {ok:false,error:"TELEGRAM_CHANNEL_ID is missing"};
-    if(this.latestQuotes.size===0)return {ok:false,error:"No market quotes are available yet"};
     const state=await this.loadTelegramState(),now=Date.now();
     if(state.chatId!==chatId)Object.assign(state,{chatId,messageId:0,text:"",lastEditAt:0,retryAt:0});
-    if(now<Number(state.retryAt||0))return {ok:false,error:"Telegram rate-limit backoff is active",retryAt:state.retryAt};
-    const text=this.telegramText();
+    if(!force&&now<Number(state.retryAt||0))return {ok:false,error:"Telegram rate-limit backoff is active",retryAt:state.retryAt};
+    const text=this.telegramText(now);
     if(state.messageId&&text===state.text&&!force){this.telegramDirty=false;return {ok:true,skipped:"unchanged",messageId:state.messageId};}
     if(state.messageId&&!force&&now-Number(state.lastEditAt||0)<TELEGRAM_EDIT_MS)return {ok:true,skipped:"edit-throttled",messageId:state.messageId};
     try{
@@ -139,13 +139,16 @@ export class MarketStream extends DurableObject{
       let result=await this.telegramCall(method,state.messageId
         ?{chat_id:chatId,message_id:state.messageId,text,parse_mode:"HTML",disable_web_page_preview:true}
         :{chat_id:chatId,text,parse_mode:"HTML",disable_web_page_preview:true});
-      if(!result.ok&&state.messageId&&Number(result.error_code)===400&&/message to edit not found|message_id_invalid/i.test(String(result.description||""))){
-        state.messageId=0;state.text="";
+      let editFailure=null;
+      // Any real edit failure falls back to a fresh channel post. Telegram's
+      // "message is not modified" response is the only benign no-op.
+      if(!result.ok&&method==="editMessageText"&&!/message is not modified/i.test(String(result.description||""))){
+        editFailure=result;
         method="sendMessage";
         result=await this.telegramCall(method,{chat_id:chatId,text,parse_mode:"HTML",disable_web_page_preview:true});
       }
       if(!result.ok&&!String(result.description||"").toLowerCase().includes("message is not modified"))
-        throw Object.assign(new Error(result.description||"Telegram "+method+" failed"),{telegram:result});
+        throw Object.assign(new Error(result.description||"Telegram "+method+" failed"),{telegram:result,editTelegram:editFailure});
       if(method==="sendMessage"){
         if(!result.result?.message_id)throw Object.assign(new Error("Telegram send succeeded without message_id"),{telegram:result});
         state.messageId=Number(result.result.message_id);
@@ -156,15 +159,15 @@ export class MarketStream extends DurableObject{
       }
       state.text=text;state.lastEditAt=now;state.retryAt=0;this.stateDirty=true;this.telegramDirty=false;
       this.forceStateSave=true;
-      return {ok:true,method,messageId:state.messageId,telegram:result};
+      return {ok:true,method,messageId:state.messageId,telegram:result,editTelegram:editFailure};
     }catch(error){
-      const telegram=error?.telegram||null;
-      const retryAfter=Number(telegram?.parameters?.retry_after||0);
+      const telegram=error?.telegram||null,editTelegram=error?.editTelegram||null;
+      const retryAfter=Number(telegram?.parameters?.retry_after||editTelegram?.parameters?.retry_after||0);
       state.retryAt=now+Math.max(10,retryAfter)*1000;this.stateDirty=true;
       const rawError=error instanceof Error?error.message:String(error),errorCode=Number(telegram?.error_code||0)||null;
       const detail={error:errorCode?"Telegram API "+errorCode+": "+rawError:rawError,errorCode,retryAfter:retryAfter||null};
       console.error("LIRTAK_TELEGRAM_MARKET_ERROR",JSON.stringify(detail));
-      return {ok:false,...detail,retryAt:state.retryAt};
+      return {ok:false,...detail,telegram,editTelegram,retryAt:state.retryAt};
     }
   }
   async ensureBinanceStream(){
@@ -297,7 +300,7 @@ export class MarketStream extends DurableObject{
     // Minute-cron fallback: Telegram delivery must not depend only on DO alarm cadence.
     if(url.pathname==="/telegram-flush"&&request.method==="POST"){
       await this.loadQuoteCache();
-      const result=await this.flushTelegram(false);
+      const result=await this.flushTelegram(true);
       return Response.json(result,{status:result.ok?200:502});
     }
     if(request.method==="GET"&&request.headers.get("Upgrade")?.toLowerCase()==="websocket"){
