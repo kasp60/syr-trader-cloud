@@ -97,7 +97,7 @@
     .app-nav button[aria-current=page]{background:linear-gradient(135deg,#1eaa91,#27d9b0);color:#06251f;box-shadow:0 4px 16px rgba(39,217,176,.16)}
     .account-hero{background:linear-gradient(125deg,rgba(25,65,91,.88),rgba(16,34,56,.92) 65%,rgba(20,55,64,.8));border:1px solid var(--line);border-radius:17px;padding:19px;margin:8px 0 18px;box-shadow:inset 0 1px rgba(255,255,255,.04)}
     .account-hero-label{font-size:12px;color:#b7c9dd}.account-total{font-size:clamp(27px,5vw,38px);font-weight:850;letter-spacing:-.7px;margin:8px 0;color:#f4fbff;font-variant-numeric:tabular-nums}
-    .account-change{font-size:12px;color:#a8b9ce}.account-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}.account-actions button{min-width:105px;padding:10px 16px}
+    .account-change{font-size:12px;color:#a8b9ce}.account-change.is-positive{color:#35d39a}.account-change.is-negative{color:#ff6b78}.account-change.is-neutral{color:#a8b9ce}.account-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}.account-actions button{min-width:105px;padding:10px 16px}
     .account-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0 18px}
     .account-meta-item{min-width:0;background:rgba(255,255,255,.035);border:1px solid var(--line);border-radius:11px;padding:11px 12px}
     .account-meta-item span{display:block;color:#94a8c1;font-size:11px;margin-bottom:5px}.account-meta-item strong{font-size:13px;overflow-wrap:anywhere}
@@ -220,7 +220,7 @@
     /* LIRTAK premium visual identity */
     :root{--bg:#080d14;--panel:#101923;--card:#121f2b;--line:rgba(198,169,104,.18);--text:#edf2f7;--muted:#91a0b1;--accent:#c9a96e;--danger:#ef6676}
     body{background:radial-gradient(ellipse at 82% -12%,rgba(201,169,110,.13),transparent 36%),radial-gradient(ellipse at 8% 18%,rgba(25,91,83,.18),transparent 34%),#080d14;color:#edf2f7}
-    header{padding:14px clamp(16px,4vw,56px);background:rgba(8,13,20,.92);border-bottom:1px solid rgba(201,169,110,.16);box-shadow:0 8px 28px rgba(0,0,0,.18)}
+    header{padding:calc(env(safe-area-inset-top, 24px) + 14px) clamp(16px,4vw,56px) 14px;background:rgba(8,13,20,.92);border-bottom:1px solid rgba(201,169,110,.16);box-shadow:0 8px 28px rgba(0,0,0,.18)}
     .lirtak-brand{display:flex;align-items:center;gap:11px;letter-spacing:0}
     .lirtak-mark{width:42px;height:42px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(145deg,#e2c58e,#a88348);color:#0B0E11!important;font-size:25px;font-weight:950;box-shadow:0 5px 20px rgba(201,169,110,.18)}
     .lirtak-wordmark{display:flex;flex-direction:column;gap:1px;line-height:1.1}
@@ -397,7 +397,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
         <section id="page-dashboard" class="app-page active">
         <section class="account-hero">
           <div class="account-hero-label">إجمالي قيمة المحفظة التقديرية</div><div class="account-total" id="totalPortfolioValue">— ليرة</div>
-          <div class="account-change" id="dailyPortfolioChange">التغير اليومي: غير متاح حالياً</div>
+          <div class="account-change" id="dailyPortfolioChange">التغير اليومي: جارٍ الحساب...</div>
           <div class="account-actions"><button type="button" class="primary" id="quickDeposit">إيداع</button><button type="button" id="quickWithdraw">سحب</button><button type="button" id="quickTrade">ابدأ التداول</button></div>
         </section>
         <div class="account-meta"><div class="account-meta-item"><span>الاسم</span><strong id="accountName">—</strong></div><div class="account-meta-item"><span>البريد الإلكتروني</span><strong id="accountEmail">—</strong></div><div class="account-meta-item"><span>نوع الحساب</span><strong id="accountRole" class="role-badge">مستخدم</strong></div><div class="account-meta-item"><span>رقم العضوية</span><strong id="memberCodeValue">—</strong></div></div>
@@ -690,6 +690,34 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     $("submitButton").textContent = mode === "login" ? "دخول" : "إنشاء الحساب";
     message($("authMessage"), "");
   };
+  const loadDailyPortfolioChange = async (totalSyp, exchangeRate) => {
+    const element = $("dailyPortfolioChange");
+    element.classList.remove("is-positive","is-negative","is-neutral");
+    element.classList.add("is-neutral");
+    element.textContent = "التغير اليومي: جارٍ الحساب...";
+    if (!(exchangeRate > 0)) {
+      element.textContent = "التغير اليومي: ينتظر اعتماد سعر الصرف";
+      return;
+    }
+    try {
+      const result = await api("/api/lirtak/daily-pnl");
+      const changeSyp = (Number(result.dailyPnlCents || 0) / 100) * exchangeRate;
+      const startValue = totalSyp - changeSyp;
+      const percent = startValue > 0 ? (changeSyp / startValue) * 100 : 0;
+      const sign = changeSyp > 0 ? "+" : changeSyp < 0 ? "−" : "";
+      const percentSign = percent > 0 ? "+" : percent < 0 ? "−" : "";
+      const amountText = Math.round(Math.abs(changeSyp)).toLocaleString("en-US");
+      const percentText = Math.abs(percent).toFixed(2);
+      element.textContent = "التغير اليومي: " + (changeSyp === 0 ? "0" : sign + amountText) +
+        " ليرة (" + (percent === 0 ? "0.00" : percentSign + percentText) + "%)";
+      element.classList.remove("is-positive","is-negative","is-neutral");
+      element.classList.add(changeSyp > 0 ? "is-positive" : changeSyp < 0 ? "is-negative" : "is-neutral");
+    } catch (error) {
+      element.textContent = "التغير اليومي: تعذر تحميل بيانات الأرباح";
+      element.classList.remove("is-positive","is-negative");
+      element.classList.add("is-neutral");
+    }
+  };
   const showAccount = (data) => {
     walletQrMemberCode = String(data.memberCode || "");
     window.__syrCurrentUserId = data.user.id;
@@ -711,7 +739,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     const totalSyp = Number(syp?.balanceMinor || 0) +
       ((Number(usd?.balanceMinor || 0) / 100) * Number(data.exchangeRate?.rate || 0));
     $("totalPortfolioValue").textContent = totalSyp.toLocaleString("en-US", {maximumFractionDigits:0}) + " ليرة";
-    $("dailyPortfolioChange").textContent = "التغير اليومي: غير متاح حالياً";
+    void loadDailyPortfolioChange(totalSyp, currentWalletRate);
     $("sypBalance").textContent = Number(syp?.balanceMinor || 0).toLocaleString("en-US");
     $("usdBalance").textContent = (Number(usd?.balanceMinor || 0) / 100).toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2});
     const rateText = data.exchangeRate?.rate > 0
