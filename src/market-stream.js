@@ -129,7 +129,7 @@ export class MarketStream extends DurableObject{
     const chatId=String(this.env.TELEGRAM_CHANNEL_ID||"").trim();
     if(!chatId)return {ok:false,error:"TELEGRAM_CHANNEL_ID is missing"};
     const state=await this.loadTelegramState(),now=Date.now();
-    if(state.chatId!==chatId)Object.assign(state,{chatId,messageId:0,text:"",lastEditAt:0,retryAt:0});
+    if(state.chatId!==chatId)Object.assign(state,{chatId,messageId:0,text:"",lastSentAt:0,retryAt:0});
     if(!bypassRetry&&now<Number(state.retryAt||0))return {ok:false,error:"Telegram rate-limit backoff is active",retryAt:state.retryAt};
     const text=this.telegramText(now);
     if(state.messageId&&text===state.text&&!force){this.telegramDirty=false;return {ok:true,skipped:"unchanged",messageId:state.messageId};}
