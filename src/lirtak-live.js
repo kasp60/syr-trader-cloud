@@ -213,13 +213,17 @@ export async function handleLiveMarketRequest(request,env,url) {
       const move=trade.direction==="long"?exit-Number(trade.entryPriceMicro):Number(trade.entryPriceMicro)-exit;
       const raw=(BigInt(trade.marginCents)*BigInt(trade.leverage)*BigInt(move))/BigInt(trade.entryPriceMicro);
       const minPnl=-BigInt(trade.marginCents),maxPnl=BigInt(Number.MAX_SAFE_INTEGER)-BigInt(trade.marginCents);
-      const pnl=Number(raw<minPnl?minPnl:raw>maxPnl?maxPnl:raw),credit=Number(trade.marginCents)+pnl,now=new Date().toISOString();
+      const pnl=Number(raw<minPnl?minPnl:raw>maxPnl?maxPnl:raw),grossCredit=Number(trade.marginCents)+pnl,now=new Date().toISOString();
       const wallet=await env.DB.prepare("SELECT w.id FROM wallets w JOIN assets a ON a.id=w.asset_id WHERE w.user_id=? AND a.symbol='USD'").bind(user.id).first();
       if(!wallet) continue;
+      const feeSettings=await env.DB.prepare("SELECT standard_fee_bps AS standardFeeBps FROM lirtak_fee_settings WHERE id=1").first();
+      if(!feeSettings) continue;
+      const closeNotional=Number(trade.marginCents)*Number(trade.leverage),closeRate=Number(feeSettings.standardFeeBps),closeFee=Math.min(grossCredit,Math.ceil(closeNotional*closeRate/10000)),credit=grossCredit-closeFee;
       const settled=await env.DB.batch([
         env.DB.prepare("UPDATE wallets SET balance_minor=balance_minor+?,updated_at=? WHERE id=? AND balance_minor<=9007199254740991-? AND EXISTS(SELECT 1 FROM demo_trades WHERE id=? AND user_id=? AND status='open')").bind(credit,now,wallet.id,credit,trade.id,user.id),
-        env.DB.prepare("UPDATE demo_trades SET status='closed',closed_at=?,exit_price_micro=?,pnl_cents=? WHERE id=? AND user_id=? AND status='open' AND changes()=1").bind(now,exit,pnl,trade.id,user.id),
-        env.DB.prepare("INSERT INTO ledger_entries(id,wallet_id,entry_type,amount_minor,idempotency_key,created_by,note) SELECT ?,?,'credit',?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),wallet.id,credit,"lirtak-trade:"+trade.id+":settlement",user.id,"إغلاق تلقائي بسبب بلوغ TP/SL")
+        env.DB.prepare("UPDATE demo_trades SET status='closed',closed_at=?,exit_price_micro=?,pnl_cents=?,close_fee_cents=? WHERE id=? AND user_id=? AND status='open' AND changes()=1").bind(now,exit,pnl,closeFee,trade.id,user.id),
+        env.DB.prepare("INSERT INTO ledger_entries(id,wallet_id,entry_type,amount_minor,idempotency_key,created_by,note) SELECT ?,?,'credit',?,?,?,? WHERE changes()=1 AND ?>0").bind(crypto.randomUUID(),wallet.id,credit,"lirtak-trade:"+trade.id+":settlement",user.id,"إغلاق تلقائي بسبب بلوغ TP/SL بعد رسوم الإغلاق",credit),
+        env.DB.prepare("INSERT INTO lirtak_fee_events(id,user_id,trade_id,fee_type,amount_cents,notional_cents,rate_bps,idempotency_key,created_at) SELECT ?,?,?,'close',?,?,?,?,? WHERE changes()=1 AND ?>0").bind(crypto.randomUUID(),user.id,trade.id,closeFee,closeNotional,closeRate,"lirtak-fee:"+trade.id+":close",now,closeFee)
       ]);
       if(!settled?.[1]?.meta?.changes) continue;
       trade._autoClosed=true;
