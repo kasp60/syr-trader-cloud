@@ -191,10 +191,31 @@ export async function handleLiveMarketRequest(request,env,url) {
   }
   if(url.pathname==="/api/lirtak/positions" && request.method==="GET") {
     const rows=await env.DB.prepare(`SELECT t.id,t.instrument_id,t.direction,t.margin_cents AS marginCents,t.leverage,t.quantity_micro AS quantityMicro,
-      t.entry_price_micro AS entryPriceMicro,t.opened_at AS openedAt,i.symbol,i.name,q.bid_micro AS bidMicro,q.ask_micro AS askMicro,q.mid_micro AS midMicro
+      t.entry_price_micro AS entryPriceMicro,t.take_profit_micro AS takeProfitMicro,t.stop_loss_micro AS stopLossMicro,t.opened_at AS openedAt,i.symbol,i.name,q.bid_micro AS bidMicro,q.ask_micro AS askMicro,q.mid_micro AS midMicro
       FROM demo_trades t JOIN live_market_instruments i ON i.id=t.instrument_id
       LEFT JOIN live_market_quotes q ON q.instrument_id=t.instrument_id WHERE t.user_id=? AND t.status='open' ORDER BY t.opened_at DESC`).bind(user.id).all();
-    const open=(rows.results||[]).map(t=>{
+    // Auto-settle TP/SL when a fresh market quote crosses a saved trigger.
+    for (const trade of (rows.results||[])) {
+      const exit=Number(trade.direction==="long"?(trade.bidMicro||trade.midMicro||0):(trade.askMicro||trade.midMicro||0));
+      const tp=Number(trade.takeProfitMicro||0),sl=Number(trade.stopLossMicro||0),mark=Number(trade.midMicro||exit);
+      const triggered=exit>0&&((tp>0&&(trade.direction==="long"?mark>=tp:mark<=tp))||(sl>0&&(trade.direction==="long"?mark<=sl:mark>=sl)));
+      if(!triggered) continue;
+      const move=trade.direction==="long"?exit-Number(trade.entryPriceMicro):Number(trade.entryPriceMicro)-exit;
+      const raw=(BigInt(trade.marginCents)*BigInt(trade.leverage)*BigInt(move))/BigInt(trade.entryPriceMicro);
+      const minPnl=-BigInt(trade.marginCents),maxPnl=BigInt(Number.MAX_SAFE_INTEGER)-BigInt(trade.marginCents);
+      const pnl=Number(raw<minPnl?minPnl:raw>maxPnl?maxPnl:raw),credit=Number(trade.marginCents)+pnl,now=new Date().toISOString();
+      const wallet=await env.DB.prepare("SELECT w.id FROM wallets w JOIN assets a ON a.id=w.asset_id WHERE w.user_id=? AND a.symbol='USD'").bind(user.id).first();
+      if(!wallet) continue;
+      const settled=await env.DB.batch([
+        env.DB.prepare("UPDATE wallets SET balance_minor=balance_minor+?,updated_at=? WHERE id=? AND balance_minor<=9007199254740991-? AND EXISTS(SELECT 1 FROM demo_trades WHERE id=? AND user_id=? AND status='open')").bind(credit,now,wallet.id,credit,trade.id,user.id),
+        env.DB.prepare("UPDATE demo_trades SET status='closed',closed_at=?,exit_price_micro=?,pnl_cents=? WHERE id=? AND user_id=? AND status='open' AND changes()=1").bind(now,exit,pnl,trade.id,user.id),
+        env.DB.prepare("INSERT INTO ledger_entries(id,wallet_id,entry_type,amount_minor,idempotency_key,created_by,note) SELECT ?,?,'credit',?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),wallet.id,credit,"lirtak-trade:"+trade.id+":settlement",user.id,"إغلاق تلقائي بسبب بلوغ TP/SL")
+      ]);
+      if(!settled?.[1]?.meta?.changes) continue;
+      trade._autoClosed=true;
+    }
+    const stillOpen=(rows.results||[]).filter(t=>!t._autoClosed);
+    const open=stillOpen.map(t=>{
       const entry=BigInt(t.entryPriceMicro||0),mid=Number(t.midMicro||0);
       const mark=BigInt(t.direction==="long"?(t.bidMicro||t.midMicro||0):(t.askMicro||t.midMicro||0));
       let pnlCents=null;
@@ -248,6 +269,34 @@ export async function handleLiveMarketRequest(request,env,url) {
     }
     if(!result?.[0]?.meta?.changes||!result?.[1]?.meta?.changes) return json({ok:false,error:"رصيد محفظة الدولار غير كافٍ للهامش"},409);
     return json({ok:true,tradeId:id,entryPriceMicro:price,marginCents,leverage,quantityMicro});
+  }
+  if(url.pathname==="/api/lirtak/position-leverage" && request.method==="POST") {
+    if(request.headers.get("Origin")!==url.origin) return json({ok:false,error:"طلب غير موثوق"},403);
+    let body;try{body=await request.json();}catch{return json({ok:false,error:"بيانات غير صحيحة"},400);}
+    const id=String(body.tradeId||""),leverage=Number(body.leverage);
+    if(!id||id.length>80||!Number.isInteger(leverage)||leverage<1||leverage>20) return json({ok:false,error:"الرافعة يجب أن تكون بين 1 و20"},400);
+    const trade=await env.DB.prepare("SELECT id,margin_cents AS marginCents,entry_price_micro AS entryPriceMicro FROM demo_trades WHERE id=? AND user_id=? AND status='open'").bind(id,user.id).first();
+    if(!trade) return json({ok:false,error:"الصفقة غير موجودة أو مغلقة"},404);
+    const notional=Number(trade.marginCents)*leverage;
+    if(!Number.isSafeInteger(notional)||notional<=0) return json({ok:false,error:"حجم الصفقة خارج النطاق"},400);
+    const quantity=Number((BigInt(trade.marginCents)*BigInt(leverage)*10000000000n)/BigInt(trade.entryPriceMicro));
+    if(!Number.isSafeInteger(quantity)||quantity<=0) return json({ok:false,error:"حجم الصفقة خارج النطاق"},400);
+    const result=await env.DB.prepare("UPDATE demo_trades SET leverage=?,quantity_micro=? WHERE id=? AND user_id=? AND status='open'").bind(leverage,quantity,id,user.id).run();
+    if(!result.meta?.changes) return json({ok:false,error:"تعذر تحديث الرافعة"},409);
+    return json({ok:true,leverage,quantityMicro:quantity,notionalCents:notional});
+  }
+  if(url.pathname==="/api/lirtak/position-tpsl" && request.method==="POST") {
+    if(request.headers.get("Origin")!==url.origin) return json({ok:false,error:"طلب غير موثوق"},403);
+    let body;try{body=await request.json();}catch{return json({ok:false,error:"بيانات غير صحيحة"},400);}
+    const id=String(body.tradeId||""),tp=body.takeProfit==null||body.takeProfit===""?null:Number(body.takeProfit),sl=body.stopLoss==null||body.stopLoss===""?null:Number(body.stopLoss);
+    if(!id||id.length>80||((tp===null)&&(sl===null))||((tp!==null&&(!Number.isFinite(tp)||tp<=0||tp>1e12)))||((sl!==null&&(!Number.isFinite(sl)||sl<=0||sl>1e12)))) return json({ok:false,error:"أدخل سعراً صحيحاً لجني الأرباح أو وقف الخسارة"},400);
+    const trade=await env.DB.prepare("SELECT id,direction,entry_price_micro AS entryPriceMicro FROM demo_trades WHERE id=? AND user_id=? AND status='open'").bind(id,user.id).first();
+    if(!trade) return json({ok:false,error:"الصفقة غير موجودة أو مغلقة"},404);
+    const tpMicro=tp===null?null:Math.round(tp*1e6),slMicro=sl===null?null:Math.round(sl*1e6),entry=Number(trade.entryPriceMicro);
+    if((tpMicro!==null&&(trade.direction==="long"?tpMicro<=entry:tpMicro>=entry))||(slMicro!==null&&(trade.direction==="long"?slMicro>=entry:slMicro<=entry))) return json({ok:false,error:"تحقق من موضع TP/SL بالنسبة لسعر الدخول واتجاه الصفقة"},400);
+    const result=await env.DB.prepare("UPDATE demo_trades SET take_profit_micro=?,stop_loss_micro=? WHERE id=? AND user_id=? AND status='open'").bind(tpMicro,slMicro,id,user.id).run();
+    if(!result.meta?.changes) return json({ok:false,error:"تعذر حفظ TP/SL"},409);
+    return json({ok:true,takeProfitMicro:tpMicro,stopLossMicro:slMicro});
   }
   if(url.pathname==="/api/lirtak/close" && request.method==="POST") {
     if(request.headers.get("Origin")!==url.origin) return json({ok:false,error:"طلب غير موثوق"},403);
