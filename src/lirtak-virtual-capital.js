@@ -12,6 +12,7 @@ export async function handleLirtakVirtualCapital(request,env,url){
  if(!env.DB)return json({ok:false,error:"قاعدة البيانات غير متاحة"},503);
  const user=await adminFor(request,env.DB);
  if(!user||user.status!=="active")return json({ok:false,error:"سجّل الدخول بحساب المدير"},401);
+ await env.DB.prepare("INSERT OR IGNORE INTO lirtak_live_settings(setting_key,setting_value) VALUES ('simulated_operating_capital_minor','1000000000000'),('simulated_trading_mode','1')").run();
  if(user.role!=="admin")return json({ok:false,error:"غير مصرح"},403);
  if(request.method==="GET"){
   const rows=await env.DB.prepare("SELECT setting_key,setting_value FROM lirtak_live_settings WHERE setting_key IN ('simulated_operating_capital_minor','simulated_trading_mode','live_trading_enabled')").all();
