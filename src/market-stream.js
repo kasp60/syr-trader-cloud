@@ -156,7 +156,7 @@ export class MarketStream extends DurableObject{
     }finally{this.pollInFlight=false;}
   }
   async alarm(){
-    try{await this.pollProvider();if(this.telegramDirty||!(await this.loadTelegramState()).messageId)await this.flushTelegram();}
+    try{await this.pollProvider();await this.flushTelegram();}
     catch(error){console.error("LIRTAK_MARKET_FEED_ERROR",error instanceof Error?error.message:String(error));}
     finally{await this.ctx.storage.setAlarm(Date.now()+Math.max(POLL_MS,Math.min(60000,Number(this.pollDelayMs||POLL_MS))));}
   }
