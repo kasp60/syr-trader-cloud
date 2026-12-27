@@ -198,7 +198,7 @@ export async function handleLiveMarketRequest(request,env,url) {
     const prior=await env.DB.prepare("SELECT id FROM demo_trades WHERE user_id=? AND idempotency_key=?").bind(user.id,key).first();
     if(prior) return json({ok:false,error:"تم استلام هذا الأمر مسبقاً"},409);
     const quote=await getQuote(env.DB,instrumentId);
-    if(!quote||!quote.midMicro||(!["biquote_closed","biquote"].includes(quote.source)&&Number(quote.ageSeconds)>300)) return json({ok:false,error:"السعر غير متاح؛ لم تُفتح الصفقة"},409);
+    if(!quote||!quote.midMicro||(quote.source!=="biquote_closed"&&Number(quote.ageSeconds)>300)) return json({ok:false,error:"السعر غير متاح؛ لم تُفتح الصفقة"},409);
     const price=direction==="long"?Number(quote.askMicro):Number(quote.bidMicro);
     const marginCents=Math.round(margin*100),notionalCents=marginCents*leverage;
     if(!Number.isSafeInteger(notionalCents)||notionalCents<=0) return json({ok:false,error:"قيمة الصفقة خارج النطاق"},400);
