@@ -10,14 +10,14 @@ export function isPlausibleQuoteMove(previousMidMicro, nextMidMicro, maxChange =
   return Number.isFinite(change) && change <= maxChange;
 }
 
-export function normalizeBinanceTicker(payload, now = Date.now()) {
-  const tick = payload?.data ?? payload;
-  if (!tick || String(tick.s || "").toUpperCase() !== "BTCUSDT") return null;
-  const bid = Number(tick.b), ask = Number(tick.a);
-  const eventAt = Number(tick.E ?? tick.T);
-  if (!Number.isFinite(bid) || !Number.isFinite(ask) || bid <= 0 || ask < bid ||
-      !Number.isFinite(eventAt) || eventAt <= 0 || eventAt > now + 30000 ||
-      now - eventAt > 30000) return null;
+export function normalizeBybitTicker(payload, now = Date.now()) {
+  const data = Array.isArray(payload?.data) ? payload.data[0] : payload?.data;
+  const symbol = String(data?.symbol || String(payload?.topic || "").split(".").at(-1) || "").toUpperCase();
+  const bid = Number(data?.bid1Price), ask = Number(data?.ask1Price);
+  const eventAt = Number(payload?.ts);
+  if (symbol !== "BTCUSDT" || !Number.isFinite(bid) || !Number.isFinite(ask) ||
+      bid <= 0 || ask < bid || !Number.isFinite(eventAt) || eventAt <= 0 ||
+      eventAt > now + 30000 || now - eventAt > 30000) return null;
   const bidMicro = Math.round(bid * 1e6), askMicro = Math.round(ask * 1e6);
   const midMicro = Math.round(((bid + ask) / 2) * 1e6);
   if (![bidMicro, askMicro, midMicro].every(Number.isSafeInteger) ||
@@ -25,6 +25,6 @@ export function normalizeBinanceTicker(payload, now = Date.now()) {
   return {
     bidMicro, askMicro, midMicro,
     providerTimestamp: new Date(eventAt).toISOString(),
-    source: "binance_spot_btcusdt"
+    source: "bybit_spot_btcusdt"
   };
 }
