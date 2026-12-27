@@ -1,6 +1,7 @@
 import { marketQuote, tradeReserveLock } from "./reserve-risk.js";
 
 import { summarizeOpenTradePnl } from "./trading-performance.js";
+import { ensureD1Column } from "./d1-schema.js";
 export { MarketStream } from "./market-stream.js";
 
 const json = (data, status = 200, headers = {}) =>
@@ -261,13 +262,12 @@ const ensureFinanceSchema = async (db) => {
     db.prepare("INSERT OR IGNORE INTO platform_reserve_balances(asset_symbol,balance_minor,reserved_minor) VALUES('SYP',0,0),('USD',0,0)"),
     db.prepare("CREATE TABLE IF NOT EXISTS platform_reserve_ledger (id TEXT PRIMARY KEY, asset_symbol TEXT NOT NULL CHECK(asset_symbol IN ('SYP','USD')), event_type TEXT NOT NULL CHECK(event_type IN ('funding','trade_payout','trade_gain','liquidation_gain')), amount_minor INTEGER NOT NULL, reference_id TEXT NOT NULL, note TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(event_type,reference_id))")
   ]);
-  const reserveColumns=await db.prepare("PRAGMA table_info(platform_reserve_balances)").all();
-  if(!(reserveColumns.results||[]).some(column=>column.name==="required_minor")) await db.prepare("ALTER TABLE platform_reserve_balances ADD COLUMN required_minor INTEGER NOT NULL DEFAULT 0").run();
-  if(!(reserveColumns.results||[]).some(column=>column.name==="deficit_minor")) await db.prepare("ALTER TABLE platform_reserve_balances ADD COLUMN deficit_minor INTEGER NOT NULL DEFAULT 0").run();
-  const depositColumns=await db.prepare("PRAGMA table_info(deposit_requests)").all();
-  if(!(depositColumns.results||[]).some(column=>column.name==="asset_symbol")){
-    await db.prepare("ALTER TABLE deposit_requests ADD COLUMN asset_symbol TEXT NOT NULL DEFAULT 'SYP'").run();
-  }
+  // Multiple API requests can initialize the schema concurrently on first load.
+  // Re-check after ALTER errors so a concurrent request adding the same column
+  // does not turn an otherwise successful request into an HTTP 500.
+  await ensureD1Column(db,"platform_reserve_balances","required_minor","INTEGER NOT NULL DEFAULT 0");
+  await ensureD1Column(db,"platform_reserve_balances","deficit_minor","INTEGER NOT NULL DEFAULT 0");
+  await ensureD1Column(db,"deposit_requests","asset_symbol","TEXT NOT NULL DEFAULT 'SYP'");
   const missing=await db.prepare("SELECT u.id FROM users u LEFT JOIN member_codes m ON m.user_id=u.id WHERE m.user_id IS NULL").all();
   for(const row of (missing.results||[])){
     for(let attempt=0;attempt<8;attempt++){
@@ -285,9 +285,8 @@ const ensurePlatformReserveSchema = async (db) => {
     db.prepare("CREATE TABLE IF NOT EXISTS platform_reserve_ledger (id TEXT PRIMARY KEY, asset_symbol TEXT NOT NULL CHECK(asset_symbol IN ('SYP','USD')), event_type TEXT NOT NULL CHECK(event_type IN ('funding','trade_payout','trade_gain','liquidation_gain')), amount_minor INTEGER NOT NULL, reference_id TEXT NOT NULL, note TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(event_type,reference_id))"),
     db.prepare("INSERT OR IGNORE INTO platform_reserve_balances(asset_symbol,balance_minor,reserved_minor) VALUES('SYP',0,0),('USD',0,0)")
   ]);
-  const columns=await db.prepare("PRAGMA table_info(platform_reserve_balances)").all();
-  if(!(columns.results||[]).some(column=>column.name==="required_minor"))await db.prepare("ALTER TABLE platform_reserve_balances ADD COLUMN required_minor INTEGER NOT NULL DEFAULT 0").run();
-  if(!(columns.results||[]).some(column=>column.name==="deficit_minor"))await db.prepare("ALTER TABLE platform_reserve_balances ADD COLUMN deficit_minor INTEGER NOT NULL DEFAULT 0").run();
+  await ensureD1Column(db,"platform_reserve_balances","required_minor","INTEGER NOT NULL DEFAULT 0");
+  await ensureD1Column(db,"platform_reserve_balances","deficit_minor","INTEGER NOT NULL DEFAULT 0");
 };
 
 const ensureSypMarket = async (db) => {
