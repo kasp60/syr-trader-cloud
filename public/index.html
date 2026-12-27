@@ -213,7 +213,7 @@
     .copy-member-code{padding:6px 10px;border:1px solid rgba(40,217,176,.35);background:rgba(40,217,176,.12);color:#72f2d2;border-radius:8px;font-size:12px;white-space:nowrap}
     .member-code-copy-status{font-size:12px;color:#72f2d2}
     .account-session-actions{display:flex;flex-wrap:wrap;gap:12px}
-    #pullRefreshIndicator{position:fixed;top:10px;left:50%;z-index:1000;transform:translate(-50%,-160%);opacity:0;pointer-events:none;background:#142238;border:1px solid rgba(40,217,176,.4);color:#72f2d2;padding:9px 16px;border-radius:24px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.3);transition:transform .18s ease,opacity .18s ease;white-space:nowrap}
+    #pullRefreshIndicator{position:fixed;top:calc(10px + env(safe-area-inset-top, 0px));left:50%;z-index:1000;transform:translate(-50%,-160%);opacity:0;pointer-events:none;background:#142238;border:1px solid rgba(40,217,176,.4);color:#72f2d2;padding:9px 16px;border-radius:24px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.3);transition:transform .18s ease,opacity .18s ease;white-space:nowrap}
     #pullRefreshIndicator.visible{transform:translate(-50%,0);opacity:1}
     .account-session-actions button{margin:0}
 
@@ -284,6 +284,7 @@
     .wallet-scanner-wrap{margin:12px 0;background:#05080c;border-radius:12px;overflow:hidden}
     .wallet-scanner-wrap video{display:block;width:100%;max-height:320px;object-fit:cover}
     .wallet-scanner-wrap p{padding:0 12px}
+    .wallet-transfer-full-width{display:block;width:100%;margin-top:10px}
     .wallet-recipient-preview{padding:12px;margin:10px 0;border:1px solid rgba(43,201,149,.28);border-radius:11px;background:rgba(43,201,149,.07)}
     #confirmWalletTransfer:disabled{opacity:.45;cursor:not-allowed}
     @media(max-width:520px){.wallet-qr-actions{flex-direction:column}.wallet-qr-actions button{width:100%}.wallet-qr-panel{padding:13px}}
@@ -508,15 +509,15 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
             <section id="sendQrPanel" class="wallet-qr-panel hidden">
               <h3>إرسال ليرة</h3>
               <div class="wallet-scanner-wrap hidden" id="walletScannerWrap"><video id="walletScannerVideo" playsinline muted></video><p id="walletScannerStatus" class="muted">وجّه الكاميرا نحو رمز QR.</p></div>
-              <div class="wallet-qr-actions"><button type="button" class="primary" id="startWalletScanner">فتح الكاميرا لمسح QR</button><button type="button" id="stopWalletScanner">إيقاف الكاميرا</button></div>
+              <div class="wallet-qr-actions"><button type="button" class="primary" id="startWalletScanner">فتح الكاميرا لمسح QR</button><button type="button" id="stopWalletScanner" class="hidden">إيقاف الكاميرا</button></div>
               <label for="recipientMemberCode">رقم حساب المستلم</label><input id="recipientMemberCode" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="أدخل رقم العضوية">
-              <button type="button" id="lookupWalletRecipient">تحقق من الحساب</button>
+              <button type="button" id="lookupWalletRecipient" class="wallet-transfer-full-width">تحقق من الحساب</button>
               <div id="walletRecipientPreview" class="wallet-recipient-preview hidden"></div>
               <label for="transferAmount">المبلغ بالليرة</label><input id="transferAmount" type="number" min="1" step="1" required placeholder="المبلغ">
-              <button type="button" class="primary" id="confirmWalletTransfer" disabled>تأكيد إرسال الليرات</button>
+              <button type="button" class="primary wallet-transfer-full-width" id="confirmWalletTransfer" disabled>تأكيد إرسال الليرات</button>
               <div id="transferMessage" class="message" role="status"></div>
             </section>
-            <div class="notice member-code-notice">رقم حسابك في ليرتك: <strong id="walletMemberCode">—</strong> <button type="button" id="copyWalletMemberCode" class="copy-member-code" aria-label="نسخ رقم الحساب">نسخ الرقم</button><span id="memberCodeCopyStatus" class="member-code-copy-status" role="status" aria-live="polite"></span></div>
+            <div class="notice member-code-notice">رقم حسابك في ليرتك: <strong id="walletMemberCode">—</strong> <button type="button" id="openAccountQr" class="copy-member-code">عرض QR حسابي</button> <button type="button" id="copyWalletMemberCode" class="copy-member-code" aria-label="نسخ رقم الحساب">نسخ الرقم</button><span id="memberCodeCopyStatus" class="member-code-copy-status" role="status" aria-live="polite"></span></div>
             <h3 style="margin-top:22px">إيداع بالدولار</h3>
             <p class="muted">أدخل المبلغ وأرفق إثبات الإيداع.</p>
             <form id="depositForm">
@@ -1796,7 +1797,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
   let walletScannerStream=null;
   let walletRecipientVerified=false;
   const walletQrPayload=()=>String(walletQrMemberCode||"").trim();
-  const closeWalletScanner=()=>{if(walletScannerStream){walletScannerStream.getTracks().forEach(track=>track.stop());walletScannerStream=null;}const video=$("walletScannerVideo");if(video)video.srcObject=null;$("walletScannerWrap").classList.add("hidden");};
+  const closeWalletScanner=()=>{if(walletScannerStream){walletScannerStream.getTracks().forEach(track=>track.stop());walletScannerStream=null;}const video=$("walletScannerVideo");if(video)video.srcObject=null;$("walletScannerWrap").classList.add("hidden");$("stopWalletScanner").classList.add("hidden");};
   const resetWalletRecipient=()=>{walletRecipientVerified=false;$("confirmWalletTransfer").disabled=true;$("walletRecipientPreview").classList.add("hidden");$("walletRecipientPreview").textContent="";};
   const lookupWalletRecipient=async()=>{
     const code=$("recipientMemberCode").value.trim();resetWalletRecipient();
@@ -1816,6 +1817,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     $("walletReceiveQr").src="https://api.qrserver.com/v1/create-qr-code/?size=480x480&format=png&data="+encodeURIComponent(code);
   });
   $("closeReceiveQr").addEventListener("click",()=>$("receiveQrPanel").classList.add("hidden"));
+  $("openAccountQr").addEventListener("click",()=>$("openReceiveQr").click());
   const startWalletScanner=async()=>{
     if(!("BarcodeDetector" in window)||!navigator.mediaDevices?.getUserMedia){
       $("walletScannerWrap").classList.add("hidden");
@@ -1826,7 +1828,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     try{
       const detector=new BarcodeDetector({formats:["qr_code"]});
       walletScannerStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
-      const video=$("walletScannerVideo");video.srcObject=walletScannerStream;await video.play();$("walletScannerWrap").classList.remove("hidden");
+      const video=$("walletScannerVideo");video.srcObject=walletScannerStream;await video.play();$("walletScannerWrap").classList.remove("hidden");$("stopWalletScanner").classList.remove("hidden");
       $("walletScannerStatus").textContent="امسح رمز المستلم.";
       const scan=async()=>{if(!walletScannerStream)return;try{const codes=await detector.detect(video);if(codes.length){const code=String(codes[0].rawValue||"").trim();if(/^[0-9]{10}$/.test(code)){$("recipientMemberCode").value=code;closeWalletScanner();await lookupWalletRecipient();return;}}}catch{}if(walletScannerStream)requestAnimationFrame(scan);};
       requestAnimationFrame(scan);
@@ -1835,6 +1837,8 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
   $("openSendQr").addEventListener("click",async()=>{
     $("receiveQrPanel").classList.add("hidden");
     $("sendQrPanel").classList.remove("hidden");
+    message($("transferMessage"),"");
+    closeWalletScanner();
     resetWalletRecipient();
     await startWalletScanner();
   });
