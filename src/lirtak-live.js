@@ -174,6 +174,26 @@ export async function handleLiveMarketRequest(request,env,url) {
     return stub.fetch("https://market-stream.internal/socket",{headers:request.headers});
   }
   await ensureAccount(env.DB,user.id);
+  if(url.pathname==="/api/lirtak/sentiment" && request.method==="GET") {
+    const instrumentId=String(url.searchParams.get("instrumentId")||"");
+    if(!isSupportedLiveInstrument(instrumentId)) return json({ok:false,error:"أداة غير معروفة"},400);
+    const totals=await env.DB.prepare(`SELECT direction,COALESCE(SUM(margin_cents*leverage),0) AS notionalCents,COUNT(*) AS tradeCount
+      FROM demo_trades WHERE instrument_id=? AND status='open' GROUP BY direction`).bind(instrumentId).all();
+    const byDirection=new Map((totals.results||[]).map(row=>[row.direction,row]));
+    const buyCents=Number(byDirection.get("long")?.notionalCents||0),sellCents=Number(byDirection.get("short")?.notionalCents||0);
+    const total=buyCents+sellCents;
+    if(total>0){
+      const buyPercent=Math.round(buyCents/total*100);
+      return json({ok:true,buyPercent,sellPercent:100-buyPercent,buyNotionalCents:buyCents,sellNotionalCents:sellCents,
+        buyTrades:Number(byDirection.get("long")?.tradeCount||0),sellTrades:Number(byDirection.get("short")?.tradeCount||0),basis:"open_positions"});
+    }
+    const history=await env.DB.prepare("SELECT mid_micro AS midMicro FROM live_market_history WHERE instrument_id=? ORDER BY provider_timestamp DESC LIMIT 24").bind(instrumentId).all();
+    const prices=(history.results||[]).map(row=>Number(row.midMicro)).filter(value=>Number.isFinite(value)&&value>0).reverse();
+    let up=0,down=0;
+    for(let i=1;i<prices.length;i++){const delta=prices[i]-prices[i-1];if(delta>0)up+=delta;else if(delta<0)down-=delta;}
+    const movement=up+down,buyPercent=movement>0?Math.round(up/movement*100):50;
+    return json({ok:true,buyPercent,sellPercent:100-buyPercent,buyNotionalCents:0,sellNotionalCents:0,buyTrades:0,sellTrades:0,basis:"price_momentum"});
+  }
   if(url.pathname==="/api/lirtak/market" && request.method==="GET") {
     const rows=await env.DB.prepare(`SELECT i.id,i.symbol,i.name,q.bid_micro AS bidMicro,q.ask_micro AS askMicro,q.mid_micro AS midMicro,
       q.provider_timestamp AS providerTimestamp,q.received_at AS receivedAt,q.source,
