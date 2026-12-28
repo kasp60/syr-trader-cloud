@@ -2125,17 +2125,38 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       $("walletScannerStatus").textContent="امسح رمز المستلم أمام الكاميرا.";
       const canvas=document.createElement("canvas");
       const context=canvas.getContext("2d",{willReadFrequently:true});
-      let scanning=false;
+      let scanning=false,barcodeDetector=null;
+      if("BarcodeDetector" in window){
+        try{
+          const formats=await window.BarcodeDetector.getSupportedFormats();
+          if(formats.includes("qr_code"))barcodeDetector=new window.BarcodeDetector({formats:["qr_code"]});
+        }catch(error){console.info("LIRTAK_QR_BARCODE_DETECTOR_UNAVAILABLE",error);}
+      }
       const scan=async()=>{
         if(!walletScannerStream||scanning)return;
         scanning=true;
         try{
-          if(video.readyState>=HTMLMediaElement.HAVE_CURRENT_DATA&&video.videoWidth&&window.jsQR){
-            canvas.width=video.videoWidth;canvas.height=video.videoHeight;
-            context.drawImage(video,0,0,canvas.width,canvas.height);
-            const frame=context.getImageData(0,0,canvas.width,canvas.height);
-            const result=jsQR(frame.data,frame.width,frame.height,{inversionAttempts:"attemptBoth"});
-            if(result?.data){await acceptWalletQrValue(result.data);return;}
+          if(video.readyState>=HTMLMediaElement.HAVE_CURRENT_DATA&&video.videoWidth){
+            let rawValue="";
+            if(barcodeDetector){
+              try{
+                const detected=await barcodeDetector.detect(video);
+                rawValue=detected.find(item=>item.rawValue)?.rawValue||"";
+              }catch(error){
+                console.info("LIRTAK_QR_BARCODE_DETECTOR_FALLBACK",error);
+                barcodeDetector=null;
+              }
+            }
+            if(!rawValue&&window.jsQR){
+              const scale=Math.min(1,960/Math.max(video.videoWidth,video.videoHeight));
+              canvas.width=Math.max(1,Math.round(video.videoWidth*scale));
+              canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+              context.drawImage(video,0,0,canvas.width,canvas.height);
+              const frame=context.getImageData(0,0,canvas.width,canvas.height);
+              const decoded=window.jsQR(frame.data,frame.width,frame.height,{inversionAttempts:"attemptBoth"});
+              rawValue=decoded?.data||"";
+            }
+            if(rawValue){await acceptWalletQrValue(rawValue);return;}
           }
         }catch(error){console.warn("LIRTAK_QR_FRAME_ERROR",error);}
         finally{scanning=false;}
