@@ -9,6 +9,21 @@ export { MarketStream } from "./market-stream.js";
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.pathname === "/og-image.png" || url.pathname === "/favicon.png") {
+      const asset = await env.ASSETS.fetch(new Request(new URL("/lirtak-logo.png.base64", url)));
+      if (!asset.ok) return new Response("Logo asset unavailable", { status: 404 });
+      const encoded = (await asset.text()).trim();
+      const binary = atob(encoded);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return new Response(bytes, {
+        headers: {
+          "content-type": "image/png",
+          "cache-control": "public, max-age=86400, s-maxage=604800",
+          "x-content-type-options": "nosniff"
+        }
+      });
+    }
     if (url.pathname === "/api/lirtak/virtual-capital") {
       try { return await handleLirtakVirtualCapital(request, env, url); }
       catch (error) {
