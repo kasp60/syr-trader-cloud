@@ -1279,7 +1279,7 @@ const authApi = async (request, env, url) => {
     let body;
     try { body = await readJson(request); } catch { return json({ ok: false, error: "بيانات الطلب غير صحيحة" }, 400); }
     const email = String(body.email || "").trim().toLowerCase();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254) return json({ ok: false, error: "يرجى إدخال بريد إلكتروني صحيح" }, 400);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return json({ ok: false, error: "يرجى إدخال بريد إلكتروني صحيح" }, 400);
     await env.DB.prepare(`CREATE TABLE IF NOT EXISTS password_reset_requests (
       email TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       code_salt TEXT NOT NULL, code_hash TEXT NOT NULL, expires_at INTEGER NOT NULL,
@@ -1306,7 +1306,7 @@ const authApi = async (request, env, url) => {
           method:"POST", headers:{"authorization":"Bearer "+apiKey,"content-type":"application/json"},
           body:JSON.stringify({
             from,to:[email],subject:"رمز استعادة كلمة المرور - LIRTAK",
-            text:"رمز استعادة كلمة المرور في ليرتك هو: "+code+"\\nصلاحية الرمز 15 دقيقة. إذا لم تطلب الاستعادة فتجاهل هذه الرسالة.",
+            text:"رمز استعادة كلمة المرور في ليرتك هو: "+code+"\nصلاحية الرمز 15 دقيقة. إذا لم تطلب الاستعادة فتجاهل هذه الرسالة.",
             html:"<div dir=\"rtl\" style=\"font-family:Arial,sans-serif;line-height:1.8\"><h2>استعادة كلمة المرور - ليرتك</h2><p>رمز التحقق الخاص بك:</p><div style=\"font-size:32px;font-weight:bold;letter-spacing:8px\">"+code+"</div><p>تنتهي صلاحية الرمز بعد 15 دقيقة. إذا لم تطلب الاستعادة فتجاهل هذه الرسالة.</p></div>"
           }), signal:AbortSignal.timeout(10000)
         });
