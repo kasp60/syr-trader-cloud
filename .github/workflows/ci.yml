@@ -19,10 +19,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check Worker syntax
-        run: node --check src/index.js && node --check src/market-stream.js && node --check src/market-motion.js && node --check src/trading-performance.js && node --check src/lirtak-live.js && node --check src/lirtak-worker.js
+      - name: Check all Worker modules
+        run: npm run check
       - name: Run reserve risk unit tests
         run: npm test
-      - name: Check browser script syntax
+      - name: Check all inline browser scripts
         run: >-
-          node -e 'const fs = require("node:fs"); const vm = require("node:vm"); for (const file of ["public/index.html", "public/markets.html"]) { const html = fs.readFileSync(file, "utf8"); const start = html.indexOf("<script>"); const end = html.indexOf("</script>", start); if (start < 0 || end < 0) throw new Error(`Inline script not found in ${file}`); new vm.Script(html.slice(start + 8, end)); }'
+          node -e 'const fs = require("node:fs"); const vm = require("node:vm"); for (const file of ["public/index.html", "public/markets.html"]) { const html = fs.readFileSync(file, "utf8"); const re = /<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi; let match, checked = 0; while ((match = re.exec(html))) { const attrs = match[1]; const type = attrs.match(/\\btype=["\\x27]([^"\\x27]+)["\\x27]/i)?.[1]?.toLowerCase() || ""; if (/\\bsrc\\s*=/i.test(attrs) || (type && !["module","text/javascript","application/javascript"].includes(type))) continue; new vm.Script(match[2], { filename: file + ":inline-" + (++checked) }); } if (!checked) throw new Error("No inline JavaScript checked in " + file); }'
