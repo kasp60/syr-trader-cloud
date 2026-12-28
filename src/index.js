@@ -1288,13 +1288,13 @@ const authApi = async (request, env, url) => {
 
     if (url.pathname === "/api/auth/forgot-password") {
       const generic = { ok: true, message: "إذا كان البريد مسجلاً لدينا، فسيصلك رمز الاستعادة خلال لحظات." };
+      const apiKey = String(env.RESEND_API_KEY || "").trim(), from = String(env.RESEND_FROM_EMAIL || "").trim();
+      if (!apiKey || !from) return json({ ok: false, error: "خدمة إرسال البريد غير مهيأة حالياً. حاول لاحقاً." }, 503);
       const user = await env.DB.prepare("SELECT id,email FROM users WHERE email=? AND status='active' LIMIT 1").bind(email).first();
       if (!user) return json(generic);
       const now = Date.now();
       const previous = await env.DB.prepare("SELECT created_at FROM password_reset_requests WHERE email=? LIMIT 1").bind(email).first();
       if (previous && now - Number(previous.created_at || 0) < 60000) return json(generic);
-      const apiKey = String(env.RESEND_API_KEY || "").trim(), from = String(env.RESEND_FROM_EMAIL || "").trim();
-      if (!apiKey || !from) return json({ ok: false, error: "خدمة إرسال البريد غير مهيأة حالياً. حاول لاحقاً." }, 503);
       const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
       const salt = randomToken(16), codeHash = await sha256(salt + "|" + code), expiresAt = now + 15 * 60 * 1000;
       await env.DB.prepare(`INSERT INTO password_reset_requests(email,user_id,code_salt,code_hash,expires_at,attempts,created_at)
@@ -1315,7 +1315,7 @@ const authApi = async (request, env, url) => {
       } catch(error) {
         await env.DB.prepare("DELETE FROM password_reset_requests WHERE email=? AND code_hash=?").bind(email,codeHash).run();
         console.error("LIRTAK_PASSWORD_RESET_EMAIL_FAILED",error instanceof Error?error.message:String(error));
-        return json({ok:false,error:"تعذر إرسال رسالة الاستعادة حالياً. حاول لاحقاً."},502);
+        return json(generic);
       }
       return json(generic);
     }
@@ -1329,12 +1329,13 @@ const authApi = async (request, env, url) => {
       if(record)await env.DB.prepare("DELETE FROM password_reset_requests WHERE email=?").bind(email).run();
       return json({ok:false,error:"رمز التحقق غير صحيح أو انتهت صلاحيته. اطلب رمزاً جديداً."},400);
     }
-    await env.DB.prepare("UPDATE password_reset_requests SET attempts=attempts+1 WHERE email=? AND expires_at>? AND attempts<5").bind(email,now).run();
+    const attempt=await env.DB.prepare("UPDATE password_reset_requests SET attempts=attempts+1 WHERE email=? AND expires_at>? AND attempts<5 RETURNING attempts").bind(email,now).first();
+    if(!attempt)return json({ok:false,error:"انتهت المحاولات أو صلاحية الرمز. اطلب رمزاً جديداً."},400);
     const actual=await sha256(String(record.code_salt)+"|"+code),expected=String(record.code_hash||"");
     let difference=actual.length^expected.length;
     for(let i=0;i<Math.max(actual.length,expected.length);i++)difference|=(actual.charCodeAt(i)||0)^(expected.charCodeAt(i)||0);
     if(difference!==0){
-      const attempts=Number(record.attempts)+1;
+      const attempts=Number(attempt.attempts);
       if(attempts>=5)await env.DB.prepare("DELETE FROM password_reset_requests WHERE email=?").bind(email).run();
       return json({ok:false,error:attempts>=5?"انتهت المحاولات. اطلب رمز استعادة جديداً.":"رمز التحقق غير صحيح."},400);
     }
