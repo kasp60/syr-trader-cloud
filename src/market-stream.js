@@ -121,7 +121,7 @@ export class MarketStream extends DurableObject{
     return response.json();
   }
   async flushTelegram(force=false,bypassRetry=false){
-    const chatId=String(this.env.TELEGRAM_CHANNEL_ID||"").trim();
+    const chatId=String(this.env.TELEGRAM_CHANNEL_USERNAME||this.env.TELEGRAM_CHANNEL_ID||"").trim();
     if(!chatId)return {ok:false,error:"TELEGRAM_CHANNEL_ID is missing"};
     const state=await this.loadTelegramState(),now=Date.now();
     if(state.chatId!==chatId)Object.assign(state,{chatId,messageId:0,text:"",lastSentAt:0,retryAt:0});
