@@ -142,10 +142,17 @@ const currentUser = async (request, db) => {
 };
 
 
-const requireSameOrigin = () => {
-  // Every call site is inside walletApi, which validates an active session
-  // (Cookie or Bearer token) before routing. Session cookies are SameSite=Strict.
-  // Do not reject authenticated native WebView requests because of Origin/Referer.
+const requireSameOrigin = (request, url) => {
+  // Enforce browser Origin/Referer when supplied. Keep compatibility with native
+  // WebView clients that may omit both headers; session cookies are SameSite=Strict.
+  const origin = request.headers.get("Origin");
+  if (origin) {
+    try { return new URL(origin).origin === url.origin; } catch { return false; }
+  }
+  const referer = request.headers.get("Referer");
+  if (referer) {
+    try { return new URL(referer).origin === url.origin; } catch { return false; }
+  }
   return true;
 };
 
@@ -1294,6 +1301,29 @@ const authApi = async (request, env, url) => {
 
     if (url.pathname === "/api/auth/forgot-password") {
       const generic = { ok: true, message: "إذا كان البريد مسجلاً لدينا، فسيصلك رمز الاستعادة خلال لحظات." };
+      // Throttle password-reset email requests per client IP, independent of target email.
+      const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+      const resetIpKey = await sha256("password-reset|" + clientIp);
+      const nowSeconds = Math.floor(Date.now() / 1000);
+      await env.DB.prepare(`CREATE TABLE IF NOT EXISTS auth_login_limits (
+        login_key TEXT PRIMARY KEY, attempts INTEGER NOT NULL DEFAULT 0,
+        window_started_at INTEGER NOT NULL, blocked_until INTEGER
+      )`).run();
+      const ipLimit = await env.DB.prepare(`INSERT INTO auth_login_limits
+        (login_key,attempts,window_started_at,blocked_until) VALUES (?,1,?,NULL)
+        ON CONFLICT(login_key) DO UPDATE SET
+          attempts=CASE WHEN auth_login_limits.blocked_until>? THEN auth_login_limits.attempts
+            WHEN auth_login_limits.window_started_at<=? THEN 1 ELSE auth_login_limits.attempts+1 END,
+          window_started_at=CASE WHEN auth_login_limits.blocked_until>? THEN auth_login_limits.window_started_at
+            WHEN auth_login_limits.window_started_at<=? THEN excluded.window_started_at ELSE auth_login_limits.window_started_at END,
+          blocked_until=CASE WHEN auth_login_limits.blocked_until>? THEN auth_login_limits.blocked_until
+            WHEN auth_login_limits.window_started_at<=? THEN NULL
+            WHEN auth_login_limits.attempts+1>=5 THEN ? ELSE auth_login_limits.blocked_until END
+        RETURNING attempts,blocked_until`).bind(resetIpKey,nowSeconds,nowSeconds,nowSeconds-600,nowSeconds,nowSeconds-600,nowSeconds,nowSeconds-600,nowSeconds+600).first();
+      if (Number(ipLimit?.blocked_until || 0) > nowSeconds) {
+        const retryAfter = Math.max(1, Number(ipLimit.blocked_until) - nowSeconds);
+        return json(generic, 429, { "retry-after": String(retryAfter) });
+      }
       const apiKey = String(env.RESEND_API_KEY || "").trim(), from = String(env.RESEND_FROM_EMAIL || "").trim();
       if (!apiKey || !from) return json({ ok: false, error: "خدمة إرسال البريد غير مهيأة حالياً. حاول لاحقاً." }, 503);
       const user = await env.DB.prepare("SELECT id,email FROM users WHERE email=? AND status='active' LIMIT 1").bind(email).first();
