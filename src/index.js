@@ -1273,6 +1273,83 @@ const walletApi = async (request, env, url) => {
 const authApi = async (request, env, url) => {
   if (!env.DB) return json({ ok: false, error: "Database is not configured" }, 503);
 
+
+  if ((url.pathname === "/api/auth/forgot-password" || url.pathname === "/api/auth/reset-password") && request.method === "POST") {
+    if (!requireSameOrigin(request, url)) return json({ ok: false, error: "طلب غير موثوق" }, 403);
+    let body;
+    try { body = await readJson(request); } catch { return json({ ok: false, error: "بيانات الطلب غير صحيحة" }, 400); }
+    const email = String(body.email || "").trim().toLowerCase();
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254) return json({ ok: false, error: "يرجى إدخال بريد إلكتروني صحيح" }, 400);
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS password_reset_requests (
+      email TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      code_salt TEXT NOT NULL, code_hash TEXT NOT NULL, expires_at INTEGER NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL
+    )`).run();
+
+    if (url.pathname === "/api/auth/forgot-password") {
+      const generic = { ok: true, message: "إذا كان البريد مسجلاً لدينا، فسيصلك رمز الاستعادة خلال لحظات." };
+      const user = await env.DB.prepare("SELECT id,email FROM users WHERE email=? AND status='active' LIMIT 1").bind(email).first();
+      if (!user) return json(generic);
+      const now = Date.now();
+      const previous = await env.DB.prepare("SELECT created_at FROM password_reset_requests WHERE email=? LIMIT 1").bind(email).first();
+      if (previous && now - Number(previous.created_at || 0) < 60000) return json(generic);
+      const apiKey = String(env.RESEND_API_KEY || "").trim(), from = String(env.RESEND_FROM_EMAIL || "").trim();
+      if (!apiKey || !from) return json({ ok: false, error: "خدمة إرسال البريد غير مهيأة حالياً. حاول لاحقاً." }, 503);
+      const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
+      const salt = randomToken(16), codeHash = await sha256(salt + "|" + code), expiresAt = now + 15 * 60 * 1000;
+      await env.DB.prepare(`INSERT INTO password_reset_requests(email,user_id,code_salt,code_hash,expires_at,attempts,created_at)
+        VALUES(?,?,?,?,?,0,?) ON CONFLICT(email) DO UPDATE SET user_id=excluded.user_id,code_salt=excluded.code_salt,
+        code_hash=excluded.code_hash,expires_at=excluded.expires_at,attempts=0,created_at=excluded.created_at`)
+        .bind(email,user.id,salt,codeHash,expiresAt,now).run();
+      try {
+        const response = await fetch("https://api.resend.com/emails", {
+          method:"POST", headers:{"authorization":"Bearer "+apiKey,"content-type":"application/json"},
+          body:JSON.stringify({
+            from,to:[email],subject:"رمز استعادة كلمة المرور - LIRTAK",
+            text:"رمز استعادة كلمة المرور في ليرتك هو: "+code+"\\nصلاحية الرمز 15 دقيقة. إذا لم تطلب الاستعادة فتجاهل هذه الرسالة.",
+            html:"<div dir=\"rtl\" style=\"font-family:Arial,sans-serif;line-height:1.8\"><h2>استعادة كلمة المرور - ليرتك</h2><p>رمز التحقق الخاص بك:</p><div style=\"font-size:32px;font-weight:bold;letter-spacing:8px\">"+code+"</div><p>تنتهي صلاحية الرمز بعد 15 دقيقة. إذا لم تطلب الاستعادة فتجاهل هذه الرسالة.</p></div>"
+          }), signal:AbortSignal.timeout(10000)
+        });
+        const result=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error("Resend HTTP "+response.status+": "+String(result?.message||"email send failed"));
+      } catch(error) {
+        await env.DB.prepare("DELETE FROM password_reset_requests WHERE email=? AND code_hash=?").bind(email,codeHash).run();
+        console.error("LIRTAK_PASSWORD_RESET_EMAIL_FAILED",error instanceof Error?error.message:String(error));
+        return json({ok:false,error:"تعذر إرسال رسالة الاستعادة حالياً. حاول لاحقاً."},502);
+      }
+      return json(generic);
+    }
+
+    const code=String(body.code||"").trim(),newPassword=String(body.newPassword||"");
+    if(!/^[0-9]{6}$/.test(code))return json({ok:false,error:"رمز التحقق يجب أن يتكون من 6 أرقام"},400);
+    if(newPassword.length<10||newPassword.length>128)return json({ok:false,error:"كلمة المرور الجديدة يجب أن تكون بين 10 و128 حرفاً"},400);
+    const now=Date.now();
+    const record=await env.DB.prepare("SELECT user_id,code_salt,code_hash,expires_at,attempts FROM password_reset_requests WHERE email=? LIMIT 1").bind(email).first();
+    if(!record||Number(record.expires_at)<=now||Number(record.attempts)>=5){
+      if(record)await env.DB.prepare("DELETE FROM password_reset_requests WHERE email=?").bind(email).run();
+      return json({ok:false,error:"رمز التحقق غير صحيح أو انتهت صلاحيته. اطلب رمزاً جديداً."},400);
+    }
+    await env.DB.prepare("UPDATE password_reset_requests SET attempts=attempts+1 WHERE email=? AND expires_at>? AND attempts<5").bind(email,now).run();
+    const actual=await sha256(String(record.code_salt)+"|"+code),expected=String(record.code_hash||"");
+    let difference=actual.length^expected.length;
+    for(let i=0;i<Math.max(actual.length,expected.length);i++)difference|=(actual.charCodeAt(i)||0)^(expected.charCodeAt(i)||0);
+    if(difference!==0){
+      const attempts=Number(record.attempts)+1;
+      if(attempts>=5)await env.DB.prepare("DELETE FROM password_reset_requests WHERE email=?").bind(email).run();
+      return json({ok:false,error:attempts>=5?"انتهت المحاولات. اطلب رمز استعادة جديداً.":"رمز التحقق غير صحيح."},400);
+    }
+    const digest=await passwordHash(newPassword);
+    const updated=await env.DB.prepare(`UPDATE users SET password_hash=? WHERE id=? AND EXISTS(
+      SELECT 1 FROM password_reset_requests WHERE email=? AND code_hash=? AND expires_at>? AND attempts<=5)`)
+      .bind(digest,record.user_id,email,record.code_hash,now).run();
+    if(!updated.meta?.changes)return json({ok:false,error:"انتهت صلاحية الرمز أو تم استخدامه. اطلب رمزاً جديداً."},400);
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM password_reset_requests WHERE email=? AND code_hash=?").bind(email,record.code_hash),
+      env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(record.user_id)
+    ]);
+    return json({ok:true,message:"تم تعيين كلمة المرور الجديدة. سجّل الدخول الآن."});
+  }
+
   if (url.pathname === "/api/auth/register" && request.method === "POST") {
     if (!requireSameOrigin(request, url)) return json({ ok: false, error: "طلب غير موثوق" }, 403);
     // Reuse the existing authentication limits table: cap account creation attempts per IP.
