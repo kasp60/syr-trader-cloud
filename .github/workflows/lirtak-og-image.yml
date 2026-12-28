@@ -1,0 +1,62 @@
+name: Build lightweight LIRTAK social image
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/lirtak-og-image.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  convert-and-update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Convert source PNG to optimized JPEG and update social tags
+        run: |
+          python -m pip install --quiet Pillow
+          python <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          import re
+          src = Path("public/og-image.png")
+          if not src.exists():
+              raise SystemExit("public/og-image.png is missing")
+          im = Image.open(src).convert("RGB")
+          # Square crop preserves the complete logo canvas for social previews.
+          w, h = im.size
+          side = min(w, h)
+          left, top = (w-side)//2, (h-side)//2
+          im = im.crop((left, top, left+side, top+side))
+          im.thumbnail((800, 800), Image.Resampling.LANCZOS)
+          out = Path("public/og-image.jpg")
+          for quality in (88, 84, 80, 76, 72, 68, 64, 60):
+              im.save(out, "JPEG", quality=quality, optimize=True, progressive=True)
+              if out.stat().st_size < 200_000:
+                  break
+          else:
+              raise SystemExit(f"Could not reach 200 KB; final size={out.stat().st_size}")
+          if out.stat().st_size >= 200_000:
+              raise SystemExit(f"JPEG is too large: {out.stat().st_size}")
+          print(f"Created {out}: {im.width}x{im.height}, {out.stat().st_size} bytes")
+          image_url = "https://syr-trader-cloud.syrtrader.workers.dev/og-image.jpg"
+          for name in ("public/index.html", "public/markets.html"):
+              p = Path(name)
+              html = p.read_text(encoding="utf-8")
+              html, n1 = re.subn(r'(<meta property="og:image" content=")[^"]+(">)', rf'\g<1>{image_url}\g<2>', html)
+              html, n2 = re.subn(r'(<meta property="og:image:type" content=")[^"]+(">)', r'\g<1>image/jpeg\g<2>', html)
+              html, n3 = re.subn(r'(<meta name="twitter:image" content=")[^"]+(">)', rf'\g<1>{image_url}\g<2>', html)
+              if (n1, n2, n3) != (1, 1, 1):
+                  raise SystemExit(f"Unexpected social meta tags in {name}: {(n1,n2,n3)}")
+              p.write_text(html, encoding="utf-8")
+          PY
+      - name: Commit changes to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/og-image.jpg public/index.html public/markets.html
+          git commit -m "Optimize LIRTAK social preview image"
+          git push origin HEAD:main
