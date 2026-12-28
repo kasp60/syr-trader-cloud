@@ -6,9 +6,50 @@ import { handleLirtakVirtualCapital } from "./lirtak-virtual-capital.js";
 
 export { MarketStream } from "./market-stream.js";
 
+let lirtakLogoBytesPromise;
+const LIRTAK_LOGO_SOURCE = "/assets/lirtak-logo.png.base64";
+
+async function serveLirtakLogo(request, env) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
+  }
+  if (!env.ASSETS) return new Response("Image asset unavailable", { status: 503 });
+  try {
+    if (!lirtakLogoBytesPromise) {
+      lirtakLogoBytesPromise = (async () => {
+        const sourceUrl = new URL(LIRTAK_LOGO_SOURCE, request.url);
+        const source = await env.ASSETS.fetch(new Request(sourceUrl, { method: "GET" }));
+        if (!source.ok) throw new Error("LIRTAK logo source asset not found");
+        const encoded = (await source.text()).trim();
+        const binary = atob(encoded);
+        const bytes = new Uint8Array(binary.length);
+        for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+        return bytes;
+      })();
+    }
+    const bytes = await lirtakLogoBytesPromise;
+    return new Response(request.method === "HEAD" ? null : bytes, {
+      status: 200,
+      headers: {
+        "content-type": "image/png",
+        "content-length": String(bytes.byteLength),
+        "cache-control": "public, max-age=3600, s-maxage=86400",
+        "x-content-type-options": "nosniff"
+      }
+    });
+  } catch (error) {
+    lirtakLogoBytesPromise = null;
+    console.error("LIRTAK_LOGO_IMAGE_ERROR", error instanceof Error ? error.message : String(error));
+    return new Response("Image unavailable", { status: 503, headers: { "cache-control": "no-store" } });
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.pathname === "/og-image.png" || url.pathname === "/favicon.png") {
+      return serveLirtakLogo(request, env);
+    }
     if (url.pathname === "/api/lirtak/virtual-capital") {
       try { return await handleLirtakVirtualCapital(request, env, url); }
       catch (error) {
