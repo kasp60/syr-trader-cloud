@@ -20,6 +20,7 @@ binding = "DB"
 database_id = "77dcf242-f171-4d88-81a8-863d9fae3366"
 
 [vars]
+RESEND_FROM_EMAIL = "onboarding@resend.dev"
 TELEGRAM_CHANNEL_USERNAME = "@lirt6k"
 
 [triggers]
