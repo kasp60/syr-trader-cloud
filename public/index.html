@@ -616,8 +616,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
               <h3>إرسال إلى حساب</h3>
               <div class="send-tabs" role="tablist"><button type="button" id="sendNewTab" class="active" aria-selected="true">+ جديد</button><button type="button" id="sendFavoritesTab" aria-selected="false">المفضلة</button></div>
               <div id="sendNewContent">
-                <label class="qr-upload-box" for="walletQrImageInput"><span class="qr-upload-icon">▦</span><strong>ارفع صورة QR من جهازك</strong><small>أو افتح الكاميرا للمسح المباشر</small></label>
-                <input id="walletQrImageInput" type="file" accept="image/*" class="hidden"><input id="walletQrCameraCapture" type="file" accept="image/jpeg,image/png" capture="environment" class="hidden"><div class="wallet-qr-actions"><button type="button" class="primary" id="walletQrCaptureButton">فتح كاميرا الهاتف لمسح QR</button><button type="button" id="startWalletScanner">مسح مباشر داخل التطبيق</button><button type="button" id="stopWalletScanner" class="hidden">إيقاف الكاميرا</button></div>
+                <div class="wallet-qr-actions"><button type="button" class="primary" id="startWalletScanner">مسح مباشر داخل التطبيق</button><button type="button" id="stopWalletScanner" class="hidden">إيقاف الكاميرا</button></div>
                 <div class="wallet-scanner-wrap hidden" id="walletScannerWrap"><video id="walletScannerVideo" playsinline muted></video><p id="walletScannerStatus" class="muted">وجّه الكاميرا نحو رمز QR.</p></div>
                 <div class="or-divider"><span>أو</span></div>
                 <label for="recipientMemberCode">رقم الحساب</label><div class="account-code-input"><input id="recipientMemberCode" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="الصق رقم الحساب"><button type="button" id="pasteRecipientCode" aria-label="لصق رقم الحساب">لصق</button></div>
@@ -2108,9 +2107,8 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){
       $("walletScannerWrap").classList.add("hidden");
       const reason=!window.isSecureContext?"insecure-context":"getUserMedia-unavailable";
-      console.warn("LIRTAK_QR_CAMERA_FALLBACK",reason);
-      message($("transferMessage"),"البث المباشر غير متاح على هذا الجهاز؛ جارٍ فتح كاميرا الهاتف لالتقاط رمز QR.");
-      $("walletQrCameraCapture").click();
+      console.warn("LIRTAK_QR_CAMERA_UNAVAILABLE",reason);
+      message($("transferMessage"),"المسح المباشر غير مدعوم في بيئة التشغيل الحالية. افتح ليرتك عبر اتصال HTTPS وحدّث التطبيق إذا استمرت المشكلة.","error");
       return;
     }
     try{
@@ -2172,8 +2170,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       closeWalletScanner();
       const detail=[error?.name||"CameraError",error?.message||"no details"].join(": ");
       console.warn("LIRTAK_QR_GET_USER_MEDIA_FAILED",detail,error);
-      message($("transferMessage"),"تعذر تشغيل البث المباشر ("+detail+")؛ جارٍ فتح كاميرا الهاتف لالتقاط QR.");
-      $("walletQrCameraCapture").click();
+      message($("transferMessage"),"تعذر تشغيل المسح المباشر ("+detail+"). تحقق من إذن الكاميرا ثم حاول مجدداً.","error");
     }
   };
   $("openSendQr").addEventListener("click",async()=>{
@@ -2338,47 +2335,6 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
      host.remove();
    }
  };
- const processWalletQrImage=async(file,input)=>{
-   if(!file)return;
-   let bitmap;
-   try{
-     bitmap=await createImageBitmap(file);
-     const sourceWidth=bitmap.width,sourceHeight=bitmap.height;
-     if(!sourceWidth||!sourceHeight)throw new Error("الصورة غير صالحة للقراءة.");
-     let rawValue="";
-     if("BarcodeDetector" in window){
-       try{
-         const formats=await window.BarcodeDetector.getSupportedFormats();
-         if(formats.includes("qr_code")){
-           const detector=new window.BarcodeDetector({formats:["qr_code"]});
-           const detected=await detector.detect(bitmap);
-           rawValue=detected.find(item=>item.rawValue)?.rawValue||"";
-         }
-       }catch(error){console.info("LIRTAK_QR_IMAGE_BARCODE_DETECTOR",error);}
-     }
-     if(!rawValue){
-       try{rawValue=await readQrWithHtml5Qrcode(file)||"";}
-       catch(error){console.info("LIRTAK_QR_HTML5_FILE_FALLBACK",error);}
-     }
-     if(!rawValue&&window.jsQR){
-       const canvas=document.createElement("canvas");
-       const ctx=canvas.getContext("2d",{willReadFrequently:true});
-       if(!ctx)throw new Error("تعذر تجهيز الصورة للفحص.");
-       const scale=Math.min(1,1600/Math.max(sourceWidth,sourceHeight));
-       canvas.width=Math.max(1,Math.round(sourceWidth*scale));
-       canvas.height=Math.max(1,Math.round(sourceHeight*scale));
-       ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
-       rawValue=window.decodeWalletQrCanvas(canvas)?.data||"";
-     }
-     if(!rawValue)throw new Error("لم يتم العثور على رمز QR واضح. جرّب توجيه الكاميرا إلى الرمز أو قصّ الصورة بحيث يظهر الرمز بوضوح.");
-     const accepted=await window.acceptWalletQrValue?.(rawValue);
-     if(!accepted)throw new Error("رمز QR لا يحتوي على رقم حساب ليرتك صالح (10 أرقام).");
-   }catch(error){message($("transferMessage"),error.message||"تعذرت قراءة صورة QR.","error");}
-   finally{bitmap?.close?.();if(input)input.value="";}
- };
- $("walletQrImageInput")?.addEventListener("change",event=>processWalletQrImage(event.target.files?.[0],event.target));
- $("walletQrCameraCapture")?.addEventListener("change",event=>processWalletQrImage(event.target.files?.[0],event.target));
- $("walletQrCaptureButton")?.addEventListener("click",startWalletScanner);
  $("copyReceiveCode")?.addEventListener("click",async()=>{const code=$("walletReceiveCode").textContent.trim();try{await navigator.clipboard.writeText(code);$("copyReceiveCode").textContent="تم النسخ ✓";}catch{$("copyReceiveCode").textContent="تعذر النسخ";}});
  $("shareReceiveCode")?.addEventListener("click",async()=>{const code=$("walletReceiveCode").textContent.trim();const payload={title:"حسابي في ليرتك",text:"حوّل لي عبر ليرتك. رقم الحساب: "+code};try{if(navigator.share)await navigator.share(payload);else{await navigator.clipboard.writeText(payload.text);$("shareReceiveCode").textContent="تم نسخ بيانات المشاركة";}}catch{}});
  document.querySelector('[data-app-page="wallet"]')?.addEventListener("click",()=>renderFavorites());
