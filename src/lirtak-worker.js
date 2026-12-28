@@ -56,11 +56,11 @@ export default {
       ctx.waitUntil((async()=>{
         const started=await stub.fetch("https://market-stream.internal/start-feed",{method:"POST"});
         if(!started.ok)throw new Error("market feed start failed: "+started.status);
-        // Refresh BTC from Bybit REST on every minute Cron, persist it, then publish Telegram.
+        // Refresh supported market quotes from Biquote on every minute Cron, persist them, then publish Telegram.
         const refreshed=await stub.fetch("https://market-stream.internal/cron-refresh",{method:"POST"});
-        const result=await refreshed.json().catch(()=>({ok:false,error:"Invalid Bybit Cron refresh response"}));
-        if(!refreshed.ok||!result.ok)console.error("LIRTAK_BYBIT_TELEGRAM_CRON_FAILED",result);
-        else console.log("LIRTAK_BYBIT_TELEGRAM_CRON",result);
+        const result=await refreshed.json().catch(()=>({ok:false,error:"Invalid Biquote Cron refresh response"}));
+        if(!refreshed.ok||!result.ok)console.error("LIRTAK_BIQUOTE_TELEGRAM_CRON_FAILED",result);
+        else console.log("LIRTAK_BIQUOTE_TELEGRAM_CRON",result);
       })().catch(error=>console.error("LIRTAK_MARKET_FEED_START_ERROR",String(error))));
     }
     ctx.waitUntil(collectLirtakHedgeHoldingFees(env).then(stats=>console.log("LIRTAK_HEDGE_FEES",stats)).catch(error=>console.error("LIRTAK_HEDGE_FEES_ERROR",String(error))));
