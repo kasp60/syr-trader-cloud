@@ -2079,10 +2079,10 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
   $("closeReceiveQr").addEventListener("click",()=>$("receiveQrPanel").classList.add("hidden"));
   $("closeSendScreen").addEventListener("click",()=>{closeWalletScanner();$("sendQrPanel").classList.add("hidden");});
   const extractWalletMemberCode=raw=>{
-    const value=String(raw||"").trim().replace(/^LIRTAK\\s*[:#-]?\\s*/i,"");
-    const digits=value.replace(/\\D/g,"");
+    const value=String(raw||"").trim().replace(/^LIRTAK\s*[:#-]?\s*/i,"");
+    const digits=value.replace(/\D/g,"");
     if(/^[0-9]{10}$/.test(digits))return digits;
-    const match=value.match(/(?:^|\\D)([0-9]{10})(?:\\D|$)/);
+    const match=value.match(/(?:^|\D)([0-9]{10})(?:\D|$)/);
     return match?.[1]||"";
   };
   const acceptWalletQrValue=async(raw)=>{
