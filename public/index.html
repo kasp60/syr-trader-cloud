@@ -1079,20 +1079,30 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
           info.append(name,detail);row.appendChild(info);
           if(type==="deposit"){
             const proof=document.createElement("button");proof.type="button";proof.textContent="عرض الإثبات";
-            const preview=document.createElement("div");preview.style.width="100%";preview.style.marginTop="10px";
+            const preview=document.createElement("div");
+            preview.style.cssText="display:block;flex:0 0 100%;width:100%;min-width:0;box-sizing:border-box;margin-top:12px";
+            row.style.flexWrap="wrap";
             proof.addEventListener("click",async()=>{
-              if(preview.querySelector("img")){preview.hidden=!preview.hidden;proof.textContent=preview.hidden?"عرض الإثبات":"إخفاء الإثبات";return;}
+              const existing=preview.querySelector("img");
+              if(existing){preview.hidden=!preview.hidden;proof.textContent=preview.hidden?"عرض الإثبات":"إخفاء الإثبات";return;}
               proof.disabled=true;proof.textContent="جارٍ تحميل الصورة...";
+              let objectUrl="";
               try{
                 const response=await fetch("/api/admin/deposit-proof?id="+encodeURIComponent(item.id),{method:"GET",credentials:"same-origin",cache:"no-store"});
                 if(!response.ok){let error="تعذر فتح صورة الإثبات";try{const data=await response.json();if(data.error)error=data.error;}catch{}throw new Error(error);}
                 const blob=await response.blob();
-                if(!["image/jpeg","image/png","image/webp"].includes(blob.type))throw new Error("الملف المستلم ليس صورة صالحة");
-                const image=document.createElement("img");image.alt="صورة إثبات الإيداع";image.src=URL.createObjectURL(blob);
-                image.style.cssText="display:block;max-width:min(100%,420px);max-height:520px;object-fit:contain;border-radius:12px;border:1px solid var(--border,#334155);margin-top:8px;background:#fff";
-                preview.appendChild(image);preview.hidden=false;proof.textContent="إخفاء الإثبات";
-              }catch(error){message($("adminMessage"),error.message,"error");proof.textContent="إعادة المحاولة";}
-              finally{proof.disabled=false;}
+                if(!["image/jpeg","image/png","image/webp"].includes(blob.type)||!blob.size)throw new Error("الملف المستلم ليس صورة صالحة");
+                objectUrl=URL.createObjectURL(blob);
+                const image=document.createElement("img");image.alt="صورة إثبات الإيداع";
+                image.style.cssText="display:block;width:auto;max-width:100%;max-height:520px;object-fit:contain;border-radius:12px;border:1px solid var(--border,#334155);margin:8px auto;background:#fff";
+                image.src=objectUrl;
+                await image.decode();
+                preview.replaceChildren(image);preview.hidden=false;proof.textContent="إخفاء الإثبات";
+              }catch(error){
+                if(objectUrl)URL.revokeObjectURL(objectUrl);
+                message($("adminMessage"),error.message==="The source image cannot be decoded"?"تعذر قراءة الصورة المحفوظة؛ اطلب من العضو إعادة رفع الإثبات.":error.message,"error");
+                proof.textContent="إعادة المحاولة";
+              }finally{proof.disabled=false;}
             });
             row.append(proof,preview);
           }
