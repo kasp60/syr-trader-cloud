@@ -198,7 +198,7 @@ export async function handleLiveMarketRequest(request,env,url) {
         t.open_fee_cents AS openFeeCents,t.hedge_fee_cents AS hedgeFeeCents,t.opened_at AS openedAt,
         q.bid_micro AS bidMicro,q.ask_micro AS askMicro,q.mid_micro AS midMicro
         FROM demo_trades t LEFT JOIN live_market_quotes q ON q.instrument_id=t.instrument_id
-        WHERE t.user_id=? AND t.status='open' AND t.opened_at>=?`).bind(user.id,dayStart).all()
+        WHERE t.user_id=? AND t.status='open'`).bind(user.id).all()
     ]);
     const openPnl=(openRows.results||[]).reduce((sum,trade)=>{
       const entry=BigInt(trade.entryPriceMicro||0);
