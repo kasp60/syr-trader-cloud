@@ -2361,7 +2361,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
  };
  $("walletQrImageInput")?.addEventListener("change",event=>processWalletQrImage(event.target.files?.[0],event.target));
  $("walletQrCameraCapture")?.addEventListener("change",event=>processWalletQrImage(event.target.files?.[0],event.target));
- $("walletQrCaptureButton")?.addEventListener("click",()=>{$("walletScannerWrap").classList.add("hidden");$("walletQrCameraCapture")?.click();});
+ $("walletQrCaptureButton")?.addEventListener("click",startWalletScanner);
  $("copyReceiveCode")?.addEventListener("click",async()=>{const code=$("walletReceiveCode").textContent.trim();try{await navigator.clipboard.writeText(code);$("copyReceiveCode").textContent="تم النسخ ✓";}catch{$("copyReceiveCode").textContent="تعذر النسخ";}});
  $("shareReceiveCode")?.addEventListener("click",async()=>{const code=$("walletReceiveCode").textContent.trim();const payload={title:"حسابي في ليرتك",text:"حوّل لي عبر ليرتك. رقم الحساب: "+code};try{if(navigator.share)await navigator.share(payload);else{await navigator.clipboard.writeText(payload.text);$("shareReceiveCode").textContent="تم نسخ بيانات المشاركة";}}catch{}});
  document.querySelector('[data-app-page="wallet"]')?.addEventListener("click",()=>renderFavorites());
