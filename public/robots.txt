@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://syr-trader-cloud.syrtrader.workers.dev/sitemap.xml
