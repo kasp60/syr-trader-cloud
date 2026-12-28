@@ -1338,15 +1338,15 @@ const authApi = async (request, env, url) => {
       if(attempts>=5)await env.DB.prepare("DELETE FROM password_reset_requests WHERE email=?").bind(email).run();
       return json({ok:false,error:attempts>=5?"انتهت المحاولات. اطلب رمز استعادة جديداً.":"رمز التحقق غير صحيح."},400);
     }
+    const consumed=await env.DB.prepare(`DELETE FROM password_reset_requests
+      WHERE email=? AND code_hash=? AND expires_at>? AND attempts<=5 RETURNING user_id`)
+      .bind(email,record.code_hash,now).first();
+    if(!consumed?.user_id)return json({ok:false,error:"انتهت صلاحية الرمز أو تم استخدامه. اطلب رمزاً جديداً."},400);
     const digest=await passwordHash(newPassword);
-    const updated=await env.DB.prepare(`UPDATE users SET password_hash=? WHERE id=? AND EXISTS(
-      SELECT 1 FROM password_reset_requests WHERE email=? AND code_hash=? AND expires_at>? AND attempts<=5)`)
-      .bind(digest,record.user_id,email,record.code_hash,now).run();
-    if(!updated.meta?.changes)return json({ok:false,error:"انتهت صلاحية الرمز أو تم استخدامه. اطلب رمزاً جديداً."},400);
-    await env.DB.batch([
-      env.DB.prepare("DELETE FROM password_reset_requests WHERE email=? AND code_hash=?").bind(email,record.code_hash),
-      env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(record.user_id)
-    ]);
+    const updated=await env.DB.prepare("UPDATE users SET password_hash=? WHERE id=?")
+      .bind(digest,consumed.user_id).run();
+    if(!updated.meta?.changes)return json({ok:false,error:"تعذر تحديث كلمة المرور. اطلب رمزاً جديداً."},500);
+    await env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(consumed.user_id).run();
     return json({ok:true,message:"تم تعيين كلمة المرور الجديدة. سجّل الدخول الآن."});
   }
 
