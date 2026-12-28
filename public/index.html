@@ -2147,15 +2147,20 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
                 barcodeDetector=null;
               }
             }
-            if(!rawValue&&window.jsQR){
-              const scale=Math.min(1,1280/Math.max(video.videoWidth,video.videoHeight));
+            let memberCode=extractWalletMemberCode(rawValue);
+            if(!memberCode&&window.jsQR){
+              const scale=Math.min(1,1600/Math.max(video.videoWidth,video.videoHeight));
               canvas.width=Math.max(1,Math.round(video.videoWidth*scale));
               canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
               context.drawImage(video,0,0,canvas.width,canvas.height);
               const decoded=window.decodeWalletQrCanvas?.(canvas);
               rawValue=decoded?.data||"";
+              memberCode=extractWalletMemberCode(rawValue);
             }
-            if(rawValue){await acceptWalletQrValue(rawValue);return;}
+            if(memberCode){
+              const accepted=await acceptWalletQrValue(rawValue);
+              if(accepted)return;
+            }
           }
         }catch(error){console.warn("LIRTAK_QR_FRAME_ERROR",error);}
         finally{scanning=false;}
