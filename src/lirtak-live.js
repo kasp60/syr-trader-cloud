@@ -322,7 +322,7 @@ export async function handleLiveMarketRequest(request,env,url) {
     } catch(error) {
       const detail=error instanceof Error?error.message:String(error);
       console.error("LIRTAK_ORDER_SCHEMA_ERROR",detail);
-      return json({ok:false,error:detail,message:detail,publicError:"تعذر تجهيز مخطط الصفقات"},500);
+      return json({ok:false,error:"تعذر تجهيز مخطط الصفقات"},500);
     }
     let body;try{body=await request.json();}catch{return json({ok:false,error:"بيانات غير صحيحة"},400);}
     const optionalPrice=value=>value==null||String(value).trim()===""?null:Number(value);
@@ -388,7 +388,7 @@ export async function handleLiveMarketRequest(request,env,url) {
       } catch(duplicateCheckError) {
         console.error("LIRTAK_ORDER_DUPLICATE_CHECK_ERROR",duplicateCheckError instanceof Error?duplicateCheckError.message:String(duplicateCheckError));
       }
-      return json({ok:false,error:detail,message:detail,publicError:"حدث خطأ أثناء إدخال الصفقة"},500);
+      return json({ok:false,error:"حدث خطأ أثناء إدخال الصفقة"},500);
     }
     if(!result?.[0]?.meta?.changes||!result?.[1]?.meta?.changes) return json({ok:false,error:"الرصيد غير كافٍ للهامش ورسوم فتح الصفقة"},409);
     return json({ok:true,tradeId:id,entryPriceMicro:price,marginCents,leverage,quantityMicro,openFeeCents,takeProfitMicro:tpMicro,stopLossMicro:slMicro,hedge:isHedge,feeRateBps});
