@@ -152,15 +152,32 @@ export class MarketStream extends DurableObject{
     }
   }
   async cronRefreshAndFlush(){
-    // Refresh every instrument from Biquote before checking Telegram delivery.
-    await this.pollProvider();
-    const telegram=await this.flushTelegram(false);
-    if(this.stateDirty&&this.feedState){
-      this.feedState.savedAt=Date.now();
-      await this.ctx.storage.put("marketFeedState",this.feedState);
-      this.lastStateSavedAt=this.feedState.savedAt;this.stateDirty=false;this.forceStateSave=false;
+    // Refresh every instrument from Biquote, but never let feed failures block Telegram.
+    let refresh={ok:false,error:"Biquote refresh not completed"};
+    try{
+      await this.pollProvider();
+      refresh={ok:true,source:"biquote"};
+    }catch(error){
+      refresh={ok:false,error:error instanceof Error?error.message:String(error)};
+      console.error("LIRTAK_BIQUOTE_CRON_REFRESH_ERROR",refresh.error);
     }
-    return {ok:telegram.ok,source:"biquote",telegram};
+    let telegram;
+    try{
+      telegram=await this.flushTelegram(false);
+    }catch(error){
+      telegram={ok:false,error:error instanceof Error?error.message:String(error)};
+      console.error("LIRTAK_TELEGRAM_CRON_FLUSH_ERROR",telegram.error);
+    }
+    if(this.stateDirty&&this.feedState){
+      try{
+        this.feedState.savedAt=Date.now();
+        await this.ctx.storage.put("marketFeedState",this.feedState);
+        this.lastStateSavedAt=this.feedState.savedAt;this.stateDirty=false;this.forceStateSave=false;
+      }catch(error){
+        console.error("LIRTAK_MARKET_CRON_STATE_SAVE_ERROR",error instanceof Error?error.message:String(error));
+      }
+    }
+    return {ok:telegram?.ok===true,source:"biquote",refresh,telegram};
   }
   async pollProvider(){
     if(this.pollInFlight)return;this.pollInFlight=true;
