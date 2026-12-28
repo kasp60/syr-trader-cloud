@@ -141,8 +141,15 @@ const currentUser = async (request, db) => {
 
 
 const requireSameOrigin = (request, url) => {
-  const origin = request.headers.get("Origin");
-  return Boolean(origin && origin === url.origin);
+  const origin = String(request.headers.get("Origin") || "").trim();
+  // Native Android WebViews use a local app origin rather than the Worker URL.
+  // walletApi has already authenticated the session before these checks run.
+  const trustedNativeOrigins = new Set([
+    "capacitor://localhost",
+    "http://localhost",
+    "https://localhost"
+  ]);
+  return Boolean(origin && (origin === url.origin || trustedNativeOrigins.has(origin)));
 };
 
 

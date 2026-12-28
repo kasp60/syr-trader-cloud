@@ -609,7 +609,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
               <div class="lirtak-qr-brand"><span class="lirtak-mark">L</span><strong>ليرتك <small>LIRTAK</small></strong></div>
               <h3>استلام إلى حسابك</h3>
               <p class="muted">امسح الرمز لإرسال الأموال إلى حسابك</p>
-              <div class="wallet-qr-code"><img id="walletReceiveQr" alt="رمز QR الخاص بحسابك" width="300" height="300" loading="lazy"><strong id="walletReceiveName">—</strong><span>رقم الحساب</span><b id="walletReceiveCode">—</b><div class="receive-qr-actions"><button type="button" id="copyReceiveCode">نسخ الرقم</button><button type="button" id="shareReceiveCode">مشاركة</button></div></div>
+              <div class="wallet-qr-code"><div id="walletReceiveQr" role="img" aria-label="رمز QR الخاص بحسابك" style="width:240px;height:240px;display:grid;place-items:center"></div><strong id="walletReceiveName">—</strong><span>رقم الحساب</span><b id="walletReceiveCode">—</b><div class="receive-qr-actions"><button type="button" id="copyReceiveCode">نسخ الرقم</button><button type="button" id="shareReceiveCode">مشاركة</button></div></div>
             </section>
             <section id="sendQrPanel" class="wallet-qr-panel hidden send-screen" role="dialog" aria-modal="true" aria-label="إرسال الأموال">
               <button type="button" class="wallet-screen-close" id="closeSendScreen" aria-label="إغلاق">×</button>
@@ -1821,7 +1821,10 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
   };
   $("loginTab").addEventListener("click", () => setMode("login"));
   $("registerTab").addEventListener("click", () => setMode("register"));
-  $("forgotPasswordLink").addEventListener("click", () => {
+  $("forgotPasswordLink").type = "button";
+  $("forgotPasswordLink").addEventListener("click", event => {
+    event.preventDefault();
+    event.stopPropagation();
     $("resetEmail").value = $("email").value.trim();
     $("authForm").classList.add("hidden");
     $("passwordResetForm").classList.remove("hidden");
@@ -2074,7 +2077,13 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     $("receiveQrPanel").classList.remove("hidden");
     $("walletReceiveName").textContent=$("accountName").textContent;
     $("walletReceiveCode").textContent=code;
-    $("walletReceiveQr").src="https://api.qrserver.com/v1/create-qr-code/?size=480x480&format=png&data="+encodeURIComponent(code);
+    const qrTarget=$("walletReceiveQr");
+    qrTarget.replaceChildren();
+    if(typeof window.QRCode!=="function"){
+      message($("accountMessage"),"تعذر تحميل مولّد QR. تحقق من الاتصال ثم أعد المحاولة.","error");
+      return;
+    }
+    new window.QRCode(qrTarget,{text:code,width:240,height:240,colorDark:"#111827",colorLight:"#ffffff",correctLevel:window.QRCode.CorrectLevel.H});
   });
   $("closeReceiveQr").addEventListener("click",()=>$("receiveQrPanel").classList.add("hidden"));
   $("closeSendScreen").addEventListener("click",()=>{closeWalletScanner();$("sendQrPanel").classList.add("hidden");});
@@ -2230,6 +2239,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
 </script>
 
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
 <script>
 (()=>{
  const $=id=>document.getElementById(id);
