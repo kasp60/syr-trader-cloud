@@ -2148,12 +2148,11 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
               }
             }
             if(!rawValue&&window.jsQR){
-              const scale=Math.min(1,960/Math.max(video.videoWidth,video.videoHeight));
+              const scale=Math.min(1,1280/Math.max(video.videoWidth,video.videoHeight));
               canvas.width=Math.max(1,Math.round(video.videoWidth*scale));
               canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
               context.drawImage(video,0,0,canvas.width,canvas.height);
-              const frame=context.getImageData(0,0,canvas.width,canvas.height);
-              const decoded=window.jsQR(frame.data,frame.width,frame.height,{inversionAttempts:"attemptBoth"});
+              const decoded=window.decodeWalletQrCanvas?.(canvas);
               rawValue=decoded?.data||"";
             }
             if(rawValue){await acceptWalletQrValue(rawValue);return;}
@@ -2260,6 +2259,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
 </script>
 
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" defer></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
 <script>
 (()=>{
@@ -2271,31 +2271,90 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
  $("sendNewTab")?.addEventListener("click",()=>{ $("sendNewTab").classList.add("active");$("sendNewTab").setAttribute("aria-selected","true");$("sendFavoritesTab").classList.remove("active");$("sendFavoritesTab").setAttribute("aria-selected","false");$("sendNewContent").classList.remove("hidden");$("sendFavoritesContent").classList.add("hidden");});
  $("sendFavoritesTab")?.addEventListener("click",()=>{renderFavorites();$("sendFavoritesTab").classList.add("active");$("sendFavoritesTab").setAttribute("aria-selected","true");$("sendNewTab").classList.remove("active");$("sendNewTab").setAttribute("aria-selected","false");$("sendNewContent").classList.add("hidden");$("sendFavoritesContent").classList.remove("hidden");});
  $("pasteRecipientCode")?.addEventListener("click",async()=>{try{$("recipientMemberCode").value=await navigator.clipboard.readText();$("recipientMemberCode").dispatchEvent(new Event("input",{bubbles:true}));}catch{$("transferMessage").textContent="اسمح بالوصول إلى الحافظة أو الصق الرقم يدوياً.";}});
+ window.decodeWalletQrCanvas=(sourceCanvas)=>{
+   if(!window.jsQR||!sourceCanvas?.width||!sourceCanvas?.height)return null;
+   const width=sourceCanvas.width,height=sourceCanvas.height;
+   const work=document.createElement("canvas");
+   const ctx=work.getContext("2d",{willReadFrequently:true});
+   if(!ctx)return null;
+   const regions=[
+     {x:0,y:0,w:width,h:height,gray:false},
+     {x:Math.round(width*.2),y:Math.round(height*.2),w:Math.max(1,Math.round(width*.6)),h:Math.max(1,Math.round(height*.6)),gray:false},
+     {x:Math.round(width*.2),y:Math.round(height*.2),w:Math.max(1,Math.round(width*.6)),h:Math.max(1,Math.round(height*.6)),gray:true}
+   ];
+   for(const region of regions){
+     for(const factor of [1,1.5,2]){
+       const outW=Math.max(1,Math.min(1800,Math.round(region.w*factor)));
+       const outH=Math.max(1,Math.min(1800,Math.round(region.h*factor)));
+       work.width=outW;work.height=outH;
+       ctx.imageSmoothingEnabled=factor>1;
+       ctx.imageSmoothingQuality="high";
+       ctx.drawImage(sourceCanvas,region.x,region.y,region.w,region.h,0,0,outW,outH);
+       const pixels=ctx.getImageData(0,0,outW,outH);
+       if(region.gray){
+         const data=pixels.data;
+         for(let i=0;i<data.length;i+=4){
+           const gray=.299*data[i]+.587*data[i+1]+.114*data[i+2];
+           const contrast=Math.max(0,Math.min(255,(gray-128)*1.85+128));
+           data[i]=data[i+1]=data[i+2]=contrast;
+         }
+         ctx.putImageData(pixels,0,0);
+       }
+       const decoded=window.jsQR(pixels.data,outW,outH,{inversionAttempts:"attemptBoth"});
+       if(decoded?.data)return decoded;
+     }
+   }
+   return null;
+ };
+ const readQrWithHtml5Qrcode=async file=>{
+   if(typeof window.Html5Qrcode!=="function")return "";
+   const host=document.createElement("div");
+   host.id="lirtak-qr-file-reader-"+Date.now();
+   host.style.cssText="position:fixed;left:-10000px;top:-10000px;width:320px;height:320px;overflow:hidden";
+   document.body.append(host);
+   let reader;
+   try{
+     reader=new window.Html5Qrcode(host.id,{verbose:false});
+     return await reader.scanFile(file,true);
+   }finally{
+     try{await reader?.clear();}catch(error){console.info("LIRTAK_QR_HTML5_CLEAR",error);}
+     host.remove();
+   }
+ };
  const processWalletQrImage=async(file,input)=>{
    if(!file)return;
    let bitmap;
    try{
-     if(!window.jsQR)throw new Error("مكتبة قراءة QR لم تُحمّل بعد. أعد المحاولة بعد لحظة.");
      bitmap=await createImageBitmap(file);
      const sourceWidth=bitmap.width,sourceHeight=bitmap.height;
      if(!sourceWidth||!sourceHeight)throw new Error("الصورة غير صالحة للقراءة.");
-     const canvas=document.createElement("canvas");
-     const ctx=canvas.getContext("2d",{willReadFrequently:true});
-     if(!ctx)throw new Error("تعذر تجهيز الصورة للفحص.");
-     let result=null;
-     for(const maxWidth of [800,1200,500]){
-       const scale=Math.min(1,maxWidth/sourceWidth);
-       const width=Math.max(1,Math.round(sourceWidth*scale));
-       const height=Math.max(1,Math.round(sourceHeight*scale));
-       canvas.width=width;canvas.height=height;
-       ctx.clearRect(0,0,width,height);
-       ctx.drawImage(bitmap,0,0,width,height);
-       const pixels=ctx.getImageData(0,0,width,height);
-       result=window.jsQR(pixels.data,width,height,{inversionAttempts:"attemptBoth"});
-       if(result?.data)break;
+     let rawValue="";
+     if("BarcodeDetector" in window){
+       try{
+         const formats=await window.BarcodeDetector.getSupportedFormats();
+         if(formats.includes("qr_code")){
+           const detector=new window.BarcodeDetector({formats:["qr_code"]});
+           const detected=await detector.detect(bitmap);
+           rawValue=detected.find(item=>item.rawValue)?.rawValue||"";
+         }
+       }catch(error){console.info("LIRTAK_QR_IMAGE_BARCODE_DETECTOR",error);}
      }
-     if(!result?.data)throw new Error("لم يتم العثور على رمز QR واضح في الصورة. قرّب الرمز أو ارفع صورة أوضح.");
-     const accepted=await window.acceptWalletQrValue?.(result.data);
+     if(!rawValue){
+       try{rawValue=await readQrWithHtml5Qrcode(file)||"";}
+       catch(error){console.info("LIRTAK_QR_HTML5_FILE_FALLBACK",error);}
+     }
+     if(!rawValue&&window.jsQR){
+       const canvas=document.createElement("canvas");
+       const ctx=canvas.getContext("2d",{willReadFrequently:true});
+       if(!ctx)throw new Error("تعذر تجهيز الصورة للفحص.");
+       const scale=Math.min(1,1600/Math.max(sourceWidth,sourceHeight));
+       canvas.width=Math.max(1,Math.round(sourceWidth*scale));
+       canvas.height=Math.max(1,Math.round(sourceHeight*scale));
+       ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+       rawValue=window.decodeWalletQrCanvas(canvas)?.data||"";
+     }
+     if(!rawValue)throw new Error("لم يتم العثور على رمز QR واضح. جرّب توجيه الكاميرا إلى الرمز أو قصّ الصورة بحيث يظهر الرمز بوضوح.");
+     const accepted=await window.acceptWalletQrValue?.(rawValue);
      if(!accepted)throw new Error("رمز QR لا يحتوي على رقم حساب ليرتك صالح (10 أرقام).");
    }catch(error){message($("transferMessage"),error.message||"تعذرت قراءة صورة QR.","error");}
    finally{bitmap?.close?.();if(input)input.value="";}
