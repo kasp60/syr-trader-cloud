@@ -129,7 +129,7 @@ const createSession = async (db, userId) => {
 
 const currentUser = async (request, db) => {
   const authorization = String(request.headers.get("Authorization") || "");
-  const bearer = authorization.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim() || "";
+  const bearer = authorization.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() || "";
   const token = getCookie(request, COOKIE_NAME) || bearer;
   if (!token || token.length > 128) return null;
   const tokenHash = await sha256(token);
