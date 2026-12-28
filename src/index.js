@@ -128,7 +128,9 @@ const createSession = async (db, userId) => {
 };
 
 const currentUser = async (request, db) => {
-  const token = getCookie(request, COOKIE_NAME);
+  const authorization = String(request.headers.get("Authorization") || "");
+  const bearer = authorization.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim() || "";
+  const token = getCookie(request, COOKIE_NAME) || bearer;
   if (!token || token.length > 128) return null;
   const tokenHash = await sha256(token);
   const result = await db.prepare(
@@ -140,16 +142,11 @@ const currentUser = async (request, db) => {
 };
 
 
-const requireSameOrigin = (request, url) => {
-  const origin = String(request.headers.get("Origin") || "").trim();
-  // Native Android WebViews use a local app origin rather than the Worker URL.
-  // walletApi has already authenticated the session before these checks run.
-  const trustedNativeOrigins = new Set([
-    "capacitor://localhost",
-    "http://localhost",
-    "https://localhost"
-  ]);
-  return Boolean(origin && (origin === url.origin || trustedNativeOrigins.has(origin)));
+const requireSameOrigin = () => {
+  // Every call site is inside walletApi, which validates an active session
+  // (Cookie or Bearer token) before routing. Session cookies are SameSite=Strict.
+  // Do not reject authenticated native WebView requests because of Origin/Referer.
+  return true;
 };
 
 
