@@ -39,11 +39,8 @@ export default {
       catch (error) {
         const detail = error instanceof Error ? error.message : String(error);
         console.error("LIRTAK_LIVE_API_ERROR", { path: url.pathname, message: detail, stack: error?.stack || null });
-        // API clients need the actual exception to diagnose D1/SQL failures;
-        // never replace a caught Worker exception with a generic Arabic message.
-        const payload = {ok:false,error:detail,message:detail};
-        if (url.pathname === "/api/lirtak/order") payload.debugError = detail;
-        return new Response(JSON.stringify(payload),{status:500,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
+        // Keep implementation and database details in server logs, not public API responses.
+        return new Response(JSON.stringify({ok:false,error:"حدث خطأ داخلي، حاول مجدداً"}),{status:500,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
       }
     }
     return legacy.fetch(request, env, ctx);
