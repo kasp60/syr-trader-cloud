@@ -623,7 +623,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
                 <label for="recipientMemberCode">رقم الحساب</label><div class="account-code-input"><input id="recipientMemberCode" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="الصق رقم الحساب"><button type="button" id="pasteRecipientCode" aria-label="لصق رقم الحساب">لصق</button></div>
                 <button type="button" id="lookupWalletRecipient" class="primary wallet-transfer-full-width">إظهار الحساب · Show Account</button>
                 <div id="walletRecipientPreview" class="wallet-recipient-preview hidden"></div>
-                <div id="walletTransferDetails" class="hidden"><label for="transferAmount">المبلغ بالليرة</label><input id="transferAmount" type="number" min="1" step="1" required placeholder="أدخل المبلغ"><button type="button" class="primary wallet-transfer-full-width" id="confirmWalletTransfer" disabled>تأكيد التحويل</button></div>
+                <div id="walletTransferDetails" class="hidden"><label for="transferAsset">عملة التحويل</label><select id="transferAsset"><option value="SYP">ليرة سورية</option><option value="USD">دولار أمريكي</option></select><label for="transferAmount">المبلغ بالليرة</label><input id="transferAmount" type="number" min="1" step="1" required placeholder="أدخل المبلغ"><button type="button" class="primary wallet-transfer-full-width" id="confirmWalletTransfer" disabled>تأكيد التحويل</button></div>
               </div>
               <div id="sendFavoritesContent" class="hidden"><div id="walletFavoritesList" class="wallet-favorites-list"></div></div>
               <div id="transferMessage" class="message" role="status"></div>
@@ -2187,17 +2187,29 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
   $("recipientMemberCode").addEventListener("input",resetWalletRecipient);
   $("startWalletScanner").addEventListener("click",startWalletScanner);
   $("stopWalletScanner").addEventListener("click",closeWalletScanner);
+  $("transferAsset").addEventListener("change",()=>{
+    const usd=$("transferAsset").value==="USD";
+    $("transferAmount").step=usd?"0.01":"1";
+    $("transferAmount").min=usd?"0.01":"1";
+    $("transferAmount").placeholder=usd?"أدخل المبلغ بالدولار":"أدخل المبلغ بالليرة";
+    $("walletTransferDetails").querySelector('label[for="transferAmount"]').textContent=usd?"المبلغ بالدولار":"المبلغ بالليرة";
+    $("transferAmount").value="";
+  });
   $("confirmWalletTransfer").addEventListener("click",async()=>{
     if(!walletRecipientVerified)return;
-    const amount=Number($("transferAmount").value),code=$("recipientMemberCode").value.trim();
-    if(!Number.isSafeInteger(amount)||amount<=0){message($("transferMessage"),"أدخل مبلغاً صحيحاً بالليرة.","error");return;}
+    const enteredAmount=Number($("transferAmount").value),assetSymbol=$("transferAsset").value,code=$("recipientMemberCode").value.trim();
+    const amountMinor=assetSymbol==="USD"?Math.round(enteredAmount*100):enteredAmount;
+    if(!Number.isFinite(enteredAmount)||enteredAmount<=0||!Number.isSafeInteger(amountMinor)||(assetSymbol==="SYP"&&!Number.isSafeInteger(enteredAmount))||(assetSymbol==="USD"&&Math.abs(enteredAmount*100-amountMinor)>1e-7)){message($("transferMessage"),"أدخل مبلغاً صحيحاً بالعملة المحددة.","error");return;}
     const button=$("confirmWalletTransfer");button.disabled=true;
-    const confirmed=window.confirm("تأكيد تحويل "+amount.toLocaleString("en-US")+" ليرة إلى "+$("walletRecipientPreview").textContent+"؟");
+    const currency=assetSymbol==="USD"?"دولار":"ليرة";
+    const displayAmount=(assetSymbol==="USD"?amountMinor/100:amountMinor).toLocaleString("en-US",{minimumFractionDigits:assetSymbol==="USD"?2:0,maximumFractionDigits:2});
+    const confirmed=window.confirm("تأكيد تحويل "+displayAmount+" "+currency+" إلى "+$("walletRecipientPreview").textContent+"؟");
     if(!confirmed){button.disabled=false;return;}
     message($("transferMessage"),"جارٍ تنفيذ التحويل...");
     try{
-      const result=await api("/api/wallet/transfer",{method:"POST",body:JSON.stringify({memberCode:code,amount})});
-      message($("transferMessage"),"تم تحويل "+Number(result.amount).toLocaleString("en-US")+" ليرة إلى "+result.recipientName+".","success");
+      const result=await api("/api/wallet/transfer",{method:"POST",body:JSON.stringify({memberCode:code,assetSymbol,amountMinor})});
+      const completedAmount=result.assetSymbol==="USD"?(Number(result.amountMinor)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}):Number(result.amountMinor).toLocaleString("en-US");
+      message($("transferMessage"),"تم تحويل "+completedAmount+" "+currency+" إلى "+result.recipientName+".","success");
       saveWalletFavorite({memberCode:code,displayName:result.recipientName});
       $("transferAmount").value="";resetWalletRecipient();
       const refreshed=await api("/api/auth/me",{headers:{}});showAccount(refreshed);await loadFinanceRequests();await loadLedger();

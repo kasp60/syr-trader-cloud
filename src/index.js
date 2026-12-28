@@ -272,6 +272,7 @@ const ensureFinanceSchema = async (db) => {
   await ensureD1Column(db,"platform_reserve_balances","required_minor","INTEGER NOT NULL DEFAULT 0");
   await ensureD1Column(db,"platform_reserve_balances","deficit_minor","INTEGER NOT NULL DEFAULT 0");
   await ensureD1Column(db,"deposit_requests","asset_symbol","TEXT NOT NULL DEFAULT 'SYP'");
+  await ensureD1Column(db,"internal_transfers","asset_symbol","TEXT NOT NULL DEFAULT 'SYP'");
   const missing=await db.prepare("SELECT u.id FROM users u LEFT JOIN member_codes m ON m.user_id=u.id WHERE m.user_id IS NULL").all();
   for(const row of (missing.results||[])){
     for(let attempt=0;attempt<8;attempt++){
@@ -1044,32 +1045,33 @@ const walletApi = async (request, env, url) => {
   if (url.pathname === "/api/wallet/transfer" && request.method === "POST") {
     if(!requireSameOrigin(request,url))return json({ok:false,error:"طلب غير موثوق"},403);
     let body;try{body=await readJson(request);}catch{return json({ok:false,error:"بيانات الطلب غير صحيحة"},400);}
-    const code=String(body.memberCode||"").trim(),amount=Number(body.amount);
-    if(!/^[0-9]{10}$/.test(code)||!Number.isSafeInteger(amount)||amount<=0||amount>1000000000)return json({ok:false,error:"أدخل رقم العضو والمبلغ بشكل صحيح"},400);
+    const code=String(body.memberCode||"").trim(),assetSymbol=String(body.assetSymbol||"").toUpperCase(),amountMinor=Number(body.amountMinor);
+    if(!/^[0-9]{10}$/.test(code)||!["SYP","USD"].includes(assetSymbol)||!Number.isSafeInteger(amountMinor)||amountMinor<=0||amountMinor>1000000000000||(assetSymbol==="SYP"&&amountMinor>1000000000))return json({ok:false,error:"أدخل رقم العضو والعملة والمبلغ بشكل صحيح"},400);
+    const assetId=assetSymbol==="USD"?"usd-dollar":"syr-lira";
     const recipient=await env.DB.prepare("SELECT u.id,u.display_name AS displayName FROM member_codes m JOIN users u ON u.id=m.user_id WHERE m.code=? AND u.status='active'").bind(code).first();
     if(!recipient)return json({ok:false,error:"رقم العضو غير موجود أو حسابه غير نشط"},404);
     if(recipient.id===user.id)return json({ok:false,error:"لا يمكنك التحويل إلى حسابك نفسه"},400);
     const [sw,rw]=await Promise.all([
-      env.DB.prepare("SELECT id FROM wallets WHERE user_id=? AND asset_id='syr-lira'").bind(user.id).first(),
-      env.DB.prepare("SELECT id FROM wallets WHERE user_id=? AND asset_id='syr-lira'").bind(recipient.id).first()
+      env.DB.prepare("SELECT id FROM wallets WHERE user_id=? AND asset_id=?").bind(user.id,assetId).first(),
+      env.DB.prepare("SELECT id FROM wallets WHERE user_id=? AND asset_id=?").bind(recipient.id,assetId).first()
     ]);
-    if(!sw||!rw)return json({ok:false,error:"محفظة أحد الطرفين غير موجودة"},409);
+    if(!sw||!rw)return json({ok:false,error:"محفظة العملة غير موجودة لدى أحد الطرفين"},409);
     const id=crypto.randomUUID(),now=new Date().toISOString();
     const result=await env.DB.batch([
-      env.DB.prepare("UPDATE wallets SET balance_minor=balance_minor-?,updated_at=? WHERE id=? AND balance_minor>=? AND EXISTS(SELECT 1 FROM wallets WHERE id=? AND balance_minor<=9007199254740991-?)").bind(amount,now,sw.id,amount,rw.id,amount),
-      env.DB.prepare("UPDATE wallets SET balance_minor=balance_minor+?,updated_at=? WHERE id=? AND changes()=1 AND balance_minor<=9007199254740991-?").bind(amount,now,rw.id,amount),
-      env.DB.prepare("INSERT INTO internal_transfers(id,sender_id,recipient_id,amount_minor) SELECT ?,?,?,? WHERE changes()=1").bind(id,user.id,recipient.id,amount),
-      env.DB.prepare("INSERT INTO ledger_entries(id,wallet_id,entry_type,amount_minor,idempotency_key,created_by,note) SELECT ?,?,'debit',?,?,?,'تحويل إلى عضو داخل المنصة' WHERE EXISTS(SELECT 1 FROM internal_transfers WHERE id=?)").bind(crypto.randomUUID(),sw.id,amount,"transfer:"+id+":out",user.id,id),
-      env.DB.prepare("INSERT INTO ledger_entries(id,wallet_id,entry_type,amount_minor,idempotency_key,created_by,note) SELECT ?,?,'credit',?,?,?,'تحويل مستلم من عضو داخل المنصة' WHERE EXISTS(SELECT 1 FROM internal_transfers WHERE id=?)").bind(crypto.randomUUID(),rw.id,amount,"transfer:"+id+":in",user.id,id)
+      env.DB.prepare("UPDATE wallets SET balance_minor=balance_minor-?,updated_at=? WHERE id=? AND balance_minor>=? AND EXISTS(SELECT 1 FROM wallets WHERE id=? AND balance_minor<=9007199254740991-?)").bind(amountMinor,now,sw.id,amountMinor,rw.id,amountMinor),
+      env.DB.prepare("UPDATE wallets SET balance_minor=balance_minor+?,updated_at=? WHERE id=? AND changes()=1 AND balance_minor<=9007199254740991-?").bind(amountMinor,now,rw.id,amountMinor),
+      env.DB.prepare("INSERT INTO internal_transfers(id,sender_id,recipient_id,amount_minor,asset_symbol) SELECT ?,?,?,?,? WHERE changes()=1").bind(id,user.id,recipient.id,amountMinor,assetSymbol),
+      env.DB.prepare("INSERT INTO ledger_entries(id,wallet_id,entry_type,amount_minor,idempotency_key,created_by,note) SELECT ?,?,'debit',?,?,?,? WHERE EXISTS(SELECT 1 FROM internal_transfers WHERE id=?)").bind(crypto.randomUUID(),sw.id,amountMinor,"transfer:"+id+":out",user.id,"تحويل صادر إلى عضو داخل المنصة ("+assetSymbol+")",id),
+      env.DB.prepare("INSERT INTO ledger_entries(id,wallet_id,entry_type,amount_minor,idempotency_key,created_by,note) SELECT ?,?,'credit',?,?,?,? WHERE EXISTS(SELECT 1 FROM internal_transfers WHERE id=?)").bind(crypto.randomUUID(),rw.id,amountMinor,"transfer:"+id+":in",user.id,"تحويل وارد من عضو داخل المنصة ("+assetSymbol+")",id)
     ]);
     if(!result?.[0]?.meta?.changes||!result?.[1]?.meta?.changes)return json({ok:false,error:"تعذر التحويل؛ تحقق من الرصيد"},409);
-    return json({ok:true,transferId:id,recipientName:recipient.displayName,amount});
+    return json({ok:true,transferId:id,recipientName:recipient.displayName,amountMinor,assetSymbol});
   }
   if (url.pathname === "/api/wallet/finance-requests" && request.method === "GET") {
     const [deposits,withdrawals,transfers]=await Promise.all([
       env.DB.prepare("SELECT id,amount_minor AS amount,asset_symbol AS assetSymbol,status,created_at AS createdAt FROM deposit_requests WHERE user_id=? ORDER BY created_at DESC LIMIT 30").bind(user.id).all(),
       env.DB.prepare("SELECT id,amount_minor AS amount,status,payout_details AS payoutDetails,created_at AS createdAt FROM withdrawal_requests WHERE user_id=? ORDER BY created_at DESC LIMIT 30").bind(user.id).all(),
-      env.DB.prepare("SELECT t.id,t.amount_minor AS amount,t.created_at AS createdAt,CASE WHEN t.sender_id=? THEN 'out' ELSE 'in' END AS direction,CASE WHEN t.sender_id=? THEN ur.display_name ELSE us.display_name END AS otherName,CASE WHEN t.sender_id=? THEN mr.code ELSE ms.code END AS otherCode FROM internal_transfers t JOIN users us ON us.id=t.sender_id JOIN users ur ON ur.id=t.recipient_id JOIN member_codes ms ON ms.user_id=us.id JOIN member_codes mr ON mr.user_id=ur.id WHERE t.sender_id=? OR t.recipient_id=? ORDER BY t.created_at DESC LIMIT 30").bind(user.id,user.id,user.id,user.id,user.id).all()
+      env.DB.prepare("SELECT t.id,t.amount_minor AS amount,t.asset_symbol AS assetSymbol,t.created_at AS createdAt,CASE WHEN t.sender_id=? THEN 'out' ELSE 'in' END AS direction,CASE WHEN t.sender_id=? THEN ur.display_name ELSE us.display_name END AS otherName,CASE WHEN t.sender_id=? THEN mr.code ELSE ms.code END AS otherCode FROM internal_transfers t JOIN users us ON us.id=t.sender_id JOIN users ur ON ur.id=t.recipient_id JOIN member_codes ms ON ms.user_id=us.id JOIN member_codes mr ON mr.user_id=ur.id WHERE t.sender_id=? OR t.recipient_id=? ORDER BY t.created_at DESC LIMIT 30").bind(user.id,user.id,user.id,user.id,user.id).all()
     ]);
     return json({ok:true,deposits:deposits.results||[],withdrawals:withdrawals.results||[],transfers:transfers.results||[]});
   }
