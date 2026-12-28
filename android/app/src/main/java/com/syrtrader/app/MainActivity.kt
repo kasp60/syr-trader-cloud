@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.webkit.CookieManager
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.PermissionRequest
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -22,6 +23,8 @@ class MainActivity : Activity() {
     private val filePickerRequest = 701
     private val cameraCaptureRequest = 702
     private var pendingCameraUri: Uri? = null
+    private var pendingWebCameraPermission: PermissionRequest? = null
+    private val webCameraPermissionRequest = 703
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,6 +64,24 @@ class MainActivity : Activity() {
         }
 
         webView.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: PermissionRequest) {
+                runOnUiThread {
+                    val allowedOrigin = request.origin.host == "syr-trader-cloud.syrtrader.workers.dev"
+                    val requestsCamera = request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
+                    if (!allowedOrigin || !requestsCamera) {
+                        request.deny()
+                        return@runOnUiThread
+                    }
+                    if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+                    } else {
+                        pendingWebCameraPermission?.deny()
+                        pendingWebCameraPermission = request
+                        requestPermissions(arrayOf(android.Manifest.permission.CAMERA), webCameraPermissionRequest)
+                    }
+                }
+            }
+
             override fun onShowFileChooser(
                 view: WebView,
                 callback: ValueCallback<Array<Uri>>,
@@ -143,6 +164,25 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == webCameraPermissionRequest) {
+            val request = pendingWebCameraPermission
+            pendingWebCameraPermission = null
+            if (request != null) {
+                if (grantResults.isNotEmpty() && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+                } else {
+                    request.deny()
+                }
+            }
+        }
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         webView.saveState(outState)
         super.onSaveInstanceState(outState)
@@ -154,6 +194,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        pendingWebCameraPermission?.deny()
+        pendingWebCameraPermission = null
         if (::webView.isInitialized) {
             webView.stopLoading()
             webView.destroy()
