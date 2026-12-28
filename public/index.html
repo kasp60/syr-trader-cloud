@@ -850,7 +850,10 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     message($("resetPasswordMessage"), "");
     message($("authMessage"), "");
   };
+  let dailyPnlRequestInFlight = false;
+  let dailyPortfolioSnapshot = null;
   const loadDailyPortfolioChange = async (totalSyp, exchangeRate) => {
+    if (dailyPnlRequestInFlight) return;
     const element = $("dailyPortfolioChange");
     element.classList.remove("is-positive","is-negative","is-neutral");
     element.classList.add("is-neutral");
@@ -859,6 +862,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       element.textContent = "التغير اليومي: ينتظر اعتماد سعر الصرف";
       return;
     }
+    dailyPnlRequestInFlight = true;
     try {
       const result = await api("/api/lirtak/daily-pnl");
       const changeSyp = (Number(result.dailyPnlCents || 0) / 100) * exchangeRate;
@@ -876,6 +880,8 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       element.textContent = "التغير اليومي: تعذر تحميل بيانات الأرباح";
       element.classList.remove("is-positive","is-negative");
       element.classList.add("is-neutral");
+    } finally {
+      dailyPnlRequestInFlight = false;
     }
   };
   const showAccount = (data) => {
@@ -902,6 +908,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     const totalSyp = Number(syp?.balanceMinor || 0) +
       ((Number(usd?.balanceMinor || 0) / 100) * Number(data.exchangeRate?.rate || 0));
     $("totalPortfolioValue").textContent = totalSyp.toLocaleString("en-US", {maximumFractionDigits:0}) + " ليرة";
+    dailyPortfolioSnapshot = {totalSyp, exchangeRate:currentWalletRate};
     void loadDailyPortfolioChange(totalSyp, currentWalletRate);
     $("sypBalance").textContent = Number(syp?.balanceMinor || 0).toLocaleString("en-US");
     $("usdBalance").textContent = (Number(usd?.balanceMinor || 0) / 100).toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2});
@@ -926,6 +933,10 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       loadAdminUsers(); loadAdminWallets(); loadAdminMarketInstruments(); loadAdminFinanceRequests(); loadVirtualCapital();
     } else $("adminPanel").classList.add("hidden");
   };
+  setInterval(() => {
+    if (document.visibilityState !== "visible" || $("accountPanel")?.classList.contains("hidden") || !dailyPortfolioSnapshot) return;
+    void loadDailyPortfolioChange(dailyPortfolioSnapshot.totalSyp, dailyPortfolioSnapshot.exchangeRate);
+  }, 15000);
   let pullStartY=0,pullStartX=0,pullTracking=false,pullReady=false,pullRefreshing=false,pullHoldTimer=null;
   const refreshButton=$("refreshAppDataButton");
   const setPullStatus=(text,visible=true)=>{
