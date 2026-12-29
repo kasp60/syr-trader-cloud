@@ -1048,8 +1048,8 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     const action=event.target.closest("[data-portfolio-action]")?.dataset.portfolioAction;
     if(!action)return;
     if(action==="deposit"){document.querySelector('[data-app-page="wallet"]')?.click();$("depositForm")?.scrollIntoView({behavior:"smooth",block:"center"});$("depositAmount")?.focus();}
-    if(action==="send"){document.querySelector('[data-app-page="wallet"]')?.click();$("openSendQr")?.click();}
-    if(action==="receive"){document.querySelector('[data-app-page="wallet"]')?.click();$("openReceiveQr")?.click();}
+    if(action==="send"){document.querySelector('[data-app-page="wallet"]')?.click();document.querySelector('#page-wallet [data-wallet-tab="qr"]')?.click();$("openSendQr")?.click();}
+    if(action==="receive"){document.querySelector('[data-app-page="wallet"]')?.click();document.querySelector('#page-wallet [data-wallet-tab="qr"]')?.click();$("openReceiveQr")?.click();}
     if(action==="trade")document.querySelector('[data-app-page="trading"]')?.click();
   });
   const loadDailyPortfolioChange = async () => {
@@ -2319,8 +2319,8 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       message($("transferMessage"),"تأكد من اسم المستلم قبل إرسال المبلغ.","success");
     }catch(error){message($("transferMessage"),error.message,"error");}
   };
-  $("quickReceive")?.addEventListener("click",()=>{document.querySelector('[data-app-page="wallet"]')?.click();$("openReceiveQr").click();});
-  $("quickSend")?.addEventListener("click",()=>{document.querySelector('[data-app-page="wallet"]')?.click();$("openSendQr").click();});
+  $("quickReceive")?.addEventListener("click",()=>{document.querySelector('[data-app-page="wallet"]')?.click();document.querySelector('#page-wallet [data-wallet-tab="qr"]')?.click();$("openReceiveQr").click();});
+  $("quickSend")?.addEventListener("click",()=>{document.querySelector('[data-app-page="wallet"]')?.click();document.querySelector('#page-wallet [data-wallet-tab="qr"]')?.click();$("openSendQr").click();});
   $("openReceiveQr").addEventListener("click",()=>{
     const code=walletQrPayload();if(!code){message($("accountMessage"),"تعذر تحميل رقم حسابك.","error");return;}
     $("receiveQrPanel").classList.remove("hidden");
