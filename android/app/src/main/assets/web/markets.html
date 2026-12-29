@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080d14">
-  <link rel="icon" href="/favicon.png" type="image/png" sizes="any">
-  <link rel="apple-touch-icon" href="/favicon.png">  <title>أسواق ليرتك | أسعار الذهب والفضة والبيتكوين والنفط</title>
+  <link rel="icon" href="/icons/icon-192.svg" type="image/png" sizes="any">
+  <link rel="apple-touch-icon" href="/icons/icon-192.svg">  <title>أسواق ليرتك | أسعار الذهب والفضة والبيتكوين والنفط</title>
   <meta name="description" content="تابع أسعار الأسواق في ليرتك: الذهب والفضة والبيتكوين والنفط، مع تحديثات الأسعار والرسوم البيانية وأدوات التداول.">
   <link rel="canonical" href="https://syr-trader-cloud.syrtrader.workers.dev/markets.html">
   <meta property="og:title" content="أسواق ليرتك | أسعار الذهب والفضة والبيتكوين والنفط">
@@ -330,7 +330,7 @@ header{background:#0B0E11!important;backdrop-filter:none!important;-webkit-backd
   <button type="button" id="positionModalSave" class="position-modal-save">حفظ التغييرات</button>
  </div>
 </div>
-<script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
+<script src="/native-assets/lightweight-charts.js"></script>
 <script>
 const $=id=>document.getElementById(id);let selected="xau-usd",quotes={},history=[],socket=null,retry=1000;
 const names={"xau-usd":"الذهب · XAU/USD","xag-usd":"الفضة · XAG/USD","btc-usd":"البيتكوين · BTC/USD","usoil-usd":"النفط الخام · USOIL/USD"};
