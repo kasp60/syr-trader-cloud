@@ -16,6 +16,7 @@ import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -163,6 +164,9 @@ class MainActivity : ComponentActivity() {
         }
 
         webView.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                return interceptBundledAsset(request)
+            }
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 return routeUrl(request.url)
             }
@@ -239,6 +243,40 @@ class MainActivity : ComponentActivity() {
                 else finish()
             }
         })
+    }
+
+
+    /**
+     * Serve the production LIRTAK UI and QR libraries from APK assets while retaining
+     * the production HTTPS origin. Relative /api requests, cookies and live data stay
+     * same-origin with the Cloudflare Worker.
+     */
+    private fun interceptBundledAsset(request: WebResourceRequest): WebResourceResponse? {
+        if (!request.method.equals("GET", ignoreCase = true) || request.url.host != SITE_HOST) return null
+        val assetPath = when (request.url.encodedPath) {
+            "/", "/index.html" -> "index.html"
+            "/markets.html" -> "markets.html"
+            "/manifest.webmanifest" -> "manifest.webmanifest"
+            "/icons/icon-192.svg" -> "icons/icon-192.svg"
+            "/icons/icon-512.svg" -> "icons/icon-512.svg"
+            "/native-assets/jsQR.js" -> "jsQR.js"
+            "/native-assets/html5-qrcode.min.js" -> "html5-qrcode.min.js"
+            "/native-assets/qrcode.min.js" -> "qrcode.min.js"
+            else -> return null
+        }
+        val mimeType = when {
+            assetPath.endsWith(".html") -> "text/html"
+            assetPath.endsWith(".js") -> "application/javascript"
+            assetPath.endsWith(".svg") -> "image/svg+xml"
+            assetPath.endsWith(".webmanifest") -> "application/manifest+json"
+            else -> "application/octet-stream"
+        }
+        return try {
+            val cacheControl = if (assetPath.endsWith(".html")) "no-store" else "public, max-age=31536000"
+            WebResourceResponse(mimeType, "UTF-8", 200, "OK", mapOf("Cache-Control" to cacheControl), assets.open("web/$assetPath"))
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun routeUrl(uri: Uri): Boolean {

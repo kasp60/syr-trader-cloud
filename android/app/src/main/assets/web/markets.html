@@ -1,0 +1,778 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080d14">
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="any">
+  <link rel="apple-touch-icon" href="/favicon.png">  <title>أسواق ليرتك | أسعار الذهب والفضة والبيتكوين والنفط</title>
+  <meta name="description" content="تابع أسعار الأسواق في ليرتك: الذهب والفضة والبيتكوين والنفط، مع تحديثات الأسعار والرسوم البيانية وأدوات التداول.">
+  <link rel="canonical" href="https://syr-trader-cloud.syrtrader.workers.dev/markets.html">
+  <meta property="og:title" content="أسواق ليرتك | أسعار الذهب والفضة والبيتكوين والنفط">
+  <meta property="og:description" content="تابع أسعار الأسواق في ليرتك: الذهب والفضة والبيتكوين والنفط، مع تحديثات الأسعار والرسوم البيانية وأدوات التداول.">
+  <meta property="og:url" content="https://syr-trader-cloud.syrtrader.workers.dev/markets.html">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://syr-trader-cloud.syrtrader.workers.dev/og-image.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:site_name" content="ليرتك">
+  <meta property="og:locale" content="ar_SY">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://syr-trader-cloud.syrtrader.workers.dev/og-image.jpg">
+  <meta name="twitter:title" content="أسواق ليرتك | أسعار الذهب والفضة والبيتكوين والنفط">
+  <meta name="twitter:description" content="تابع أسعار الأسواق في ليرتك: الذهب والفضة والبيتكوين والنفط، مع تحديثات الأسعار والرسوم البيانية وأدوات التداول.">
+<style>
+:root{color-scheme:dark;--bg:#080d14;--panel:#111c28;--line:#293746;--gold:#c9a96e;--text:#edf2f7;--muted:#91a0b1;--green:#25c990;--red:#ef6676}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0,#26392f 0,transparent 32%),var(--bg);color:var(--text);font:15px system-ui}header{position:sticky;top:0;background:#0B0E11 !important;backdrop-filter:none !important;border-bottom:1px solid var(--line);padding:14px max(16px,4vw);display:flex;justify-content:space-between;align-items:center;z-index:3}a{color:var(--gold)}main{max-width:1100px;margin:22px auto;padding:0 14px}.brand{font-weight:900;color:#f4ead7}.muted{color:var(--muted);font-size:13px}.status{font-size:12px;color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.card,.panel{background:linear-gradient(145deg,#142330,#101923);border:1px solid var(--line);border-radius:16px;padding:16px}.card button,.panel button{font:inherit;border:0;border-radius:9px;padding:10px 14px;background:#263441;color:white;cursor:pointer}.card.active{border-color:var(--gold);box-shadow:0 0 0 1px #c9a96e33}.symbol{font-weight:800;color:#f4ead7}.price{font-size:clamp(21px,4vw,30px);font-weight:900;font-variant-numeric:tabular-nums;margin:12px 0}.up{color:var(--green)}.down{color:var(--red)}.stale{color:#f0bd62}.chart{height:220px;width:100%;display:block;background:#0b1118;border-radius:12px;margin-top:12px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:1}label{display:block;margin:12px 0 6px;color:#b9c4cf}input,select{width:100%;background:#0b131c;color:var(--text);border:1px solid var(--line);padding:12px;border-radius:9px;font:inherit}.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.long{background:#167b5a!important}.short{background:#8b3444!important}.trade{border:1px solid var(--line);padding:12px;border-radius:12px;margin-top:10px}.trade button{background:#8b3444}.note{padding:12px;background:#151f29;border-radius:10px;margin:14px 0;line-height:1.8}.hidden{display:none!important}@media(max-width:700px){.chart-panel#instrumentChart .chart{height:clamp(230px,64vw,300px)!important;min-height:230px!important}.grid{grid-template-columns:1fr}.card{padding:13px}main{margin-top:14px}}
+
+/* Professional two-step markets and instrument terminal */
+.markets-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:10px 0 22px}.markets-heading h1,.markets-heading h2,.instrument-heading h2{font-size:26px;margin:5px 0}.eyebrow{font-size:10px;letter-spacing:1.7px;color:var(--gold);font-weight:900}.account-balance{display:grid;gap:5px;padding:12px 16px;background:#121e2a;border:1px solid var(--line);border-radius:13px}.account-balance strong{font-size:19px;font-variant-numeric:tabular-nums}.market-status-line{display:flex;align-items:center;gap:8px;margin:0 0 12px}.status-dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 10px #25c99077}.market-list{display:grid;gap:10px}.market-row{width:100%;display:flex;align-items:center;gap:14px;text-align:right;padding:17px 16px;border:1px solid var(--line);border-radius:15px;background:linear-gradient(110deg,#142330,#101923);color:var(--text);cursor:pointer}.market-row:active{border-color:var(--gold);transform:scale(.995)}.asset-icon{width:44px;height:44px;display:grid;place-items:center;border-radius:13px;font-size:17px;font-weight:900}.gold-icon{background:#c9a96e22;color:#e6c98e}.silver-icon{background:#a9b8c722;color:#d5e0e8}.btc-icon{background:#ed9c3822;color:#f5ae52}.oil-icon{background:#9aa4b022;color:#d5dde5}.asset-info{display:grid;gap:4px;flex:1}.asset-info b{font-size:15px}.asset-info small,.asset-quote small{font-size:11px;color:var(--muted)}.asset-quote{display:grid;gap:5px;text-align:left}.asset-quote .price{font-size:19px;margin:0}.asset-arrow{font-size:25px;color:#8293a5}.market-footnote{font-size:11px;color:var(--muted);line-height:1.8;margin-top:16px}.back-markets{border:1px solid var(--line);background:#152331;color:#dbe6f1;border-radius:10px;padding:10px 14px;margin-bottom:16px}.instrument-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}.instrument-price{text-align:left;display:grid;gap:4px}.instrument-price small{font-size:11px;color:var(--muted)}.instrument-price strong{font-size:26px;font-variant-numeric:tabular-nums}.chart-panel,.order-panel,.positions-panel{margin:12px 0}.chart-heading,.order-title{display:flex;justify-content:space-between;align-items:center;gap:10px}.order-title h3{margin:4px 0 10px}.chart{height:360px;margin-top:16px;border-radius:16px;background:linear-gradient(180deg,#0b1723,#09111a);border:1px solid #26394b;overflow:hidden}.chart-panel{padding:20px;background:linear-gradient(145deg,#142230,#0d1722);border-color:#314356}.chart-heading b{font-size:17px;letter-spacing:.1px}.chart-heading .muted{font-size:12px}.chart-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:14px}.chart-stat{background:linear-gradient(145deg,#172838,#101d2a);border:1px solid #2a4054;border-radius:12px;padding:12px 14px;min-width:0}.chart-stat small{display:block;color:#aebdcb;font-size:11px}.chart-stat b{display:block;margin-top:6px;font-size:16px;color:#f4f7fb;font-variant-numeric:tabular-nums;direction:ltr;text-align:right}.chart-legend{display:flex;gap:18px;flex-wrap:wrap;color:#b9c7d4;font-size:12px;margin-top:12px}.chart-legend span:before{width:20px;height:3px}.chart-legend span:before{content:"";display:inline-block;width:15px;height:3px;border-radius:3px;background:var(--gold);vertical-align:middle;margin-left:5px}.chart-legend .ma:before{background:#53a9ff}.chart-legend .price-line:before{background:#25c990}.order-panel{padding:17px}.actions button{min-height:48px;font-weight:800;font-size:15px}.long{background:linear-gradient(135deg,#15966c,#116b52)!important}.short{background:linear-gradient(135deg,#b84c5b,#873342)!important}.positions-panel{padding:16px}.positions-panel h3{margin:0 0 10px}@media(max-width:700px){main{padding:0 12px;margin:16px auto}.markets-heading h1,.markets-heading h2,.instrument-heading h2{font-size:22px}.market-row{padding:14px 12px;gap:10px}.asset-icon{width:40px;height:40px}.asset-quote .price{font-size:17px}.instrument-price strong{font-size:22px}.chart{height:310px}.chart-meta{grid-template-columns:repeat(2,minmax(0,1fr))}.chart-stat b{font-size:15px}.chart-panel{padding:14px}}
+
+ .chart-tools{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0 2px}.chart-ranges{display:flex;gap:5px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;max-width:100%}.chart-ranges::-webkit-scrollbar{display:none}.range-btn{flex:0 0 auto;border:1px solid transparent;background:transparent;color:#9aabba;border-radius:6px;padding:8px 11px;font:700 12px system-ui;cursor:pointer}.range-btn.active{background:#c9a96e20;border-color:#c9a96e55;color:#f2d7a5}.chart-unit{font-size:11px;color:#8295a8;white-space:nowrap}.chart-legend .candle-up:before{background:#25c990}.chart-legend .candle-down:before{background:#ef6676}.chart-legend .ma:before{background:#66b5ff} .chart{height:390px;background:#0b1420;border:0;border-radius:8px}@media(max-width:700px){.chart{height:340px}.range-btn{padding:8px 10px}.chart-tools{align-items:flex-start;flex-direction:column}.chart-ranges{width:100%}}
+/* Full-width, touch-first chart terminal */
+.chart-panel{padding:0!important;overflow:hidden;border-radius:12px}
+.chart-panel>.chart-heading,.chart-panel>.chart-tools,.chart-panel>.chart-legend,.chart-panel>.chart-meta{padding-inline:14px}
+.chart-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.chart-ranges{display:flex;gap:7px;flex-wrap:wrap}
+.range-btn{min-width:54px;padding:9px 13px!important;background:#253344!important;border:1px solid #53677d!important;color:#f2f6fb!important;font-weight:800!important;font-size:13px!important;border-radius:8px!important}
+.range-btn.active{background:#c9a96e!important;border-color:#f0d7a6!important;color:#17130d!important}
+.chart-zoom-controls{display:flex;gap:6px}
+.chart-zoom-controls button{min-width:38px;padding:7px 10px!important;background:#263747!important;border:1px solid #53677d!important;color:#f3f6fa!important;font-weight:800}
+.chart{height:clamp(340px,58vw,520px);min-height:340px;width:100%;margin:0;border-radius:0;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.chart-legend{display:flex;gap:16px;flex-wrap:wrap;padding-block:12px}
+.chart-legend .ma7{color:#f6c85f;font-weight:800}.chart-legend .ma25{color:#63b3ff;font-weight:800}
+.chart-meta{padding-bottom:14px}
+@media(max-width:700px){main{max-width:none;width:100%;padding:0;margin:0}.instrument-heading{padding:12px 12px 8px}.chart-panel{border-inline:0;border-radius:0;margin-inline:0}.chart-panel>.chart-heading,.chart-panel>.chart-tools,.chart-panel>.chart-legend,.chart-panel>.chart-meta{padding-inline:10px}.chart{height:clamp(350px,68vh,560px);min-height:350px;width:100%}.chart-tools{align-items:flex-start}.range-btn{min-width:48px;padding:8px 10px!important}.chart-meta{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Binance-inspired, mobile-first order ticket */
+.order-panel{background:#1e2329!important;border:1px solid #303943!important;border-radius:12px!important;padding:16px!important;margin:14px 0!important;box-shadow:0 10px 28px #0003;color:#eaecef}
+.order-panel .order-title{margin-bottom:16px}.order-panel .order-title h3{font-size:19px;margin:4px 0 0;color:#f5f7fa}
+.order-live{font-size:11px;color:#9aa4af;display:flex;align-items:center;gap:6px}.order-live i{width:7px;height:7px;border-radius:50%;background:#0ecb81;box-shadow:0 0 8px #0ecb8177}
+.direction-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:20px}
+.direction-tab{min-height:58px;border:1px solid #39434e;border-radius:9px;background:#252b33;color:#aeb7c2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:800;cursor:pointer}
+.direction-tab span{font-size:16px}.direction-tab small{font-size:10px;letter-spacing:1px}
+.direction-tab.buy-tab.active{background:#0ecb811c;border:1px solid #0ecb81;color:#0ecb81}
+.direction-tab.sell-tab.active{background:#f6465d1c;border:1px solid #f6465d;color:#f6465d}
+.order-field{margin:0 0 18px}.field-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+.order-panel label{font-size:13px;color:#c5cbd3;font-weight:650}.field-unit,.leverage-current{font-size:12px;color:#9da7b2}
+.amount-wrap{position:relative}.amount-wrap input{width:100%;height:52px;background:#161a1e;border:1px solid #3b4652;border-radius:9px;color:#f5f7fa;padding:0 14px 0 58px;font-size:19px;font-weight:750;font-variant-numeric:tabular-nums;outline:none}
+.amount-wrap input:focus{border-color:#c9a96e}.amount-wrap>span{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:12px;color:#9da7b2;font-weight:800;pointer-events:none}
+.quick-percent{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:9px}
+.quick-percent button,.leverage-chip{min-height:36px;border:1px solid #39434e;background:#252b33;color:#c4ccd5;border-radius:7px;font-size:12px;font-weight:750;cursor:pointer}
+.quick-percent button:active,.leverage-chip:active{transform:scale(.98)}
+.leverage-chips{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.leverage-chip.active{background:#c9a96e20;border-color:#c9a96e;color:#f2d7a5}
+#leverage{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.tp-sl-toggle{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid #303943;border-bottom:1px solid #303943}
+.tp-sl-toggle input{width:19px;height:19px;accent-color:#c9a96e}
+.tp-sl-fields{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:12px 0}
+.tp-sl-fields label{display:grid;gap:7px;font-size:11px}.tp-sl-fields input{width:100%;height:42px;background:#161a1e;border:1px solid #343d47;border-radius:7px;color:#f5f7fa;padding:0 9px}.tp-sl-fields input:focus{outline:none;border-color:#c9a96e}
+.tp-sl-fields small{grid-column:1/-1;color:#89939e;font-size:10px;line-height:1.6}
+.order-summary{background:#161a1e;border:1px solid #303943;border-radius:9px;padding:13px;margin:16px 0}
+.summary-title{font-size:13px;font-weight:800;color:#eaecef;margin-bottom:10px}
+.summary-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;font-size:12px;color:#9da7b2}
+.summary-row b{color:#eaecef;font-size:12px;font-variant-numeric:tabular-nums;direction:ltr}
+.execute-trade{width:100%;min-height:52px;border:0;border-radius:9px;color:#fff;font-size:15px;font-weight:850;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+.execute-trade span{font-size:11px;opacity:.85}.execute-trade.buy-execute{background:#0ecb81!important;color:#101a17!important}.execute-trade.sell-execute{background:#f6465d!important;color:#fff!important}
+.order-panel .status{min-height:20px;margin-top:10px}.order-footnote{font-size:10px;color:#7f8994;line-height:1.6;margin-top:8px}.position-card{background:#141c25;border:1px solid #344252;border-radius:12px;padding:14px;margin:10px 0}.position-head,.position-footer{display:flex;justify-content:space-between;align-items:center;gap:10px}.position-head b{font-size:14px;color:#f1f5f9}.position-side{font-size:12px;font-weight:800}.position-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}.position-grid>div{display:grid;gap:5px;min-width:0}.position-grid small{font-size:11px;color:#9aa8b7}.position-grid b{font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.position-footer{border-top:1px solid #2b3947;padding-top:11px;color:#9aa8b7;font-size:11px}.position-footer button{background:#a83e50!important;color:white!important;font-weight:800;min-height:40px;padding:9px 16px}.position-card .up{color:#0ecb81!important}.position-card .down{color:#f6465d!important}#executeTrade:disabled{opacity:.65;cursor:wait}
+@media(max-width:700px){.order-panel{margin:12px 10px!important;padding:14px!important;border-radius:12px!important}.direction-tab{min-height:60px}.amount-wrap input{height:54px;font-size:20px}.quick-percent button,.leverage-chip{min-height:40px}.execute-trade{min-height:54px}}
+
+
+/* Binance Futures-inspired open-position cards */
+.futures-card{background:#1e2329!important;border:1px solid #303943!important;border-radius:12px!important;padding:14px!important;margin:11px 0!important;color:#eaecef}
+.futures-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.futures-symbol{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.futures-symbol>b{font-size:15px;font-weight:850;color:#f5f7fa;direction:ltr}
+.futures-side{width:21px;height:21px;display:inline-grid;place-items:center;border-radius:5px;font-size:12px;font-weight:900}
+.futures-side.buy{background:#0ecb8122;color:#0ecb81}.futures-side.sell{background:#f6465d22;color:#f6465d}
+.futures-tag{background:#2b3139;color:#c7cdd4;border-radius:4px;padding:4px 7px;font-size:10px;font-weight:750;white-space:nowrap}
+.futures-pnl{display:grid;grid-template-columns:1fr 1.25fr;gap:12px;padding:15px 0 13px;margin-top:12px;border-bottom:1px solid #303943}
+.futures-pnl-cell{display:grid;gap:5px;min-width:0}.futures-pnl-cell small,.futures-details small{font-size:11px;color:#848e9c}
+.futures-pnl-cell strong{font-size:clamp(19px,5vw,25px);font-weight:850;direction:ltr;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.futures-pnl-cell.primary strong{font-size:clamp(22px,5.8vw,29px)}
+.futures-pnl.up strong{color:#0ecb81}.futures-pnl.down strong{color:#f6465d}
+.futures-details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px 9px;padding:15px 0}
+.futures-details>div{display:grid;gap:5px;min-width:0}
+.futures-details b{font-size:12px;font-weight:750;color:#eaecef;direction:ltr;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.futures-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding-top:12px;border-top:1px solid #303943}
+.futures-actions button{min-width:0;min-height:40px;padding:7px 5px!important;border:0!important;border-radius:6px!important;background:#2b3139!important;color:#eaecef!important;font-size:11px!important;font-weight:750!important;line-height:1.4}
+.futures-actions button:disabled{opacity:.48;cursor:not-allowed}
+.futures-actions .close-position{background:#2b3139!important;color:#f0a3ad!important;border:1px solid #713b45!important}
+.futures-disclaimer{margin-top:9px;color:#707b88;font-size:9px;line-height:1.5}
+@media(max-width:380px){.futures-card .futures-details{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 7px}.futures-details{gap:13px 5px}.futures-details b{font-size:11px}.futures-actions{gap:5px}.futures-actions button{font-size:10px!important}}
+
+/* Compact terminal layout and solid navigation header */
+header{background:#0B0E11!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#instrumentView{padding-top:8px}
+.chart-panel{margin-top:10px!important}
+.chart-tools{padding-top:9px!important;padding-bottom:7px!important;margin-top:4px!important}
+.order-panel{padding:10px 12px!important;margin:8px 10px!important}
+.order-panel .order-title{margin-bottom:8px!important}
+.direction-tabs{margin-bottom:9px!important;gap:6px}
+.direction-tab{min-height:43px!important}
+.order-field{margin:0 0 9px!important}
+.field-heading{margin-bottom:5px!important}
+.amount-wrap input{height:43px!important;font-size:17px!important}
+.quick-percent{gap:5px!important;margin-top:5px!important}
+.quick-percent button,.leverage-chip{min-height:31px!important;padding:4px!important}
+.leverage-chips{gap:5px!important}
+.tp-sl-toggle{padding:7px 0!important}
+.order-summary{padding:8px 10px!important;margin:8px 0!important}
+.summary-title{margin-bottom:4px!important}
+.summary-row{padding:3px 0!important}
+.execute-trade{min-height:43px!important}
+.order-panel .status{min-height:15px!important;margin-top:5px!important}
+.order-footnote{margin-top:4px!important}
+@media(max-width:700px){
+ .instrument-heading{margin-bottom:8px!important}
+ .chart-panel>.chart-heading{padding-top:10px!important}
+ .chart-tools{padding-top:10px!important}
+ .order-panel{margin:8px 7px!important;padding:9px 10px!important}
+ .direction-tab{min-height:40px!important}
+ .quick-percent button,.leverage-chip{min-height:30px!important}
+}
+
+.futures-risk-levels{display:flex;gap:16px;flex-wrap:wrap;padding:0 0 10px;color:#8e9aa8;font-size:11px}
+.futures-risk-levels b{color:#eaecef;direction:ltr;font-variant-numeric:tabular-nums}
+.position-modal{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:18px;background:#000a;backdrop-filter:blur(5px)}
+.position-modal.hidden{display:none!important}
+.position-modal-card{width:min(420px,100%);background:#1e2329;border:1px solid #3b4652;border-radius:14px;padding:17px;box-shadow:0 18px 60px #0009}
+.position-modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;font-size:16px}
+.position-modal-head button{width:32px;height:32px;border:0;border-radius:7px;background:#2b3139;color:#eaecef;font-size:22px}
+.position-modal-card label{margin:10px 0 6px;font-size:12px;color:#aeb7c2}
+.position-modal-card input,.position-modal-card select{height:44px;background:#11161c;border:1px solid #39434e;border-radius:8px;color:#f4f6f8;padding:0 12px}
+.position-modal-save{width:100%;margin-top:14px;min-height:44px;background:#0ecb81!important;color:#111a16!important;font-weight:850!important}
+.position-modal-card .status{min-height:18px;margin-top:10px}
+/* Compact mobile terminal top bar */
+#marketsTopbar{height:50px;min-height:50px;padding:0 12px;gap:12px;justify-content:space-between;background:#0b0e11!important;border-bottom:1px solid #293746;}
+#marketsTopbar #topBack{height:34px;padding:0 10px;border:1px solid #344252;border-radius:8px;background:#17222d;color:#edf2f7;font:700 12px system-ui;white-space:nowrap}
+.topbar-connection{display:flex;align-items:center;gap:6px;min-width:0;color:#25c990}
+.topbar-connection .status-dot{width:7px;height:7px;flex:0 0 7px;margin:0}
+.topbar-connection small{font-size:11px;white-space:nowrap}
+#topAsset{font-size:13px;font-weight:850;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42%;}
+#instrumentView{padding-top:0!important}
+.compact-instrument-heading{padding:5px 12px 4px!important;margin:0!important;min-height:42px}
+.compact-instrument-heading h2{font-size:15px!important;margin:0 0 2px!important}
+.compact-instrument-heading .eyebrow{display:none}
+.compact-instrument-heading .instrument-price{gap:0}
+.compact-instrument-heading .instrument-price small{font-size:9px}
+.compact-instrument-heading .instrument-price strong{font-size:16px}
+.chart-panel{margin-top:4px!important}
+@media(max-width:700px){#marketsTopbar{position:sticky;top:0;z-index:30;height:48px;min-height:48px;padding-inline:9px}.compact-instrument-heading{padding:3px 10px!important;min-height:38px}.chart-panel{margin-top:2px!important}}
+
+/* Tight mobile page ending: keep the trade history close to the viewport edge */
+@media(max-width:700px){
+  main{margin-bottom:0!important;padding-bottom:12px!important}
+  #instrumentView{padding-bottom:12px!important}
+  #instrumentView>.positions-panel:last-child{margin-bottom:0!important;padding-bottom:12px!important}
+  #instrumentView>.positions-panel{margin-top:8px!important;margin-bottom:8px!important}
+}
+
+#marketsTopbar{height:auto!important;min-height:calc(50px + env(safe-area-inset-top,24px))!important;padding:env(safe-area-inset-top,24px) 12px 0!important;padding-top:calc(env(safe-area-inset-top, 24px) + 12px)!important;box-sizing:border-box}
+@media(max-width:700px){#marketsTopbar{min-height:calc(48px + env(safe-area-inset-top,24px))!important;padding-inline:9px!important;padding-top:calc(env(safe-area-inset-top, 24px) + 12px)!important}}
+.positions-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 7px 8px;padding:4px;background:#141c25;border:1px solid #303943;border-radius:11px}
+.positions-tab{min-height:42px;border:1px solid transparent;border-radius:8px;background:transparent;color:#aeb7c2;font-weight:800;font-size:13px}
+.positions-tab.active{background:#c9a96e22;border-color:#c9a96e;color:#f2d7a5}
+#positionsPanel,#historyPanel{margin-top:8px!important}
+
+/* Binance-inspired two-column futures ticket and live quote ladder */
+.futures-trade-grid{display:grid;grid-template-columns:minmax(0,58fr) minmax(0,42fr);gap:8px;align-items:stretch;margin:5px 7px 8px}
+.futures-trade-grid>.order-panel{margin:0!important;min-width:0;padding:10px!important}
+.orderbook-panel{margin:0!important;min-width:0;padding:10px 8px!important;background:#0e151d!important;border:1px solid #263542!important}
+.orderbook-head{display:flex;justify-content:space-between;align-items:flex-start;gap:5px;margin-bottom:9px}
+.orderbook-head>div{display:grid;gap:3px}.orderbook-head b{font-size:13px;color:#e7edf4}.orderbook-head small{font-size:9px;color:#8593a2}
+.book-market-state{display:flex;align-items:center;gap:4px;color:#0ecb81;white-space:nowrap}.book-market-state i{width:6px;height:6px;border-radius:50%;background:#0ecb81}.book-market-state small{font-size:9px}
+.book-meta{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:7px 0;border-top:1px solid #23313e;border-bottom:1px solid #23313e;margin-bottom:8px}
+.book-meta>div{display:grid;gap:3px}.book-meta small{font-size:9px;color:#8795a4}.book-meta b{font-size:10px;color:#d5dde6;direction:ltr;text-align:left}
+.book-side-label{font-size:9px;font-weight:800;letter-spacing:.35px;margin:4px 1px 3px}.asks-label{color:#f36d7c}.bids-label{color:#22c98b}
+.book-columns{display:flex;justify-content:space-between;color:#788898;font-size:9px;padding:3px 1px 5px}
+.book-asks,.book-bids{display:grid;gap:3px}
+.book-row{height:22px;position:relative;display:flex;align-items:center;justify-content:space-between;padding:0 5px;overflow:hidden;font-size:10px;font-variant-numeric:tabular-nums}
+.book-row:before{content:"";position:absolute;inset:0 auto 0 0;width:var(--depth,35%);opacity:.16;pointer-events:none}
+.book-row.ask{color:#f36d7c}.book-row.ask:before{background:#f6465d}
+.book-row.bid{color:#22c98b}.book-row.bid:before{background:#0ecb81}
+.book-row>*{position:relative;z-index:1}.book-row .book-level{color:#8795a4;font-size:9px}
+.book-live-price{display:grid;justify-items:center;gap:2px;padding:9px 0;margin:5px 0;border-top:1px solid #263542;border-bottom:1px solid #263542}
+.book-live-price small{font-size:9px;color:#8b98a6}.book-live-price strong{font-size:clamp(17px,4vw,23px);font-weight:850;direction:ltr;font-variant-numeric:tabular-nums;color:#0ecb81}
+.book-live-price strong.down{color:#f6465d}.book-live-price span{font-size:9px;color:#8b98a6;direction:ltr}
+.book-empty{font-size:10px;text-align:center;color:#748392;padding:10px 0}
+.book-pressure{margin-top:9px;padding-top:8px;border-top:1px solid #263542}
+.book-pressure-label{display:flex;justify-content:space-between;gap:2px;font-size:8px;color:#9aa7b4}.book-pressure-label b{font-size:8px;color:#d0d8e0}
+.book-pressure-track{display:flex;height:5px;overflow:hidden;border-radius:6px;margin:6px 0;background:#28333d}.book-pressure-track span:first-child{width:50%;background:#0ecb81;transition:width .35s ease}.book-pressure-track span:last-child{width:50%;background:#f6465d;transition:width .35s ease}
+.book-pressure>small{font-size:8px;line-height:1.4;color:#72808e;display:block}
+.order-panel .order-title h3{font-size:14px!important}.order-panel .eyebrow{font-size:9px}
+.order-panel .direction-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.order-panel .direction-tab{min-width:0;min-height:43px!important}
+.order-panel .order-summary .summary-row{gap:3px;font-size:10px}
+.order-panel .summary-row b{font-size:10px}
+.order-panel .tp-sl-toggle{font-size:10px;gap:4px}
+.order-panel .tp-sl-fields{grid-template-columns:1fr;gap:6px;padding:7px 0}
+.order-panel .tp-sl-fields label{font-size:9px}
+.order-panel .tp-sl-fields input{height:36px;font-size:11px}
+.order-panel .execute-trade{font-size:12px!important;padding-inline:5px!important}
+.order-panel .order-footnote{font-size:8px;line-height:1.5}
+.chart-panel{margin:7px 7px 8px!important}
+#instrumentView>.positions-tabs{margin:8px 7px!important}
+@media(max-width:700px){
+ .futures-trade-grid{grid-template-columns:minmax(0,58fr) minmax(0,42fr);gap:5px;margin:4px 5px 7px}
+ .futures-trade-grid>.order-panel{padding:8px 6px!important}
+ .orderbook-panel{padding:8px 5px!important}
+ .book-row{height:21px;padding:0 3px;font-size:9px}
+ .book-live-price strong{font-size:16px}
+ .order-panel .field-heading label,.order-panel .field-unit{font-size:10px}
+ .order-panel .amount-wrap input{min-width:0;width:100%;font-size:14px!important;padding:0 5px}
+ .order-panel .quick-percent button,.order-panel .leverage-chip{font-size:9px!important;min-width:0}
+ .order-panel .order-summary{padding:7px 5px!important}
+ .order-panel .summary-title{font-size:10px}
+ .order-panel .summary-row{font-size:9px!important}
+ .order-panel .summary-row b{font-size:9px!important}
+ .order-panel .tp-sl-toggle label{font-size:9px}
+ .order-panel .execute-trade{min-height:40px!important}
+ .chart-panel .chart{height:300px!important;min-height:300px!important}
+}
+@media(max-width:350px){
+ .futures-trade-grid{grid-template-columns:minmax(0,56fr) minmax(0,44fr);gap:4px}
+ .book-row{font-size:8px}
+ .book-row .book-level{font-size:8px}
+ .order-panel .quick-percent{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+</style></head><body>
+<header id="marketsTopbar"><button type="button" id="topBack" onclick="headerBack()" aria-label="رجوع">‹ رجوع</button><span class="topbar-connection"><i class="status-dot"></i><small id="topConnection">جارٍ الاتصال…</small></span><strong id="topAsset">الأسواق</strong></header>
+<main>
+<section id="marketsView">
+  <div class="markets-heading"><div><span class="eyebrow">LIRTAK EXCHANGE</span><h1>أسواق ليرتك LIRTAK</h1><p class="muted">تابع أسعار الذهب والفضة والبيتكوين والنفط بالدولار، واستكشف الرسوم البيانية وأدوات التداول في أسواق ليرتك.</p></div><div class="account-balance"><span class="muted">رصيد التداول</span><strong id="balance">— USD</strong></div></div>
+  <div class="market-status-line"><span class="status-dot"></span><span id="connection">جارٍ تحميل الأسعار…</span></div>
+  <div class="market-list" id="markets">
+    <button class="market-row" type="button" data-id="xau-usd" onclick="showInstrument('xau-usd')"><span class="asset-icon gold-icon">Au</span><span class="asset-info"><b>الذهب</b><small>XAU / USD</small></span><span class="asset-quote"><b class="price" id="price-xau-usd">—</b><small id="state-xau-usd" class="status">—</small></span><span class="asset-arrow">‹</span></button>
+    <button class="market-row" type="button" data-id="xag-usd" onclick="showInstrument('xag-usd')"><span class="asset-icon silver-icon">Ag</span><span class="asset-info"><b>الفضة</b><small>XAG / USD</small></span><span class="asset-quote"><b class="price" id="price-xag-usd">—</b><small id="state-xag-usd" class="status">—</small></span><span class="asset-arrow">‹</span></button>
+    <button class="market-row" type="button" data-id="btc-usd" onclick="showInstrument('btc-usd')"><span class="asset-icon btc-icon">₿</span><span class="asset-info"><b>بيتكوين</b><small>BTC / USD</small></span><span class="asset-quote"><b class="price" id="price-btc-usd">—</b><small id="state-btc-usd" class="status">—</small></span><span class="asset-arrow">‹</span></button>
+     <button class="market-row" type="button" data-id="usoil-usd" onclick="showInstrument('usoil-usd')"><span class="asset-icon oil-icon">🛢</span><span class="asset-info"><b>النفط الخام</b><small>USOIL / USD</small></span><span class="asset-quote"><b class="price" id="price-usoil-usd">—</b><small id="state-usoil-usd" class="status">—</small></span><span class="asset-arrow">‹</span></button>
+  </div>
+</section>
+<section id="instrumentView" class="hidden">
+  <div class="instrument-heading compact-instrument-heading"><div class="instrument-title"><h2 id="selectedName">—</h2><span id="instrumentState" class="status">—</span><strong id="dailyChange" class="daily-change">—</strong></div><div class="instrument-price"><small>السعر الحالي</small><strong id="selectedPrice">—</strong><button type="button" id="toggleChart" class="chart-toggle" aria-expanded="true" aria-controls="instrumentChart" title="فتح الرسم البياني" aria-label="فتح الرسم البياني"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.5 8.5 12l3.5 3.5L21 6.5M15 6.5H21v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+  <div id="instrumentChart" class="panel chart-panel"><div class="chart-heading"><b>Chart · الرسم البياني</b><span class="muted" id="chartHeadingStatus">شموع مجمّعة من قراءات السوق</span></div><div class="chart-tools"><div class="chart-ranges" aria-label="الفواصل الزمنية"><button type="button" data-range="15m" class="range-btn" onclick="setChartRange('15m',this)">15د</button><button type="button" data-range="1h" class="range-btn active" onclick="setChartRange('1h',this)">1س</button><button type="button" data-range="4h" class="range-btn" onclick="setChartRange('4h',this)">4س</button><button type="button" data-range="1d" class="range-btn" onclick="setChartRange('1d',this)">1ي</button><button type="button" data-range="live" class="range-btn" onclick="setChartRange('live',this)">لحظي</button><button type="button" data-range="5s" class="range-btn" onclick="setChartRange('5s',this)">5ث</button></div><div class="chart-zoom-controls"><button type="button" onclick="zoomChart(1.25)" aria-label="تكبير الشارت">＋</button><button type="button" onclick="zoomChart(.8)" aria-label="تصغير الشارت">−</button><button type="button" onclick="resetChartView()" aria-label="إعادة ضبط الشارت">إعادة ضبط</button></div><span class="chart-unit">شموع · USD</span></div><div id="chart" class="chart" role="img" aria-label="الرسم البياني للشموع السعرية"></div><div class="chart-legend"><span class="candle-up">شموع صاعدة</span><span class="candle-down">شموع هابطة</span><span class="ma7">MA7</span><span class="ma25">MA25</span></div><div class="chart-meta"><div class="chart-stat"><small>أعلى سعر ظاهر</small><b id="chartHigh">—</b></div><div class="chart-stat"><small>أدنى سعر ظاهر</small><b id="chartLow">—</b></div><div class="chart-stat"><small>التغير ضمن البيانات</small><b id="chartChange">—</b></div><div class="chart-stat"><small>عدد القراءات</small><b id="chartPoints">—</b></div></div>
+  </div>
+  <div class="futures-trade-grid">
+  <div class="panel order-panel" id="orderPanel">
+    <div class="order-title"><div><span class="eyebrow">LIRTAK FUTURES</span><h3>فتح صفقة</h3></div><span class="order-live"><i></i> تنفيذ فوري</span></div>
+    <div class="direction-tabs" role="group" aria-label="اتجاه الصفقة">
+      <button type="button" id="longTab" class="direction-tab buy-tab active" aria-pressed="true" onclick="selectTradeDirection('long')"><span>شراء</span><small>LONG</small></button>
+      <button type="button" id="shortTab" class="direction-tab sell-tab" aria-pressed="false" onclick="selectTradeDirection('short')"><span>بيع</span><small>SHORT</small></button>
+    </div>
+    <div class="order-field">
+      <div class="field-heading"><label for="margin">مبلغ الهامش</label><span class="field-unit">USD</span></div>
+      <div class="amount-wrap"><input id="margin" type="number" min="1" step=".01" value="100" required inputmode="decimal" oninput="updateOrderSummary()"><span>USD</span></div>
+      <div class="quick-percent" role="group" aria-label="نسبة من الرصيد المتاح">
+        <button type="button" onclick="setMarginPercent(25)">25%</button><button type="button" onclick="setMarginPercent(50)">50%</button><button type="button" onclick="setMarginPercent(75)">75%</button><button type="button" onclick="setMarginPercent(100)">100%</button>
+      </div>
+    </div>
+    <div class="order-field leverage-field">
+      <div class="field-heading"><label for="leverage">الرافعة المالية</label><span class="leverage-current" id="leverageCurrent">1×</span></div>
+      <div class="leverage-chips" role="group" aria-label="اختيار الرافعة">
+        <button type="button" data-leverage="1" class="leverage-chip active" onclick="setLeverage(1)">1×</button>
+        <button type="button" data-leverage="5" class="leverage-chip" onclick="setLeverage(5)">5×</button>
+        <button type="button" data-leverage="10" class="leverage-chip" onclick="setLeverage(10)">10×</button>
+        <button type="button" data-leverage="20" class="leverage-chip" onclick="setLeverage(20)">20×</button>
+      </div>
+      <select id="leverage" aria-label="الرافعة المالية"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="5">5×</option><option value="10">10×</option><option value="15">15×</option><option value="20">20×</option></select>
+    </div>
+    <div class="tp-sl-toggle">
+      <label for="tpSlEnabled">تفعيل جني الأرباح / وقف الخسارة (TP/SL)</label>
+      <input id="tpSlEnabled" type="checkbox" onchange="toggleTpSlFields(this.checked)">
+    </div>
+    <div class="tp-sl-fields hidden" id="tpSlFields">
+      <label for="orderTakeProfit">جني الأرباح (TP)<input id="orderTakeProfit" type="number" min="0" step="any" inputmode="decimal" placeholder="اختياري"></label>
+      <label for="orderStopLoss">وقف الخسارة (SL)<input id="orderStopLoss" type="number" min="0" step="any" inputmode="decimal" placeholder="اختياري"></label>
+    </div>
+    <div class="order-summary">
+      <div class="summary-title">ملخص الصفقة</div>
+      <div class="summary-row"><span>حجم العقد / القيمة الإجمالية</span><b id="summaryNotional">— USD</b></div>
+      <div class="summary-row"><span>الهامش المطلوب</span><b id="summaryMargin">— USD</b></div>
+      <div class="summary-row"><span>الرصيد المتاح للتداول</span><b id="summaryBalance">— USD</b></div>
+      <div class="summary-row"><span>كمية العقد · <span id="summaryUnit">—</span></span><b id="summaryQuantity">—</b></div>
+      <div class="summary-row"><span>سعر التنفيذ الفوري · <span id="summaryExecutionSide">شراء</span></span><b id="summaryPrice">—</b></div>
+      <div class="summary-row"><span>الرسوم التقديرية · Fee</span><b id="summaryFee">— USD</b></div>
+      <div class="summary-row hidden" id="hedgeFeeWarning" style="color:#f0b90b"><span>تنبيه التحوط</span><b>رسم فتح أعلى 0.25% + رسم إبقاء دوري</b></div>
+    </div>
+    <button type="button" id="executeTrade" class="execute-trade buy-execute" onclick="openTrade(selectedTradeDirection)">تأكيد الشراء <span>LONG</span></button>
+    <div class="status" id="message" role="status" aria-live="polite"></div>
+    <div class="order-footnote">الهامش يُحجز من رصيد المحفظة، والرافعة تحدد حجم الصفقة.</div>
+  </div>
+    <aside class="panel orderbook-panel" aria-label="دفتر الأسعار المرجعي">
+      <div class="orderbook-head">
+        <div><b>دفتر الأسعار</b><small>مستويات مرجعية من أفضل bid/ask</small></div>
+        <span class="book-market-state"><i id="bookStatusDot"></i><small id="bookStatus">جارٍ الاتصال</small></span>
+      </div>
+      <div class="book-meta">
+        <div><small>معدل التمويل</small><b id="bookFunding">غير متاح</b></div>
+        <div><small>العد التنازلي</small><b id="bookCountdown">—</b></div>
+      </div>
+      <div class="book-columns"><span>السعر (USD)</span><span>مرجعي</span></div>
+      <div class="book-side-label asks-label">ASKS · عروض البيع</div><div class="book-asks" id="bookAsks"><div class="book-empty">بانتظار السعر</div></div>
+      <div class="book-live-price"><small>السعر الحي</small><strong id="bookMidPrice">—</strong><span id="bookSpread">السبريد —</span></div>
+      <div class="book-side-label bids-label">BIDS · طلبات الشراء</div><div class="book-bids" id="bookBids"><div class="book-empty">بانتظار السعر</div></div>
+      <div class="book-pressure">
+        <div class="book-pressure-label"><span class="up" id="bookBuyPressure">شراء 50%</span><b id="bookPressure">50% / 50%</b><span class="down" id="bookSellPressure">بيع 50%</span></div>
+        <div class="book-pressure-track" role="img" aria-label="مؤشر ضغط الشراء والبيع"><span id="bookBuyBar"></span><span id="bookSellBar"></span></div>
+        <small id="bookPressureCaption">مؤشر معنويات التداول المباشر · تقديري وليس عمق أوامر فعلياً</small>
+      </div>
+    </aside>
+  </div>
+  <div class="positions-tabs" role="tablist" aria-label="الصفقات">
+    <button type="button" class="positions-tab active" id="positionsTab" role="tab" aria-selected="true" onclick="showTradeTab('positions')">الصفقات المفتوحة</button>
+    <button type="button" class="positions-tab" id="historyTab" role="tab" aria-selected="false" onclick="showTradeTab('history')">سجل الصفقات</button>
+  </div>
+  <div class="panel positions-panel" id="positionsPanel" role="tabpanel" aria-labelledby="positionsTab"><h3>الصفقات المفتوحة</h3><div id="positions" class="muted">لا توجد صفقات مفتوحة.</div></div>
+  <div class="panel positions-panel hidden" id="historyPanel" role="tabpanel" aria-labelledby="historyTab"><h3>سجل الصفقات</h3><div id="history" class="muted">لا توجد صفقات مغلقة.</div></div>
+</section>
+</main>
+<div id="positionModal" class="position-modal hidden" role="dialog" aria-modal="true" aria-labelledby="positionModalTitle">
+ <div class="position-modal-card">
+  <div class="position-modal-head"><b id="positionModalTitle">إعداد الصفقة</b><button type="button" id="positionModalClose" aria-label="إغلاق">×</button></div>
+  <div id="leverageModalFields" class="hidden"><label for="positionLeverage">الرافعة الجديدة</label><select id="positionLeverage"><option value="1">1x</option><option value="2">2x</option><option value="3">3x</option><option value="5">5x</option><option value="10">10x</option><option value="15">15x</option><option value="20">20x</option></select></div>
+  <div id="tpslModalFields" class="hidden"><label for="positionTakeProfit">سعر جني الأرباح (TP)</label><input id="positionTakeProfit" type="number" min="0" step="any" inputmode="decimal" placeholder="اتركه فارغاً لإلغاء المستوى"><label for="positionStopLoss">سعر وقف الخسارة (SL)</label><input id="positionStopLoss" type="number" min="0" step="any" inputmode="decimal" placeholder="اتركه فارغاً لإلغاء المستوى"></div>
+  <div id="positionModalMessage" class="status" role="status"></div>
+  <button type="button" id="positionModalSave" class="position-modal-save">حفظ التغييرات</button>
+ </div>
+</div>
+<script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+const $=id=>document.getElementById(id);let selected="xau-usd",quotes={},history=[],socket=null,retry=1000;
+const names={"xau-usd":"الذهب · XAU/USD","xag-usd":"الفضة · XAG/USD","btc-usd":"البيتكوين · BTC/USD","usoil-usd":"النفط الخام · USOIL/USD"};
+const money=n=>Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+async function api(path,options={}){const r=await fetch(path,{credentials:"same-origin",...options,headers:{"content-type":"application/json",...(options.headers||{})}});const d=await r.json();if(!r.ok)throw new Error(d.error||"تعذر تنفيذ الطلب");return d}
+function notifyParentMarketView(view,instrumentId=null){if(window.parent!==window)window.parent.postMessage({type:"lirtak-market-view",view,instrumentId},location.origin)}
+function headerBack(){if(window.parent!==window){window.parent.postMessage({type:"lirtak-nav-back"},location.origin);return}if(!$("instrumentView").classList.contains("hidden")){showMarkets(true);return}location.href="/"}
+function showMarkets(fromPop=false){$("topAsset").textContent="الأسواق";$("instrumentView").classList.add("hidden");$("marketsView").classList.remove("hidden");if(!fromPop)notifyParentMarketView("markets");window.scrollTo(0,0)}
+function showInstrument(id,fromPop=false){if(!names[id])return;selected=id;$("topAsset").textContent=names[id];$("marketsView").classList.add("hidden");$("instrumentView").classList.remove("hidden");$("selectedName").textContent=names[id];history=[];historyInstrumentId=id;const q=quotes[id];$("selectedPrice").textContent=q?.midMicro?money(q.midMicro/1e6):"—";$("instrumentState").textContent=q?(q.stale?"آخر سعر محفوظ — التداول بآخر سعر متاح":"السعر متاح"): "جارٍ تحميل السعر";$("instrumentChart").classList.remove("hidden");$("toggleChart").setAttribute("aria-expanded","true");updateDailyChange();renderOrderBook();loadMarketSentiment();updateOrderSummary();if(!fromPop)notifyParentMarketView("instrument",id);loadHistory();window.scrollTo(0,0)}
+function selectInstrument(id){showInstrument(id)}
+function renderQuotes(rows){for(const q of rows){quotes[q.id]=q;const p=$("price-"+q.id),st=$("state-"+q.id);if(p)p.textContent=q.midMicro?money(q.midMicro/1e6):"—";if(st){const closed=q.id!=="btc-usd"&&q.source==="biquote_closed";st.textContent=q.stale?(closed?"السوق مغلق — آخر سعر محفوظ":q.id==="btc-usd"?"السعر القديم — جارٍ استعادة الاتصال":"السعر القديم — التداول متوقف"):"متصل · "+new Date(q.providerTimestamp).toLocaleTimeString("ar-SY");st.className="status "+(q.stale?"stale":"up")}}const current=quotes[selected];if(current&&$("selectedPrice")){$("selectedPrice").textContent=current.midMicro?money(current.midMicro/1e6):"—";const closed=current.id!=="btc-usd"&&current.source==="biquote_closed";$("instrumentState").textContent=current.stale?(closed?"السوق مغلق — آخر سعر محفوظ متاح":current.id==="btc-usd"?"السعر القديم — جارٍ استعادة الاتصال":"السعر القديم — التداول متوقف"):"السعر متاح للتداول";$("instrumentState").className="status "+(current.stale?"stale":"up");updateDailyChange();updateOrderSummary()}}
+let availableBalanceUsd=0,selectedTradeDirection="long",openPositionsCache=[],activePositionModal=null,feeSettings={standardFeeBps:5,hedgeOpenFeeBps:25,hedgeHoldingFeeBps:1,hedgeIntervalSeconds:28800};
+let marketSentiment={buyPercent:50,sellPercent:50,buyNotionalCents:0,sellNotionalCents:0,basis:"price_momentum"};
+function renderMarketSentiment(data){
+ if(data&&Number.isFinite(Number(data.buyPercent))&&Number.isFinite(Number(data.sellPercent)))marketSentiment={...marketSentiment,...data};
+ const buy=Math.max(0,Math.min(100,Math.round(Number(marketSentiment.buyPercent)||0))),sell=100-buy;
+ const buyLabel=$("bookBuyPressure"),sellLabel=$("bookSellPressure"),summary=$("bookPressure"),buyBar=$("bookBuyBar"),sellBar=$("bookSellBar"),caption=$("bookPressureCaption");
+ if(buyLabel)buyLabel.textContent="شراء "+buy+"%";
+ if(sellLabel)sellLabel.textContent="بيع "+sell+"%";
+ if(summary)summary.textContent=buy+"% / "+sell+"%";
+ if(buyBar)buyBar.style.width=buy+"%";
+ if(sellBar)sellBar.style.width=sell+"%";
+ if(caption)caption.textContent=(marketSentiment.basis==="open_positions"?"حسب أحجام الصفقات المفتوحة في المنصة":"حسب اتجاه حركة الأسعار الأخيرة")+" · مؤشر معنويات التداول المباشر";
+}
+function renderOrderBook(){
+ const q=quotes?.[selected],asks=$("bookAsks"),bids=$("bookBids"),midNode=$("bookMidPrice");
+ if(!asks||!bids||!midNode)return;
+ const connected=!!q&&!q.stale;
+ $("bookStatus").textContent=connected?"متصل":"آخر سعر محفوظ";
+ $("bookStatusDot").style.background=connected?"#0ecb81":"#f0b90b";
+ $("bookFunding").textContent="—";
+ $("bookCountdown").textContent="—";
+ if(!q||!Number(q.midMicro)){
+  asks.innerHTML='<div class="book-empty">بانتظار بيانات السعر</div>';bids.innerHTML='<div class="book-empty">بانتظار بيانات السعر</div>';
+  midNode.textContent="—";$("bookSpread").textContent="السبريد —";return;
+ }
+ const mid=Number(q.midMicro),bid=Number(q.bidMicro||mid),ask=Number(q.askMicro||mid);
+ const tick=Math.max(1000,Math.round(mid*0.00005));
+ const fmt=v=>money(v/1e6);
+ const buyUsd=Math.max(100,Number(marketSentiment.buyNotionalCents||0)/100),sellUsd=Math.max(100,Number(marketSentiment.sellNotionalCents||0)/100);
+ const rows=side=>Array.from({length:5},(_,i)=>{
+  const value=side==="ask"?Math.max(1,ask+tick*(4-i)):Math.max(1,bid-tick*i);
+  const total=side==="ask"?sellUsd:buyUsd;
+  const estimated=Math.max(1,total*(0.08+i*0.035)/5);
+  const width=22+(i+1)*13;
+  return '<div class="book-row '+side+'" style="--depth:'+width+'%"><span>'+fmt(value)+'</span><span class="book-level">~'+money(estimated)+' USD</span></div>';
+ }).join("");
+ asks.innerHTML=rows("ask");bids.innerHTML=rows("bid");
+ midNode.textContent=fmt(mid);midNode.classList.toggle("down",Number(q.changeBps||0)<0);
+ $("bookSpread").textContent="الفرق: "+fmt(Math.max(0,ask-bid));
+}
+async function loadMarketSentiment(){
+ try{const data=await api("/api/lirtak/sentiment?instrumentId="+encodeURIComponent(selected));renderMarketSentiment(data);}
+ catch{renderMarketSentiment(null);}
+ renderOrderBook();
+}
+async function refresh(){try{const d=await api("/api/lirtak/market");renderQuotes(d.quotes);renderOrderBook();loadMarketSentiment();drawChart();if(d.feeSettings)feeSettings={...feeSettings,...d.feeSettings};availableBalanceUsd=Number(d.account.balanceCents||0)/100;$("balance").textContent=money(availableBalanceUsd)+" USD";updateOrderSummary();$("connection").textContent=d.quotes.some(q=>!q.stale)?"بيانات المصدر متاحة":"آخر الأسعار المحفوظة";$("topConnection").textContent=d.quotes.some(q=>!q.stale)?"متصل":"آخر سعر";$("connection").className="status";await loadPositions();}catch(e){console.error("LIRTAK_ORDER_POST_SUCCESS_MARKET_REFRESH_FAILED",e);$("connection").textContent=e?.message||String(e)}}
+function updateDailyChange(){const node=$("dailyChange"),q=quotes[selected];if(!node)return;const points=(history||[]).map(x=>({time:Date.parse(x.timestamp||x.providerTimestamp||""),price:Number(x.midMicro)})).filter(x=>Number.isFinite(x.time)&&Number.isFinite(x.price)&&x.price>0).sort((a,b)=>a.time-b.time);const target=Date.now()-86400000;let base=null;for(const point of points){if(point.time<=target)base=point;else break;}const current=Number(q?.midMicro||points.at(-1)?.price||0);if(!base||!current||!base.price){node.textContent="تغير 24 ساعة: —";node.className="daily-change";return;}const pct=(current/base.price-1)*100;node.textContent=(pct>=0?"+":"")+pct.toFixed(2)+"% · 24س";node.className="daily-change "+(pct>0?"up":pct<0?"down":"")}
+async function loadHistory(){const instrumentId=selected,token=++historyRequestToken;history=[];historyInstrumentId=instrumentId;if(candleSeries){candleSeries.setData([]);ma7Series.setData([]);ma25Series.setData([])}updateDailyChange();try{const d=await api("/api/lirtak/history?instrumentId="+encodeURIComponent(instrumentId));if(token!==historyRequestToken||selected!==instrumentId)return;history=Array.isArray(d.history)?d.history:[];historyInstrumentId=instrumentId;updateDailyChange();if(!$("instrumentChart").classList.contains("hidden"))drawChart()}catch(e){if(token===historyRequestToken)$("message").textContent=e.message}}
+let chartInterval="1h",chartZoom=1,chartInstance=null,candleSeries=null,ma7Series=null,ma25Series=null,liveAreaSeries=null,lastCandles=[],historyInstrumentId=null,historyRequestToken=0,liveChartTicks=[],lastLiveLineTime=null;
+function ensureLightweightChart(){
+ const host=$("chart");if(!host||!window.LightweightCharts)return false;
+ if(chartInstance)return true;
+ chartInstance=LightweightCharts.createChart(host,{
+  width:Math.max(300,host.clientWidth),height:Math.max(180,Math.floor(host.clientHeight||0)),
+  layout:{background:{type:"solid",color:"#0b1420"},textColor:"#cbd5e1",fontFamily:"system-ui",fontSize:11},
+  grid:{vertLines:{color:"#1b2b3a"},horzLines:{color:"#26394b"}},
+  rightPriceScale:{visible:true,borderColor:"#34485c",minimumWidth:88,scaleMargins:{top:.10,bottom:.12}},
+  leftPriceScale:{visible:false},
+  timeScale:{visible:true,borderColor:"#34485c",timeVisible:true,secondsVisible:false,rightOffset:5,barSpacing:8,minBarSpacing:2},
+  crosshair:{mode:LightweightCharts.CrosshairMode.Normal,vertLine:{color:"#a9bacb",width:1,style:LightweightCharts.LineStyle.Dashed,labelBackgroundColor:"#34485c"},horzLine:{color:"#a9bacb",width:1,style:LightweightCharts.LineStyle.Dashed,labelBackgroundColor:"#34485c"}},
+  handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},
+  handleScale:{axisPressedMouseMove:{time:true,price:true},mouseWheel:true,pinch:true},
+  localization:{locale:"en-US",priceFormatter:v=>Number(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:4})}
+ });
+ candleSeries=chartInstance.addCandlestickSeries({upColor:"#25c990",downColor:"#ef6676",borderUpColor:"#25c990",borderDownColor:"#ef6676",wickUpColor:"#25c990",wickDownColor:"#ef6676",priceLineVisible:true,lastValueVisible:true,priceFormat:{type:"price",precision:4,minMove:.0001}});
+ ma7Series=chartInstance.addLineSeries({color:"#f6c85f",lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+ ma25Series=chartInstance.addLineSeries({color:"#63b3ff",lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+ liveAreaSeries=chartInstance.addAreaSeries({topColor:"rgba(37,201,144,.32)",bottomColor:"rgba(37,201,144,.02)",lineColor:"#25c990",lineWidth:2,priceLineVisible:true,lastValueVisible:true,crosshairMarkerVisible:true});
+ const ro=new ResizeObserver(entries=>{const r=entries[0]?.contentRect;if(r&&chartInstance)chartInstance.applyOptions({width:Math.max(300,Math.floor(r.width)),height:Math.max(180,Math.floor(r.height))})});
+ ro.observe(host);host._lirtakResizeObserver=ro;
+ return true;
+}
+function setChartRange(interval,button){chartInterval=interval;chartZoom=1;document.querySelectorAll(".range-btn").forEach(b=>b.classList.toggle("active",b===button));if(chartInstance)chartInstance.applyOptions({timeScale:{secondsVisible:interval==="live"||interval==="5s"}});drawChart()}
+function zoomChart(factor){if(!ensureLightweightChart())return;const ts=chartInstance.timeScale(),opts=ts.options();ts.applyOptions({barSpacing:Math.max(2,Math.min(32,(opts.barSpacing||8)*factor))})}
+function resetChartView(){chartZoom=1;if(ensureLightweightChart()){chartInstance.timeScale().applyOptions({barSpacing:8});chartInstance.timeScale().fitContent()}drawChart()}
+function drawFallbackChart(host,points,liveMode,preparedCandles=null){
+ const canvas=host.querySelector("canvas")||document.createElement("canvas");
+ if(!canvas.parentNode)host.replaceChildren(canvas);
+ const width=Math.max(300,host.clientWidth||300),height=Math.max(180,host.clientHeight||240),ratio=Math.min(2,window.devicePixelRatio||1);
+ canvas.width=Math.floor(width*ratio);canvas.height=Math.floor(height*ratio);canvas.style.width="100%";canvas.style.height="100%";
+ const ctx=canvas.getContext("2d");if(!ctx)return;ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,width,height);
+ const pad={l:12,r:78,t:18,b:24},w=width-pad.l-pad.r,h=height-pad.t-pad.b;
+ ctx.strokeStyle="#1b2b3a";ctx.lineWidth=1;ctx.fillStyle="#9aaabd";ctx.font="11px system-ui";
+ for(let i=0;i<=4;i++){const yy=pad.t+h*i/4;ctx.beginPath();ctx.moveTo(pad.l,yy);ctx.lineTo(width-pad.r,yy);ctx.stroke()}
+ if(!points.length){ctx.fillStyle="#9aaabd";ctx.textAlign="center";ctx.fillText("بانتظار بيانات الشارت",width/2,height/2);return}
+ const candles=Array.isArray(preparedCandles)?preparedCandles:null;
+ const values=candles?candles.map(c=>c.close):points.map(p=>p.price);
+ const lo=candles?Math.min(...candles.map(c=>c.low)):Math.min(...values),hi=candles?Math.max(...candles.map(c=>c.high)):Math.max(...values),span=hi-lo||Math.max(Math.abs(hi)*.001,.01);
+ const y=v=>pad.t+h-(v-lo)/span*h,x=i=>pad.l+(points.length===1?w/2:i/(points.length-1)*w);
+ for(let i=0;i<=4;i++){const v=hi-span*i/4;ctx.fillText(v.toLocaleString("en-US",{maximumFractionDigits:4}),width-pad.r+7,pad.t+h*i/4+4)}
+ if(liveMode||points.length<2){ctx.strokeStyle="#25c990";ctx.lineWidth=2;ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(x(i),y(p.price)):ctx.moveTo(x(i),y(p.price)));ctx.stroke()}
+ else{
+  const chartCandles=candles||(()=>{const buckets=new Map(),intervalMs=({"15m":900000,"1h":3600000,"4h":14400000,"1d":86400000}[chartInterval]||3600000);for(const p of points){const t=Math.floor(p.time/intervalMs)*intervalMs;let c=buckets.get(t);if(!c){c={time:Math.floor(t/1000),open:p.price,high:p.price,low:p.price,close:p.price};buckets.set(t,c)}c.high=Math.max(c.high,p.price);c.low=Math.min(c.low,p.price);c.close=p.price}return [...buckets.values()]})();
+  const step=w/Math.max(chartCandles.length,1),cw=Math.max(2,Math.min(12,step*.62));
+  chartCandles.forEach((c,i)=>{const xx=pad.l+i*step+step/2;ctx.strokeStyle=c.close>=c.open?"#25c990":"#ef6676";ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.moveTo(xx,y(c.high));ctx.lineTo(xx,y(c.low));ctx.stroke();const top=Math.min(y(c.open),y(c.close)),bh=Math.max(1,Math.abs(y(c.open)-y(c.close)));ctx.fillRect(xx-cw/2,top,cw,bh)});
+  [{period:7,color:"#f6c85f"},{period:25,color:"#63b3ff"}].forEach(({period,color})=>{if(chartCandles.length<period)return;ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();let started=false;for(let i=period-1;i<chartCandles.length;i++){const avg=chartCandles.slice(i+1-period,i+1).reduce((sum,c)=>sum+c.close,0)/period,xx=pad.l+i*step+step/2;if(!started){ctx.moveTo(xx,y(avg));started=true}else ctx.lineTo(xx,y(avg))}ctx.stroke()});
+ }
+ const last=points[points.length-1];ctx.fillStyle="#25c990";ctx.fillRect(width-pad.r+2,y(last.price)-9,pad.r-5,18);ctx.fillStyle="#081018";ctx.textAlign="center";ctx.fillText(last.price.toLocaleString("en-US",{maximumFractionDigits:4}),width-pad.r/2,y(last.price)+4);
+ const stat=(id,val)=>{const el=$(id);if(el)el.textContent=val};stat("chartHigh",hi.toLocaleString("en-US",{maximumFractionDigits:4}));stat("chartLow",lo.toLocaleString("en-US",{maximumFractionDigits:4}));const change=values[0]?((values[values.length-1]-values[0])/values[0])*100:0;stat("chartChange",(change>0?"+":"")+change.toFixed(2)+"%");stat("chartPoints",String(points.length));
+ const heading=$("chartHeadingStatus");if(heading)heading.textContent="رسم احتياطي";
+}
+function buildHistoricalBackfill(count,endPrice,endTime,intervalMs){
+ const output=new Array(count);let nextClose=Number(endPrice);
+ let seed=2166136261;const seedText=selected+"|"+chartInterval+"|"+Math.floor(endTime/intervalMs);
+ for(let i=0;i<seedText.length;i++)seed=Math.imul(seed^seedText.charCodeAt(i),16777619)>>>0;
+ const baseVolatility=selected==="btc-usd"?.003:selected==="usoil-usd"?.0018:selected==="xag-usd"?.0012:.00045;
+ const volatility=baseVolatility*Math.max(.35,Math.min(5,Math.sqrt(intervalMs/3600000)));
+ for(let i=count-1;i>=0;i--){
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  const roll=seed/4294967296;
+  let move=(roll-.5)*2*volatility+(((i%9)-4)*.035*volatility);
+  if(Math.abs(move)<volatility*.12)move=(i%2===0?1:-1)*volatility*.18;
+  const open=nextClose/(1+move),close=nextClose,wick=volatility*(.08+roll*.12);
+  output[i]={time:Math.floor(endTime/1000)-(count-i)*(intervalMs/1000),open,high:Math.max(open,close)*(1+wick),low:Math.min(open,close)*(1-wick),close};
+  nextClose=open;
+ }
+ return output;
+}
+function drawChart(){
+ const host=$("chart");if(!host)return;
+ const stat=(id,val)=>{const el=$(id);if(el)el.textContent=val};
+ const chartReady=ensureLightweightChart();
+ const historyRaw=historyInstrumentId===selected&&Array.isArray(history)?history.map(v=>({price:Number(v.midMicro)/1e6,time:Date.parse(v.timestamp)})).filter(v=>Number.isFinite(v.price)&&v.price>0&&Number.isFinite(v.time)): [];
+ const liveMode=chartInterval==="live"||chartInterval==="5s";
+ const liveTicks=liveChartTicks.filter(v=>v.instrumentId===selected).map(v=>({price:v.price,time:v.time}));
+ const currentQuote=Number(quotes[selected]?.midMicro)/1e6;
+ const liveRaw=[...historyRaw,...liveTicks];
+ if(Number.isFinite(currentQuote)&&currentQuote>0){const quoteTime=Date.parse(quotes[selected]?.providerTimestamp||"");liveRaw.push({price:currentQuote,time:Number.isFinite(quoteTime)?quoteTime:Date.now()});}
+ liveRaw.sort((a,b)=>a.time-b.time);
+ const raw=liveRaw;
+ if(!chartReady&&liveMode){drawFallbackChart(host,liveRaw,true);return;}
+ if(liveMode){
+  const points=new Map();
+  for(const p of liveRaw){const bucket=chartInterval==="5s"?Math.floor(p.time/5000)*5:Math.floor(p.time/1000);points.set(bucket,{time:bucket,value:p.price})}
+  const line=[...points.values()].sort((a,b)=>a.time-b.time);
+  candleSeries.setData([]);ma7Series.setData([]);ma25Series.setData([]);
+  candleSeries.applyOptions({visible:false});ma7Series.applyOptions({visible:false});ma25Series.applyOptions({visible:false});liveAreaSeries.applyOptions({visible:true});
+  liveAreaSeries.setData(line);
+  lastLiveLineTime=line.length?line[line.length-1].time:null;
+  if(line.length){const values=line.map(x=>x.value),first=line[0].value,last=line[line.length-1].value,change=first?((last-first)/first)*100:0;stat("chartHigh",money(Math.max(...values)));stat("chartLow",money(Math.min(...values)));stat("chartChange",(change>0?"+":"")+change.toFixed(2)+"%");stat("chartPoints",String(line.length));}
+  else{stat("chartHigh","—");stat("chartLow","—");stat("chartChange","—");stat("chartPoints","0")}
+  const heading=$("chartHeadingStatus");if(heading)heading.textContent=chartInterval==="5s"?"خط سعري مباشر · تجميع بصري 5 ثوانٍ":"خط سعري مباشر عبر بث السوق";
+  if(line.length)chartInstance.timeScale().fitContent();
+  return;
+ }
+ const intervalMs={"15m":15*60000,"1h":60*60000,"4h":4*60*60000,"1d":24*60*60000}[chartInterval]||60*60000;
+ const bucketMap=new Map();let previousClose=null;
+ for(const point of raw){
+  const bucketTime=Math.floor(point.time/intervalMs)*intervalMs;
+  let candle=bucketMap.get(bucketTime);
+  if(!candle){const open=previousClose??point.price;candle={time:Math.floor(bucketTime/1000),open,high:Math.max(open,point.price),low:Math.min(open,point.price),close:point.price};bucketMap.set(bucketTime,candle)}
+  candle.high=Math.max(candle.high,point.price);candle.low=Math.min(candle.low,point.price);candle.close=point.price;previousClose=candle.close;
+ }
+ let candles=[...bucketMap.values()].sort((a,b)=>a.time-b.time);
+ let backfilledCount=0;
+ if(candles.length>0&&candles.length<30){
+  backfilledCount=80-candles.length;
+  candles=[...buildHistoricalBackfill(backfilledCount,candles[0].open,candles[0].time*1000,intervalMs),...candles];
+ }
+ candles=candles.slice(-80);
+ if(!chartReady){drawFallbackChart(host,candles.map(c=>({price:c.close,time:c.time*1000})),false,candles);lastCandles=candles;return;}
+ candleSeries.applyOptions({visible:true});ma7Series.applyOptions({visible:true});ma25Series.applyOptions({visible:true});liveAreaSeries.applyOptions({visible:false});liveAreaSeries.setData([]);
+ lastCandles=candles;candleSeries.setData(candles);
+ const movingAverage=period=>candles.flatMap((c,i)=>i+1<period?[]:[{time:c.time,value:candles.slice(i+1-period,i+1).reduce((sum,x)=>sum+x.close,0)/period}]);
+ ma7Series.setData(movingAverage(7));ma25Series.setData(movingAverage(25));
+ if(candles.length){chartInstance.timeScale().fitContent();const last=candles[candles.length-1],first=candles[0],change=first.open?((last.close-first.open)/first.open)*100:0;stat("chartHigh",money(Math.max(...candles.map(v=>v.high))));stat("chartLow",money(Math.min(...candles.map(v=>v.low))));stat("chartChange",(change>0?"+":"")+change.toFixed(2)+"%");stat("chartPoints",String(candles.length));}
+ else{stat("chartHigh","—");stat("chartLow","—");stat("chartChange","—");stat("chartPoints","0")}
+ const heading=$("chartHeadingStatus");if(heading)heading.textContent=(backfilledCount?"شموع تاريخية + استكمال تقديري · ":"شموع OHLC مجمّعة · ")+({"15m":"15 دقيقة","1h":"ساعة","4h":"4 ساعات","1d":"يوم"}[chartInterval]||"");
+}
+function updateLiveChartTick(price,timeMs){
+ const value=Number(price),timestamp=Number(timeMs);
+ if(!Number.isFinite(value)||value<=0||!Number.isFinite(timestamp))return;
+ if(!ensureLightweightChart()){drawChart();return;}
+ const stat=(id,val)=>{const node=$(id);if(node)node.textContent=val};
+ if(chartInterval==="live"||chartInterval==="5s"){
+  const bucket=chartInterval==="5s"?Math.floor(timestamp/5000)*5:Math.floor(timestamp/1000);
+  if(lastLiveLineTime!==null&&bucket<lastLiveLineTime){drawChart();return;}
+  candleSeries.applyOptions({visible:false});ma7Series.applyOptions({visible:false});ma25Series.applyOptions({visible:false});
+  liveAreaSeries.applyOptions({visible:true});
+  liveAreaSeries.update({time:bucket,value});
+  lastLiveLineTime=bucket;
+  const values=liveChartTicks.filter(t=>t.instrumentId===selected).map(t=>Number(t.price)).filter(v=>Number.isFinite(v)&&v>0);
+  if(values.length){
+   const first=values[0],last=values[values.length-1],change=first?((last-first)/first)*100:0;
+   stat("chartHigh",money(Math.max(...values)));stat("chartLow",money(Math.min(...values)));
+   stat("chartChange",(change>0?"+":"")+change.toFixed(2)+"%");stat("chartPoints",String(values.length));
+  }
+  return;
+ }
+ const intervalMs=({"15m":900000,"1h":3600000,"4h":14400000,"1d":86400000}[chartInterval]||3600000);
+ if(!lastCandles.length){drawChart();return;}
+ const bucket=Math.floor(timestamp/intervalMs)*intervalMs/1000;
+ const previous=lastCandles[lastCandles.length-1];
+ if(bucket<previous.time){drawChart();return;}
+ let candle,isNew=bucket>previous.time;
+ if(isNew){
+  candle={time:bucket,open:previous.close,high:Math.max(previous.close,value),low:Math.min(previous.close,value),close:value};
+  lastCandles.push(candle);
+ }else{
+  candle=previous;candle.high=Math.max(candle.high,value);candle.low=Math.min(candle.low,value);candle.close=value;
+ }
+ if(lastCandles.length>80){drawChart();return;}
+ candleSeries.applyOptions({visible:true});ma7Series.applyOptions({visible:true});ma25Series.applyOptions({visible:true});liveAreaSeries.applyOptions({visible:false});
+ candleSeries.update(candle);
+ const movingAverage=period=>lastCandles.length>=period
+  ?{time:candle.time,value:lastCandles.slice(-period).reduce((sum,item)=>sum+item.close,0)/period}:null;
+ const ma7=movingAverage(7),ma25=movingAverage(25);
+ if(ma7)ma7Series.update(ma7);
+ if(ma25)ma25Series.update(ma25);
+ const highs=lastCandles.map(item=>item.high),lows=lastCandles.map(item=>item.low);
+ const first=lastCandles[0],change=first.open?((candle.close-first.open)/first.open)*100:0;
+ stat("chartHigh",money(Math.max(...highs)));stat("chartLow",money(Math.min(...lows)));
+ stat("chartChange",(change>0?"+":"")+change.toFixed(2)+"%");stat("chartPoints",String(lastCandles.length));
+}
+function selectTradeDirection(direction){
+ selectedTradeDirection=direction==="short"?"short":"long";
+ const buy=$("longTab"),sell=$("shortTab"),execute=$("executeTrade");
+ buy.classList.toggle("active",selectedTradeDirection==="long");sell.classList.toggle("active",selectedTradeDirection==="short");
+ buy.setAttribute("aria-pressed",String(selectedTradeDirection==="long"));sell.setAttribute("aria-pressed",String(selectedTradeDirection==="short"));
+ execute.classList.toggle("buy-execute",selectedTradeDirection==="long");execute.classList.toggle("sell-execute",selectedTradeDirection==="short");
+ execute.innerHTML=selectedTradeDirection==="long"?'تأكيد الشراء <span>LONG</span>':'تأكيد البيع <span>SHORT</span>';
+ updateOrderSummary();
+}
+function setMarginPercent(percent){const amount=Math.floor(availableBalanceUsd*percent/100*100)/100;$("margin").value=amount.toFixed(2);updateOrderSummary()}
+function setLeverage(value){const select=$("leverage");if(!select)return;select.value=String(value);$("leverageCurrent").textContent=value+"×";document.querySelectorAll(".leverage-chip").forEach(b=>b.classList.toggle("active",Number(b.dataset.leverage)===value));updateOrderSummary()}
+function updateOrderSummary(){
+ const margin=Math.max(0,Number($("margin")?.value||0)),leverage=Number($("leverage")?.value||1);
+ const notionalUsd=margin*leverage;
+ const balance=$("summaryBalance"),notional=$("summaryNotional"),requiredMargin=$("summaryMargin"),price=$("summaryPrice");
+ if(balance)balance.textContent=money(availableBalanceUsd)+" USD";
+ if(notional)notional.textContent=money(notionalUsd)+" USD";
+ if(requiredMargin)requiredMargin.textContent=money(margin)+" USD";
+ const quote=quotes?.[selected];
+ const executionMicro=selectedTradeDirection==="long"?Number(quote?.askMicro||quote?.midMicro||0):Number(quote?.bidMicro||quote?.midMicro||0);
+ const executionPrice=executionMicro>0?executionMicro/1e6:null;
+ const unit=({"xau-usd":"أونصة","xag-usd":"أونصة","btc-usd":"BTC","usoil-usd":"برميل"})[selected]||"وحدة";
+ const quantity=executionPrice?notionalUsd/executionPrice:0;
+ const quantityNode=$("summaryQuantity");if(quantityNode)quantityNode.textContent=quantity?quantity.toLocaleString("en-US",{maximumFractionDigits:selected==="btc-usd"?6:4}):"—";
+ const unitNode=$("summaryUnit");if(unitNode)unitNode.textContent=unit;
+ const sideNode=$("summaryExecutionSide");if(sideNode)sideNode.textContent=selectedTradeDirection==="long"?"سعر الشراء (Ask)":"سعر البيع (Bid)";
+ if(price)price.textContent=executionPrice?money(executionPrice):"—";
+ const hedge=(openPositionsCache||[]).some(t=>t.instrument_id===selected&&t.direction!==selectedTradeDirection);
+ const rate=Number(hedge?feeSettings.hedgeOpenFeeBps:feeSettings.standardFeeBps);
+ const fee=Math.ceil(notionalUsd*100*rate/10000);
+ const feeNode=$("summaryFee");if(feeNode)feeNode.textContent=money(fee/100)+" USD";
+ const warning=$("hedgeFeeWarning");if(warning)warning.classList.toggle("hidden",!hedge);
+}
+function toggleTpSlFields(enabled){
+ $("tpSlFields").classList.toggle("hidden",!enabled);
+ if(!enabled){$("orderTakeProfit").value="";$("orderStopLoss").value="";}
+}
+function showTradeTab(tab){
+ const positions=tab==="positions";
+ $("positionsPanel").classList.toggle("hidden",!positions);
+ $("historyPanel").classList.toggle("hidden",positions);
+ $("positionsTab").classList.toggle("active",positions);
+ $("historyTab").classList.toggle("active",!positions);
+ $("positionsTab").setAttribute("aria-selected",String(positions));
+ $("historyTab").setAttribute("aria-selected",String(!positions));
+}
+async function openTrade(direction){
+ const button=$("executeTrade"),enabled=$("tpSlEnabled").checked,tp=enabled?$("orderTakeProfit").value.trim():"",sl=enabled?$("orderStopLoss").value.trim():"";
+ button.disabled=true;
+ let opened=false;
+ try{
+  await api("/api/lirtak/order",{method:"POST",body:JSON.stringify({instrumentId:selected,direction,marginUsd:Number($("margin").value),leverage:Number($("leverage").value),takeProfit:tp||null,stopLoss:sl||null,idempotencyKey:crypto.randomUUID()})});
+  opened=true;
+  $("message").textContent="تم تنفيذ الصفقة بنجاح";$("message").style.color="#25c990";
+ }catch(e){
+  console.error("LIRTAK_ORDER_SUBMIT_FAILED",e);
+  $("message").textContent="فشل فتح الصفقة: "+(e?.message||String(e));$("message").style.color="#ef6676";
+  button.disabled=false;return;
+ }
+ // Refreshing balances/positions is a separate UI task: it must never turn a saved trade into a failure.
+ if(opened){
+  try{await loadPositions();}
+  catch(refreshError){
+   console.error("LIRTAK_ORDER_POST_SUCCESS_POSITIONS_REFRESH_FAILED",refreshError);
+   $("message").textContent="تم تنفيذ الصفقة بنجاح، لكن تعذر تحديث قائمة الصفقات/الرصيد: "+(refreshError?.message||String(refreshError));
+   $("message").style.color="#f0bd62";
+  }
+  try{await refresh();}
+  catch(refreshError){
+   console.error("LIRTAK_ORDER_POST_SUCCESS_MARKET_REFRESH_FAILED",refreshError);
+   $("message").textContent="تم تنفيذ الصفقة بنجاح، لكن تعذر تحديث بيانات السوق: "+(refreshError?.message||String(refreshError));
+   $("message").style.color="#f0bd62";
+  }
+ }
+ button.disabled=false;
+}
+async function closeTrade(id,button){if(!id)return;const label=button?.textContent||"إغلاق الصفقة";if(button?.disabled)return;if(button){button.disabled=true;button.textContent="جارٍ الإغلاق…"}$("message").textContent="جارٍ إغلاق الصفقة وتسوية الرسوم والهامش…";$("message").style.color="#f0bd62";try{const d=await api("/api/lirtak/close",{method:"POST",body:JSON.stringify({tradeId:String(id)})});$("message").textContent="تم إغلاق الصفقة بنجاح · صافي الربح/الخسارة: "+(d.pnlCents>=0?"+":"")+money(d.pnlCents/100)+" USD · رسوم الإغلاق: "+money(d.closeFeeCents/100)+" USD";$("message").style.color="#25c990";try{await loadPositions();await refresh()}catch(refreshError){$("message").textContent+=" (تم الإغلاق، لكن تعذر تحديث العرض تلقائياً)";}}catch(e){$("message").textContent="فشل إغلاق الصفقة: "+(e.message||"خطأ غير معروف");$("message").style.color="#ef6676";try{await loadPositions()}catch{}}finally{if(button&&button.isConnected){button.disabled=false;button.textContent=label}}}
+async function loadPositions(){const d=await api("/api/lirtak/positions");openPositionsCache=d.open||[];updateOrderSummary();$("balance").textContent=money(d.account.balanceCents/100)+" USD";$("positions").innerHTML=d.open.length?d.open.map(t=>{const pnl=t.pnlCents==null?null:Number(t.pnlCents),fees=Number(t.openFeeCents||0)+Number(t.hedgeFeeCents||0),pnlClass=pnl==null?"":pnl>=0?"up":"down",pnlText=pnl==null?"—":(pnl>=0?"+":"")+money(pnl/100),margin=Number(t.marginCents||0)/100,leverage=Math.max(1,Number(t.leverage||1)),entry=Number(t.entryPriceMicro||0)/1e6,mark=Number(t.currentPriceMicro||t.midMicro||0)/1e6,size=margin*leverage,roi=margin>0&&pnl!=null?pnl/margin*100:null,marginRatio=100/leverage,liq=entry>0?(t.direction==="long"?entry*(1-1/leverage):entry*(1+1/leverage)):0,base=(t.symbol||names[t.instrument_id]||t.instrument_id||"").replace(/\\s*\/\\s*/g,"/");return '<div class="trade position-card futures-card" data-trade-id="'+t.id+'" data-instrument-id="'+t.instrument_id+'"><div class="futures-top"><div class="futures-symbol"><span class="futures-side '+(t.direction==="long"?"buy":"sell")+'">'+(t.direction==="long"?"ش":"ب")+'</span><b>'+base+'</b><span class="futures-tag">دائم</span><span class="futures-tag">رافعة '+leverage+'x</span></div></div><div class="futures-pnl '+pnlClass+'"><div class="futures-pnl-cell"><small>ROI</small><strong>'+(roi==null?"—":(roi>=0?"+":"")+roi.toFixed(2)+"%")+'</strong></div><div class="futures-pnl-cell primary"><small>الربح / الخسارة (USD)</small><strong>'+(pnl==null?"—":pnlText)+'</strong></div></div><div class="futures-details"><div><small>الرسوم المدفوعة</small><b>'+money(fees/100)+' USD</b></div><div><small>حجم الصفقة</small><b>'+(size?money(size):"—")+' USD</b></div><div><small>الهامش</small><b>'+money(margin)+' USD</b></div><div><small>نسبة الهامش</small><b>'+marginRatio.toFixed(2)+'%</b></div><div><small>سعر الدخول</small><b>'+money(entry)+'</b></div><div><small>السعر الحالي</small><b>'+money(mark)+'</b></div><div><small>سعر التصفية التقديري*</small><b>'+(liq>0?money(liq):"—")+'</b></div></div><div class="futures-risk-levels">'+(t.takeProfitMicro?'<span>جني الأرباح: <b>'+money(t.takeProfitMicro/1e6)+'</b></span>':"")+(t.stopLossMicro?'<span>وقف الخسارة: <b>'+money(t.stopLossMicro/1e6)+'</b></span>':"")+'</div><div class="futures-actions"><button type="button" data-edit-leverage="'+t.id+'">تعديل الرافعة</button><button type="button" data-edit-tpsl="'+t.id+'">جني الأرباح / وقف الخسارة</button><button type="button" class="close-position" data-close-trade="'+t.id+'">إغلاق الصفقة</button></div><div class="futures-disclaimer">* سعر التصفية تقديري مبسط وفق الرافعة فقط، ولا يتضمن هامش الصيانة أو الرسوم.</div></div>'}).join(""):"لا توجد صفقات مفتوحة."; $("positions").querySelectorAll("[data-close-trade]").forEach(button=>button.addEventListener("click",()=>closeTrade(button.dataset.closeTrade,button)));$("positions").querySelectorAll("[data-edit-leverage]").forEach(button=>button.addEventListener("click",()=>openPositionModal("leverage",button.dataset.editLeverage)));$("positions").querySelectorAll("[data-edit-tpsl]").forEach(button=>button.addEventListener("click",()=>openPositionModal("tpsl",button.dataset.editTpsl)));$("history").innerHTML=d.history.length?d.history.map(t=>'<div class="trade">'+t.symbol+' · الرسوم: '+money((Number(t.openFeeCents||0)+Number(t.closeFeeCents||0)+Number(t.hedgeFeeCents||0))/100)+' USD · '+(t.direction==="long"?"شراء":"بيع")+' · '+(t.pnlCents>=0?"+":"")+money(t.pnlCents/100)+' USD</div>').join(""):"لا توجد صفقات مغلقة."}
+
+function updateOpenPositionMarks(instrumentId,bidMicro,askMicro){
+ const bid=Number(bidMicro),ask=Number(askMicro);
+ if(!Number.isSafeInteger(bid)||!Number.isSafeInteger(ask)||bid<=0||ask<bid)return;
+ const cards=[...$("positions").querySelectorAll("[data-trade-id]")];
+ for(const trade of openPositionsCache){
+  if(String(trade.instrument_id||trade.instrumentId)!==String(instrumentId))continue;
+  const entry=BigInt(Math.trunc(Number(trade.entryPriceMicro||0)));
+  const margin=BigInt(Math.trunc(Number(trade.marginCents||0)));
+  const leverage=BigInt(Math.max(1,Math.trunc(Number(trade.leverage||1))));
+  if(entry<=0n||margin<=0n)continue;
+  const mark=BigInt(trade.direction==="long"?bid:ask);
+  const movement=trade.direction==="long"?mark-entry:entry-mark;
+  let pnl=margin*leverage*movement/entry;
+  if(pnl < -margin)pnl=-margin;
+  const maxPnl=BigInt(Number.MAX_SAFE_INTEGER)-margin;
+  if(pnl > maxPnl)pnl=maxPnl;
+  trade.currentPriceMicro=Number(mark);trade.pnlCents=Number(pnl);
+  const card=cards.find(node=>node.dataset.tradeId===String(trade.id));
+  if(!card)continue;
+  const pnlBox=card.querySelector(".futures-pnl");
+  const roiNode=card.querySelector(".futures-pnl-cell strong");
+  const pnlNode=card.querySelector(".futures-pnl-cell.primary strong");
+  const priceNode=card.querySelector(".futures-details div:nth-child(6) b");
+  const value=Number(pnl),roi=Number(margin)>0?value/Number(margin)*100:0;
+  if(pnlBox){pnlBox.classList.toggle("up",value>=0);pnlBox.classList.toggle("down",value<0);}
+  if(roiNode)roiNode.textContent=(roi>=0?"+":"")+roi.toFixed(2)+"%";
+  if(pnlNode)pnlNode.textContent=(value>=0?"+":"")+money(value/100);
+  if(priceNode)priceNode.textContent=money(Number(mark)/1e6);
+ }
+}
+let positionMonitorTimer=null;
+function schedulePositionMonitor(){
+ if(positionMonitorTimer||!openPositionsCache.some(t=>Number(t.takeProfitMicro||0)>0||Number(t.stopLossMicro||0)>0))return;
+ positionMonitorTimer=setTimeout(async()=>{positionMonitorTimer=null;try{await loadPositions()}catch{}},10000);
+}
+function openPositionModal(kind,id){
+ const trade=openPositionsCache.find(t=>String(t.id)===String(id));if(!trade)return;
+ activePositionModal={kind,id:String(id)};$("positionModal").classList.remove("hidden");$("positionModalMessage").textContent="";
+ $("leverageModalFields").classList.toggle("hidden",kind!=="leverage");$("tpslModalFields").classList.toggle("hidden",kind!=="tpsl");
+ $("positionModalTitle").textContent=kind==="leverage"?"تعديل رافعة الصفقة":"جني الأرباح / وقف الخسارة";
+ if(kind==="leverage")$("positionLeverage").value=String(trade.leverage);
+ else{$("positionTakeProfit").value=trade.takeProfitMicro?String(trade.takeProfitMicro/1e6):"";$("positionStopLoss").value=trade.stopLossMicro?String(trade.stopLossMicro/1e6):""}
+}
+function closePositionModal(){$("positionModal").classList.add("hidden");activePositionModal=null}
+async function savePositionModal(){
+ if(!activePositionModal)return;const save=$("positionModalSave");save.disabled=true;$("positionModalMessage").textContent="جارٍ الحفظ…";
+ try{
+  if(activePositionModal.kind==="leverage"){
+   await api("/api/lirtak/position-leverage",{method:"POST",body:JSON.stringify({tradeId:activePositionModal.id,leverage:Number($("positionLeverage").value)})});
+  }else{
+   const tp=$("positionTakeProfit").value,sl=$("positionStopLoss").value;
+   await api("/api/lirtak/position-tpsl",{method:"POST",body:JSON.stringify({tradeId:activePositionModal.id,takeProfit:tp||null,stopLoss:sl||null})});
+  }
+  closePositionModal();await loadPositions();
+ }catch(e){$("positionModalMessage").textContent=e.message}finally{save.disabled=false}
+}
+let socketHeartbeatTimer=null,socketPongTimer=null,lastSocketQuoteAt=0,btcRestPollBusy=false;
+function connect(){
+ const scheme=location.protocol==="https:"?"wss:":"ws:";
+ socket=new WebSocket(scheme+"//"+location.host+"/api/lirtak/stream");
+ socket.onopen=()=>{
+  retry=1000;lastSocketQuoteAt=Date.now();
+  $("connection").textContent="متصل لحظياً";$("topConnection").textContent="متصل";
+  if(socketHeartbeatTimer)clearInterval(socketHeartbeatTimer);
+  socketHeartbeatTimer=setInterval(()=>{
+   if(!socket||socket.readyState!==WebSocket.OPEN)return;
+   try{
+    socket.send("ping");
+    if(socketPongTimer)clearTimeout(socketPongTimer);
+    socketPongTimer=setTimeout(()=>{if(socket&&socket.readyState===WebSocket.OPEN)socket.close(4000,"heartbeat timeout")},10000);
+   }catch{socket.close()}
+  },20000);
+ };
+ socket.onmessage=e=>{
+  if(e.data==="pong"){if(socketPongTimer){clearTimeout(socketPongTimer);socketPongTimer=null;}return;}
+  try{
+   const m=JSON.parse(e.data);
+   if(m.type==="market_price"){
+    const q=quotes[m.instrumentId];
+    if(q){
+     q.midMicro=m.priceMicro;q.bidMicro=m.bidPriceMicro;q.askMicro=m.askPriceMicro;q.providerTimestamp=m.updatedAt;q.source=m.source||q.source;q.stale=false;
+     if(m.instrumentId==="btc-usd")lastSocketQuoteAt=Date.now();
+     renderQuotes(Object.values(quotes));renderOrderBook();
+     updateOpenPositionMarks(m.instrumentId,m.bidPriceMicro,m.askPriceMicro);
+     if(m.instrumentId===selected){
+      const tickTime=Date.parse(m.updatedAt)||Date.now(),tickPrice=Number(m.priceMicro)/1e6;
+      liveChartTicks.push({instrumentId:m.instrumentId,price:tickPrice,time:tickTime});
+      if(liveChartTicks.length>3000)liveChartTicks=liveChartTicks.slice(-3000);
+      updateLiveChartTick(tickPrice,tickTime);
+     }
+     schedulePositionMonitor();
+    }
+   }
+  }catch(error){console.warn("LIRTAK_MARKET_STREAM_MESSAGE",error)}
+ };
+ socket.onclose=()=>{
+  if(socketHeartbeatTimer){clearInterval(socketHeartbeatTimer);socketHeartbeatTimer=null;}
+  if(socketPongTimer){clearTimeout(socketPongTimer);socketPongTimer=null;}
+  $("connection").textContent="إعادة الاتصال…";$("topConnection").textContent="إعادة الاتصال";
+  setTimeout(connect,retry);retry=Math.min(15000,retry*2);
+ };
+ socket.onerror=()=>socket.close();
+}
+$("toggleChart").addEventListener("click",()=>{const panel=$("instrumentChart"),open=panel.classList.toggle("hidden")===false;$("toggleChart").setAttribute("aria-expanded",String(open));$("toggleChart").setAttribute("aria-label",open?"إغلاق الرسم البياني":"فتح الرسم البياني");if(open){requestAnimationFrame(()=>{if(chartInstance)chartInstance.resize($("chart").clientWidth,$("chart").clientHeight);drawChart()})}});
+$("positionModalClose").addEventListener("click",closePositionModal);$("positionModal").addEventListener("click",e=>{if(e.target.id==="positionModal")closePositionModal()});$("positionModalSave").addEventListener("click",savePositionModal);document.querySelectorAll(".leverage-chip").forEach(b=>{});selectTradeDirection("long");setLeverage(1);const routeParams=new URLSearchParams(location.search);const routeInstrument=routeParams.get("instrumentId")||routeParams.get("instrument")||routeParams.get("symbol")||routeParams.get("market")||location.hash.slice(1);const routeSymbol=String(routeInstrument).toUpperCase().replace(/[^A-Z]/g,"");const symbolMap={BTC:"btc-usd",BTCUSD:"btc-usd",XAU:"xau-usd",XAUUSD:"xau-usd",XAG:"xag-usd",XAGUSD:"xag-usd",OIL:"usoil-usd",USOIL:"usoil-usd"};const initialInstrument=names[routeInstrument]?routeInstrument:(symbolMap[routeSymbol]||null);if(initialInstrument)selected=initialInstrument;refresh().then(()=>{if(initialInstrument)showInstrument(initialInstrument,false)});connect();
+setInterval(()=>{
+ if(document.visibilityState!=="visible"||selected!=="btc-usd"||btcRestPollBusy)return;
+ const socketUnavailable=!socket||socket.readyState!==WebSocket.OPEN;
+ const streamQuiet=Date.now()-lastSocketQuoteAt>8000;
+ if(!socketUnavailable&&!streamQuiet)return;
+ btcRestPollBusy=true;
+ api("/api/lirtak/refresh-btc",{method:"POST"}).then(result=>{
+  if(!result?.ok||!Number.isSafeInteger(Number(result.priceMicro))||Number(result.priceMicro)<=0)return;
+  const q=quotes["btc-usd"]||(quotes["btc-usd"]={id:"btc-usd",symbol:"BTC/USD"});
+  q.midMicro=Number(result.priceMicro);q.providerTimestamp=result.providerTimestamp||new Date().toISOString();
+  q.bidMicro=Number(result.bidPriceMicro||result.priceMicro);q.askMicro=Number(result.askPriceMicro||result.priceMicro);
+  q.source=result.source||"bybit_spot_btcusdt";q.stale=false;lastSocketQuoteAt=Date.now();
+  renderQuotes(Object.values(quotes));renderOrderBook();updateOpenPositionMarks("btc-usd",q.bidMicro,q.askMicro);
+  if(selected==="btc-usd"){
+   const tickTime=Date.parse(q.providerTimestamp)||Date.now(),tickPrice=Number(q.midMicro)/1e6;
+   liveChartTicks.push({instrumentId:"btc-usd",price:tickPrice,time:tickTime});
+   if(liveChartTicks.length>3000)liveChartTicks=liveChartTicks.slice(-3000);
+   updateLiveChartTick(tickPrice,tickTime);
+  }
+  schedulePositionMonitor();
+ }).catch(error=>console.warn("LIRTAK_BYBIT_REST_FALLBACK",error)).finally(()=>{btcRestPollBusy=false});
+},5000);
+setInterval(()=>{if(!socket||socket.readyState!==WebSocket.OPEN)refresh()},30000);window.addEventListener("message",event=>{if(event.origin!==location.origin||event.source!==window.parent)return;const data=event.data||{};if(data.type!=="lirtak-nav-restore")return;if(data.view==="instrument"&&names[data.instrumentId])showInstrument(data.instrumentId,true);else showMarkets(true)});window.addEventListener("resize",()=>drawChart());
+</script></body></html>
+<style>
+.instrument-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 8px 9px;padding:9px 11px;background:#121b25;border:1px solid #283746;border-radius:12px}
+.instrument-title{display:grid;gap:4px;min-width:0}.instrument-title h2{margin:0;font-size:18px}.instrument-title .status{font-size:10px}.daily-change{font-size:12px;font-weight:850;color:#9aa7b4;direction:ltr;text-align:right}.daily-change.up{color:#0ecb81}.daily-change.down{color:#f6465d}
+.instrument-price{display:grid;grid-template-columns:1fr auto;align-items:center;justify-items:end;gap:3px 9px}.instrument-price small{grid-column:1/-1;font-size:10px}.instrument-price strong{font-size:19px}.chart-toggle{grid-column:2;grid-row:2;width:34px;height:34px;padding:7px!important;display:grid;place-items:center;background:#252d36!important;border:1px solid #c9a96e66!important;color:#e4c27d!important;border-radius:8px!important}.chart-toggle svg{width:20px;height:20px}.chart-panel.hidden{display:none!important}.chart-panel#instrumentChart{margin:4px 7px 7px!important;padding:8px!important}.chart-panel#instrumentChart .chart{height:clamp(230px,56vw,340px)!important;min-height:230px!important;max-height:340px!important;width:100%;overflow:hidden;box-sizing:border-box}
+.futures-trade-grid{grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr)!important;gap:7px!important;margin:4px 7px 8px!important;align-items:stretch}
+.futures-trade-grid>.order-panel,.futures-trade-grid>.orderbook-panel{min-width:0!important;align-self:stretch}
+.order-panel .order-title{margin-bottom:9px}.order-panel .order-field{margin-bottom:9px}.order-panel .order-type-field select{height:38px;padding:7px 9px;font-size:11px;background:#161a1e;border-color:#3b4652}.order-panel .quick-percent{margin-top:6px}.order-panel .leverage-chips{gap:4px}.order-panel .leverage-chip{min-height:34px}.order-panel .tp-sl-toggle{padding:8px 0}.order-panel .order-summary{margin:9px 0;padding:8px}.order-panel .summary-row{padding:4px 0}.order-panel .order-footnote{display:none}.order-panel #message{font-size:10px;line-height:1.4;margin-top:6px}
+.orderbook-panel .book-meta{margin-bottom:5px}.orderbook-panel .book-row{height:24px}.orderbook-panel .book-pressure{margin-top:6px}.orderbook-panel .book-pressure>small{font-size:8px}
+#instrumentView>.positions-tabs{margin:7px 7px 5px!important;grid-template-columns:1fr 1fr}.positions-tabs .positions-tab{min-height:36px}.positions-panel{padding:9px 10px!important;margin:0 7px 8px!important}.positions-panel h3{font-size:13px;margin:0 0 7px}.futures-card{padding:9px!important;margin:7px 0!important}.futures-card .futures-details{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px;padding:12px 0!important}.futures-card .futures-risk-levels{display:flex!important;flex-wrap:wrap;gap:8px 12px}.futures-card .futures-disclaimer{display:block!important}.futures-card .futures-pnl{margin:6px 0!important}.futures-card .futures-actions{display:flex!important;gap:6px!important;margin-top:7px!important}.futures-card .futures-actions button{display:none!important}.futures-card .futures-actions button.close-position{display:block!important;min-height:34px!important;padding:6px 13px!important;font-size:11px!important}.futures-card .futures-top{margin-bottom:5px!important}.futures-card .futures-pnl-cell small{font-size:10px}.futures-card .futures-pnl-cell strong{font-size:14px}
+@media(max-width:700px){main{padding:0!important;margin:0!important}.instrument-heading{margin:5px 6px 7px;padding:8px}.futures-trade-grid{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr)!important;gap:5px!important;margin:3px 5px 6px!important}.futures-trade-grid>.order-panel{padding:8px 6px!important}.orderbook-panel{padding:8px 5px!important}.order-panel .direction-tab{min-height:40px!important}.order-panel .amount-wrap input{height:43px!important;font-size:14px!important}.order-panel .quick-percent button,.order-panel .leverage-chip{min-height:31px!important}.order-panel .tp-sl-toggle label{font-size:9px!important}.order-panel .tp-sl-fields{grid-template-columns:1fr!important}.order-panel .execute-trade{min-height:42px!important}.book-row{height:23px!important}.book-live-price{padding:7px 0!important}.book-live-price strong{font-size:16px!important}.book-pressure{display:none!important}.positions-panel{padding:8px!important}.futures-card .futures-pnl-cell strong{font-size:12px!important}}
+@media(max-width:350px){.futures-trade-grid{grid-template-columns:minmax(0,1fr) minmax(0,.9fr)!important}.orderbook-head b{font-size:11px}.book-row{font-size:8px!important}.book-row .book-level{font-size:8px!important}}
+</style>
