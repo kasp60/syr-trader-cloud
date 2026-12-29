@@ -5,6 +5,8 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -34,9 +36,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.gson.JsonObject
 import com.syrtrader.app.data.*
 import kotlinx.coroutines.launch
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.text.DecimalFormat
+import java.util.UUID
 
 private val Navy = Color(0xFF080F1C)
 private val Panel = Color(0xFF142230)
@@ -50,8 +57,8 @@ private val White = Color(0xFFEDF2F7)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(8, 15, 28)
-        window.navigationBarColor = android.graphics.Color.rgb(8, 15, 28)
+        window.statusBarColor = android.graphics.Color.rgb(8,15,28)
+        window.navigationBarColor = android.graphics.Color.rgb(8,15,28)
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         setContent { LirtakTheme { LirtakRoot(this) } }
     }
@@ -59,13 +66,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun LirtakTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = Gold, secondary = Green, background = Navy, surface = Panel,
-            onPrimary = Navy, onBackground = White, onSurface = White, error = Red
-        ),
-        content = content
-    )
+    MaterialTheme(colorScheme = darkColorScheme(primary=Gold,secondary=Green,background=Navy,surface=Panel,onPrimary=Navy,onBackground=White,onSurface=White,error=Red),content=content)
 }
 
 @Composable
@@ -73,443 +74,242 @@ private fun LirtakRoot(activity: MainActivity) {
     val api = remember { ApiClient.api(activity) }
     val scope = rememberCoroutineScope()
     var account by remember { mutableStateOf<AccountResponse?>(null) }
-    var board by remember { mutableStateOf<MarketBoardResponse?>(null) }
-    var chart by remember { mutableStateOf<MarketChartResponse?>(null) }
+    var market by remember { mutableStateOf<LiveMarketResponse?>(null) }
+    var positions by remember { mutableStateOf<PositionsResponse?>(null) }
+    var history by remember { mutableStateOf<List<LiveHistoryPoint>>(emptyList()) }
     var ledger by remember { mutableStateOf<LedgerResponse?>(null) }
+    var memberCode by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
     var tab by remember { mutableStateOf("home") }
 
-    fun refresh() {
-        scope.launch {
-            loading = true
-            error = null
-            try {
-                val me = api.me()
-                if (me.code() == 401) {
-                    account = null
-                    ApiClient.clearSession(activity)
-                    return@launch
-                }
-                if (!me.isSuccessful || me.body()?.user == null) {
-                    account = null
-                    return@launch
-                }
-                account = me.body()
-                val market = api.marketBoard()
-                if (market.isSuccessful) board = market.body()
-                if (tab == "trading") chart = api.marketChart().body()
-                if (tab == "wallet") ledger = api.ledger().body()
-            } catch (e: Exception) {
-                error = e.message ?: "تعذر الاتصال بالخادم"
-            } finally { loading = false }
+    suspend fun reload() {
+        val me=api.me()
+        if(me.code()==401 || !me.isSuccessful || me.body()?.user==null) {
+            account=null
+            if(me.code()==401) ApiClient.clearSession(activity)
+            return
+        }
+        account=me.body()
+        val m=api.liveMarket(); if(m.isSuccessful && m.body()?.ok==true) market=m.body() else if(!m.isSuccessful) error=m.errorBody()?.string() ?: "تعذر تحميل السوق"
+        val p=api.positions(); if(p.isSuccessful && p.body()?.ok==true) positions=p.body() else if(!p.isSuccessful) error=p.errorBody()?.string() ?: "تعذر تحميل الصفقات"
+        if(tab=="trading") {
+            val h=api.liveHistory("xau-usd"); if(h.isSuccessful) history=h.body()?.history ?: emptyList()
+        }
+        if(tab=="wallet") {
+            val l=api.ledger(); if(l.isSuccessful) ledger=l.body()
+            val c=api.memberCode(); if(c.isSuccessful) memberCode=c.body()?.memberCode
         }
     }
+    fun refresh() { scope.launch { loading=true; error=null; try { reload() } catch(e:Exception) { error=e.message ?: "تعذر الاتصال بالخادم" } finally { loading=false } } }
 
     LaunchedEffect(Unit) { refresh() }
-    LaunchedEffect(tab, account?.user?.id) {
-        if (account != null) {
+    LaunchedEffect(tab,account?.user?.id) { if(account!=null) refresh() }
+
+    val depositPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if(uri!=null) scope.launch {
+            busy=true; error=null; notice=null
             try {
-                if (tab == "trading") chart = api.marketChart().body()
-                if (tab == "wallet") ledger = api.ledger().body()
-            } catch (_: Exception) { }
+                val bytes=activity.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw Exception("تعذر قراءة صورة الإيصال")
+                if(bytes.size>850_000) throw Exception("حجم الصورة يجب ألا يتجاوز 850 كيلوبايت")
+                val mime=activity.contentResolver.getType(uri) ?: "image/jpeg"
+                val part=MultipartBody.Part.createFormData("proof","deposit-proof",bytes.toRequestBody(mime.toMediaTypeOrNull()))
+                val amountText=depositAmountPending
+                val result=api.deposit(amountText.toRequestBody("text/plain".toMediaTypeOrNull()),part)
+                if(!result.isSuccessful || result.body()?.ok!=true) error=result.body()?.error ?: result.errorBody()?.string() ?: "تعذر إرسال طلب الإيداع"
+                else { notice="تم إرسال طلب الإيداع للمراجعة"; reload() }
+            } catch(e:Exception) { error=e.message ?: "تعذر إرسال الإيداع" } finally { busy=false }
         }
     }
 
-    if (account == null) {
-        LoginScreen(
-            loading = loading || busy,
-            error = error,
-            onLogin = { email, password ->
-                scope.launch {
-                    busy = true
-                    error = null
-                    try {
-                        val result = api.login(LoginBody(email.trim(), password))
-                        if (!result.isSuccessful || result.body()?.ok != true) {
-                            error = result.body()?.error ?: "تعذر تسجيل الدخول"
-                        } else {
-                            val me = api.me()
-                            if (me.isSuccessful && me.body()?.user != null) {
-                                account = me.body()
-                                refresh()
-                            } else error = me.body()?.error ?: "تعذر تحميل الحساب"
-                        }
-                    } catch (e: Exception) { error = e.message ?: "تعذر الاتصال بالخادم" }
-                    finally { busy = false }
-                }
-            },
-            onRegister = { name, email, password ->
-                scope.launch {
-                    busy = true
-                    error = null
-                    try {
-                        val result = api.register(RegisterBody(email.trim(), password, name.trim()))
-                        if (!result.isSuccessful || result.body()?.ok != true) error = result.body()?.error ?: "تعذر إنشاء الحساب"
-                        else {
-                            val me = api.me()
-                            if (me.isSuccessful && me.body()?.user != null) account = me.body()
-                            else error = me.body()?.error ?: "تم إنشاء الحساب، تعذر تحميل البيانات"
-                        }
-                    } catch (e: Exception) { error = e.message ?: "تعذر الاتصال بالخادم" }
-                    finally { busy = false }
-                }
-            }
-        )
+    if(account==null) {
+        LoginScreen(loading || busy,error,{ email,password ->
+            scope.launch { busy=true; error=null; try {
+                val r=api.login(LoginBody(email.trim(),password))
+                if(!r.isSuccessful || r.body()?.ok!=true) error=r.body()?.error ?: "تعذر تسجيل الدخول"
+                else { val me=api.me(); if(me.isSuccessful && me.body()?.user!=null) { account=me.body(); refresh() } else { ApiClient.clearSession(activity); error=me.body()?.error ?: "تعذر تحميل الحساب" } }
+            } catch(e:Exception) { error=e.message ?: "تعذر الاتصال" } finally { busy=false } }
+        },{ name,email,password ->
+            scope.launch { busy=true; error=null; try {
+                val r=api.register(RegisterBody(email.trim(),password,name.trim()))
+                if(!r.isSuccessful || r.body()?.ok!=true) error=r.body()?.error ?: "تعذر إنشاء الحساب"
+                else { val me=api.me(); if(me.isSuccessful && me.body()?.user!=null) { account=me.body(); refresh() } else error=me.body()?.error ?: "تم إنشاء الحساب لكن تعذر تحميل البيانات" }
+            } catch(e:Exception) { error=e.message ?: "تعذر الاتصال" } finally { busy=false } }
+        })
     } else {
-        val isAdmin = account?.user?.role == "admin"
-        val tabs = buildList {
-            add("home"); add("trading"); add("wallet"); add("profile"); add("support")
-            if (isAdmin) add("admin")
-        }
-        Scaffold(
-            containerColor = Navy,
-            topBar = {
-                Row(
-                    Modifier.fillMaxWidth().background(Navy).padding(horizontal = 18.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column {
-                        Text("LIRTAK", color = Gold, fontWeight = FontWeight.Black, fontSize = 22.sp, letterSpacing = 1.5.sp)
-                        Text("ليرتك · منصة التداول والمحافظ", color = Muted, fontSize = 11.sp)
-                    }
-                    IconButton(onClick = { refresh() }) { Icon(Icons.Default.Refresh, "تحديث", tint = White) }
-                }
-            },
-            bottomBar = {
-                NavigationBar(containerColor = Panel, contentColor = White) {
-                    tabs.forEach { key ->
-                        NavigationBarItem(
-                            selected = tab == key,
-                            onClick = { tab = key },
-                            icon = {
-                                Icon(
-                                    when (key) {
-                                        "home" -> Icons.Default.Home
-                                        "trading" -> Icons.Default.CandlestickChart
-                                        "wallet" -> Icons.Default.Wallet
-                                        "profile" -> Icons.Default.AccountCircle
-                                        "support" -> Icons.Default.HeadsetMic
-                                        else -> Icons.Default.Security
-                                    }, contentDescription = null
-                                )
-                            },
-                            label = { Text(tabLabel(key), fontSize = 10.sp) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Gold, selectedTextColor = Gold,
-                                indicatorColor = Gold.copy(alpha = .14f),
-                                unselectedIconColor = Muted, unselectedTextColor = Muted
-                            )
-                        )
-                    }
-                }
+        val isAdmin=account?.user?.role=="admin"
+        val tabs=buildList { addAll(listOf("home","trading","wallet","profile","support")); if(isAdmin) add("admin") }
+        Scaffold(containerColor=Navy,topBar={
+            Row(Modifier.fillMaxWidth().background(Navy).padding(horizontal=18.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+                Column { Text("LIRTAK",color=Gold,fontWeight=FontWeight.Black,fontSize=22.sp,letterSpacing=1.5.sp); Text("ليرتك · منصة التداول والمحافظ",color=Muted,fontSize=11.sp) }
+                IconButton(onClick={refresh()}) { Icon(Icons.Default.Refresh,"تحديث",tint=White) }
             }
-        ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding)) {
-                when (tab) {
-                    "home" -> DashboardScreen(account!!, board, loading, error)
-                    "trading" -> TradingOverview(board, chart, loading)
-                    "wallet" -> WalletOverview(account!!, ledger, loading)
-                    "profile" -> ProfileOverview(account!!, onLogout = {
-                        scope.launch {
-                            try { api.logout() } catch (_: Exception) { }
-                            ApiClient.clearSession(activity)
-                            account = null
-                            board = null
-                            ledger = null
-                        }
-                    })
-                    "support" -> SupportOverview { url ->
-                        try { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) { }
-                    }
-                    else -> NativeNotice("لوحة الإدارة", "سيتم نقل أدوات الإدارة الأصلية بعد استكمال واجهات الحساب والمحفظة والتداول.")
+        },bottomBar={
+            NavigationBar(containerColor=Panel,contentColor=White) {
+                tabs.forEach { key -> NavigationBarItem(selected=tab==key,onClick={tab=key},icon={
+                    Icon(when(key){"home"->Icons.Default.Home;"trading"->Icons.Default.CandlestickChart;"wallet"->Icons.Default.Wallet;"profile"->Icons.Default.AccountCircle;"support"->Icons.Default.HeadsetMic;else->Icons.Default.Security},null)
+                },label={Text(tabLabel(key),fontSize=10.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=Gold,selectedTextColor=Gold,indicatorColor=Gold.copy(alpha=.14f),unselectedIconColor=Muted,unselectedTextColor=Muted)) }
+            }
+        }) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                if(!notice.isNullOrBlank()) Text(notice!!,color=Green,fontSize=12.sp,modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=6.dp))
+                if(!error.isNullOrBlank()) Text(error!!,color=Red,fontSize=12.sp,modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=6.dp))
+                when(tab) {
+                    "home" -> DashboardScreen(account!!,market,positions,loading)
+                    "trading" -> TradingScreen(market,positions,history,loading,busy,
+                        onOpen={instrument,direction,margin,leverage ->
+                            scope.launch { busy=true; error=null; notice=null; try {
+                                val body=JsonObject().apply { addProperty("instrumentId",instrument); addProperty("direction",direction); addProperty("marginUsd",margin); addProperty("leverage",leverage); addProperty("idempotencyKey",UUID.randomUUID().toString()) }
+                                val r=api.openTrade(body)
+                                if(!r.isSuccessful || r.body()?.ok!=true) error=r.body()?.error ?: r.errorBody()?.string() ?: "تعذر فتح الصفقة"
+                                else { notice="تم فتح الصفقة بنجاح"; reload() }
+                            } catch(e:Exception) { error=e.message ?: "تعذر تنفيذ الصفقة" } finally { busy=false } }
+                        },
+                        onClose={id -> scope.launch { busy=true; error=null; notice=null; try {
+                            val r=api.closeTrade(JsonObject().apply { addProperty("tradeId",id) })
+                            if(!r.isSuccessful || r.body()?.ok!=true) error=r.body()?.error ?: r.errorBody()?.string() ?: "تعذر إغلاق الصفقة"
+                            else { notice="تم إغلاق الصفقة وتسوية رصيدها"; reload() }
+                        } catch(e:Exception) { error=e.message ?: "تعذر إغلاق الصفقة" } finally { busy=false } })
+                    "wallet" -> WalletScreen(account!!,ledger,memberCode,loading,busy,
+                        onTransfer={code,symbol,amount -> scope.launch { busy=true; error=null; notice=null; try {
+                            val minor=if(symbol=="USD") (amount.toDouble()*100).toLong() else amount.toLong()
+                            val r=api.transfer(JsonObject().apply { addProperty("memberCode",code); addProperty("assetSymbol",symbol); addProperty("amountMinor",minor) })
+                            if(!r.isSuccessful || r.body()?.ok!=true) error=r.body()?.error ?: "تعذر التحويل"
+                            else { notice="تم التحويل إلى "+(r.body()?.recipientName ?: "العضو"); reload() }
+                        } catch(e:Exception) { error=e.message ?: "بيانات التحويل غير صحيحة" } finally { busy=false } } },
+                        onExchange={direction,amount -> scope.launch { busy=true; error=null; notice=null; try {
+                            val r=api.exchange(JsonObject().apply { addProperty("direction",direction); addProperty("amount",amount.toDouble()) })
+                            if(!r.isSuccessful || r.body()?.ok!=true) error=r.body()?.error ?: "تعذر تحويل العملة"
+                            else { notice="تم تحويل العملة بنجاح"; reload() }
+                        } catch(e:Exception) { error=e.message ?: "تعذر التحويل" } finally { busy=false } } },
+                        onWithdraw={amount,details -> scope.launch { busy=true; error=null; notice=null; try {
+                            val r=api.withdrawal(JsonObject().apply { addProperty("amount",amount.toLong()); addProperty("payoutDetails",details) })
+                            if(!r.isSuccessful || r.body()?.ok!=true) error=r.body()?.error ?: "تعذر إرسال طلب السحب"
+                            else { notice="تم حجز المبلغ وإرسال طلب السحب للمراجعة"; reload() }
+                        } catch(e:Exception) { error=e.message ?: "تعذر إرسال السحب" } finally { busy=false } } },
+                        onDeposit={amount -> depositAmountPending=amount; depositPicker.launch("image/*") },
+                        onLookup={code -> scope.launch { busy=true; error=null; try { val r=api.lookupMember(code); if(r.isSuccessful && r.body()?.ok==true) notice="المستلم: "+(r.body()?.displayName ?: ""); else error=r.body()?.error ?: "رقم العضوية غير موجود" } catch(e:Exception) { error=e.message } finally { busy=false } } }
+                    )
+                    "profile" -> ProfileScreen(account!!,onLogout={ scope.launch { try { api.logout() } catch(_:Exception){}; ApiClient.clearSession(activity); account=null; market=null; positions=null; ledger=null } })
+                    "support" -> SupportScreen { url -> try { activity.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) } catch(_:Exception){} }
+                    else -> Notice("لوحة الإدارة","ستُستكمل في الدفعة التالية.")
                 }
             }
         }
     }
 }
 
-private fun tabLabel(key: String) = when (key) {
-    "home" -> "الرئيسية"
-    "trading" -> "التداول"
-    "wallet" -> "المحفظة"
-    "profile" -> "حسابي"
-    "support" -> "الدعم"
-    else -> "الإدارة"
-}
+private var depositAmountPending: String = "0"
+
+private fun tabLabel(key:String)=when(key){"home"->"الرئيسية";"trading"->"التداول";"wallet"->"المحفظة";"profile"->"حسابي";"support"->"الدعم";else->"الإدارة"}
 
 @Composable
-private fun LoginScreen(
-    loading: Boolean,
-    error: String?,
-    onLogin: (String, String) -> Unit,
-    onRegister: (String, String, String) -> Unit
-) {
-    var register by remember { mutableStateOf(false) }
-    var name by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    Box(Modifier.fillMaxSize().background(Navy).padding(24.dp), contentAlignment = Alignment.Center) {
-        Column(
-            Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(22.dp)).padding(22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text("LIRTAK", color = Gold, fontWeight = FontWeight.Black, fontSize = 32.sp, letterSpacing = 2.sp)
-            Text("أهلاً بك، تابع محفظتك وحركة السوق لحظة بلحظة.", color = Muted, fontSize = 13.sp)
-            Spacer(Modifier.height(26.dp))
-            Text(if (register) "إنشاء حساب جديد" else "تسجيل الدخول", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-            if (register) NativeField("الاسم", name, { name = it })
-            NativeField("البريد الإلكتروني", email, { email = it }, keyboard = KeyboardType.Email)
-            NativeField("كلمة المرور", password, { password = it }, secret = true)
-            if (!error.isNullOrBlank()) Text(error, color = Red, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
-            Button(
-                onClick = { if (register) onRegister(name, email, password) else onLogin(email, password) },
-                enabled = !loading && email.isNotBlank() && password.length >= 8 && (!register || name.isNotBlank()),
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Navy)
-            ) {
-                if (loading) CircularProgressIndicator(Modifier.size(20.dp), color = Navy, strokeWidth = 2.dp)
-                else Text(if (register) "إنشاء الحساب" else "دخول آمن", fontWeight = FontWeight.Bold)
+private fun LoginScreen(loading:Boolean,error:String?,onLogin:(String,String)->Unit,onRegister:(String,String,String)->Unit) {
+    var register by remember { mutableStateOf(false) }; var name by remember { mutableStateOf("") }; var email by remember { mutableStateOf("") }; var password by remember { mutableStateOf("") }
+    Box(Modifier.fillMaxSize().background(Navy).padding(24.dp),contentAlignment=Alignment.Center) {
+        Column(Modifier.fillMaxWidth().background(Panel,RoundedCornerShape(22.dp)).padding(22.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+            Text("LIRTAK",color=Gold,fontWeight=FontWeight.Black,fontSize=32.sp,letterSpacing=2.sp)
+            Text("أهلاً بك، تابع محفظتك وحركة السوق لحظة بلحظة.",color=Muted,fontSize=13.sp)
+            Spacer(Modifier.height(22.dp)); Text(if(register)"إنشاء حساب جديد" else "تسجيل الدخول",color=White,fontSize=21.sp,fontWeight=FontWeight.Bold)
+            if(register) Field("الاسم",name,{name=it})
+            Field("البريد الإلكتروني",email,{email=it},KeyboardType.Email); Field("كلمة المرور",password,{password=it},secret=true)
+            if(!error.isNullOrBlank()) Text(error,color=Red,fontSize=12.sp,modifier=Modifier.padding(8.dp))
+            Button(onClick={if(register)onRegister(name,email,password) else onLogin(email,password)},enabled=!loading&&email.isNotBlank()&&password.length>=8&&(!register||name.isNotBlank()),modifier=Modifier.fillMaxWidth().height(52.dp),colors=ButtonDefaults.buttonColors(containerColor=Gold,contentColor=Navy)) {
+                if(loading) CircularProgressIndicator(Modifier.size(20.dp),color=Navy) else Text(if(register)"إنشاء الحساب" else "دخول آمن",fontWeight=FontWeight.Bold)
             }
-            TextButton(onClick = { register = !register }) {
-                Text(if (register) "لديك حساب؟ تسجيل الدخول" else "إنشاء حساب جديد", color = Gold)
-            }
-            Text("اتصال مشفر · بيانات الحساب محفوظة على الخادم", color = Muted, fontSize = 10.sp)
+            TextButton(onClick={register=!register}) { Text(if(register)"لديك حساب؟ تسجيل الدخول" else "إنشاء حساب جديد",color=Gold) }
+            Text("جلسة مشفرة ومحفوظة على الجهاز",color=Muted,fontSize=10.sp)
         }
     }
 }
 
 @Composable
-private fun NativeField(label: String, value: String, onChange: (String) -> Unit, keyboard: KeyboardType = KeyboardType.Text, secret: Boolean = false) {
-    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-        Text(label, color = Muted, fontSize = 12.sp)
-        OutlinedTextField(
-            value = value, onValueChange = onChange, modifier = Modifier.fillMaxWidth(),
-            singleLine = true, visualTransformation = if (secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboard),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Gold, unfocusedBorderColor = Panel2,
-                focusedTextColor = White, unfocusedTextColor = White,
-                focusedLabelColor = Gold, cursorColor = Gold
-            )
-        )
+private fun Field(label:String,value:String,onChange:(String)->Unit,keyboard:KeyboardType=KeyboardType.Text,secret:Boolean=false) {
+    Column(Modifier.fillMaxWidth().padding(top=10.dp)) {
+        Text(label,color=Muted,fontSize=12.sp)
+        OutlinedTextField(value,onChange,modifier=Modifier.fillMaxWidth(),singleLine=true,visualTransformation=if(secret)PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,keyboardOptions=KeyboardOptions(keyboardType=keyboard),
+            colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Gold,unfocusedBorderColor=Panel2,focusedTextColor=White,unfocusedTextColor=White,cursorColor=Gold))
     }
 }
 
 @Composable
-private fun DashboardScreen(account: AccountResponse, board: MarketBoardResponse?, loading: Boolean, error: String?) {
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item {
-            Column(Modifier.padding(top = 10.dp)) {
-                Text("أهلاً " + (account.user?.displayName ?: ""), color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                Text("ملخص حسابك وحركة السوق", color = Muted, fontSize = 12.sp)
-            }
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                val usd = account.wallets.firstOrNull { it.symbol == "USD" }?.balanceMinor ?: 0L
-                val syp = account.wallets.firstOrNull { it.symbol == "SYP" }?.balanceMinor ?: 0L
-                BalanceCard("رصيد الدولار", formatUsd(usd), "USD", Modifier.weight(1f))
-                BalanceCard("رصيد الليرة", formatLira(syp), "SYP", Modifier.weight(1f))
-            }
-        }
-        item {
-            Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("سعر الصرف", color = Muted, fontSize = 12.sp)
-                    Text("1 دولار = " + formatRate(account.exchangeRate?.rate ?: 0.0) + " ليرة", color = Gold, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Text("السعر المعتمد من الإدارة", color = Muted, fontSize = 11.sp)
-                }
-            }
-        }
-        item {
-            Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("السوق", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    val price = board?.market?.firstOrNull()?.priceMicro ?: 0L
-                    Text(if (price > 0) formatRate(price / 1_000_000.0) + " ليرة" else "بانتظار السعر", color = Green, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    Text("USD / SYP", color = Muted, fontSize = 11.sp)
-                }
-            }
-        }
-        item {
-            val open = board?.openTrades?.size ?: 0
-            val pnl = board?.unrealizedPnl?.USD ?: 0L
-            Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("الصفقات المفتوحة", color = Muted, fontSize = 12.sp)
-                    Text(open.toString(), color = White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Text("الربح غير المحقق بالدولار: " + formatUsd(pnl), color = if (pnl >= 0) Green else Red, fontSize = 13.sp)
-                }
-            }
-        }
-        if (loading) item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Gold) }
-        if (!error.isNullOrBlank()) item { Text(error, color = Red, fontSize = 12.sp) }
+private fun DashboardScreen(account:AccountResponse,market:LiveMarketResponse?,positions:PositionsResponse?,loading:Boolean) {
+    val usd=account.wallets.firstOrNull{it.symbol=="USD"}?.balanceMinor?:0L
+    val syp=account.wallets.firstOrNull{it.symbol=="SYP"}?.balanceMinor?:0L
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        item { Text("أهلاً "+(account.user?.displayName?:""),color=White,fontSize=22.sp,fontWeight=FontWeight.Bold); Text("ملخص حسابك وحركة السوق",color=Muted,fontSize=12.sp) }
+        item { Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) { Balance("رصيد الدولار",usdText(usd),"USD",Modifier.weight(1f)); Balance("رصيد الليرة",liraText(syp),"SYP",Modifier.weight(1f)) } }
+        item { val rate=account.exchangeRate?.rate?:0.0; Notice("سعر الصرف","1 دولار = "+rateText(rate)+" ليرة") }
+        item { val q=market?.quotes?.firstOrNull{it.id=="xau-usd"}; Notice("الأسواق المباشرة",if(q!=null) "الذهب XAU/USD · "+rateText(q.midMicro/1e6) else "بانتظار بيانات السوق") }
+        item { Notice("الصفقات المفتوحة",(positions?.open?.size?:0).toString()+" صفقة · الربح العائم "+usdText(positions?.open?.sumOf{it.pnlCents}?:0L)) }
+        if(loading)item { LinearProgressIndicator(Modifier.fillMaxWidth(),color=Gold) }
     }
 }
 
 @Composable
-private fun BalanceCard(title: String, amount: String, symbol: String, modifier: Modifier = Modifier) {
-    Surface(modifier = modifier, color = Panel, shape = RoundedCornerShape(16.dp)) {
-        Column(Modifier.padding(14.dp)) {
-            Text(title, color = Muted, fontSize = 11.sp)
-            Spacer(Modifier.height(7.dp))
-            Text(amount, color = White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text(symbol, color = Gold, fontSize = 10.sp)
+private fun TradingScreen(market:LiveMarketResponse?,positions:PositionsResponse?,history:List<LiveHistoryPoint>,loading:Boolean,busy:Boolean,onOpen:(String,String,String,Int)->Unit,onClose:(String)->Unit) {
+    var instrument by remember { mutableStateOf("xau-usd") }; var direction by remember { mutableStateOf("long") }; var margin by remember { mutableStateOf("10.00") }; var leverage by remember { mutableIntStateOf(1) }
+    val quote=market?.quotes?.firstOrNull{it.id==instrument}
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(bottom=20.dp)) {
+        item { Text("التداول",color=White,fontSize=22.sp,fontWeight=FontWeight.Bold); Text("تنفيذ مباشر عبر محرك LIRTAK · حساب تجريبي",color=Muted,fontSize=12.sp) }
+        item { Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) { listOf("xau-usd" to "الذهب","xag-usd" to "الفضة","btc-usd" to "BTC","usoil-usd" to "النفط").forEach{(id,label)->FilterChip(selected=instrument==id,onClick={instrument=id},label={Text(label)})} } }
+        item { Surface(color=Panel,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()) { Column(Modifier.padding(14.dp)) {
+            Text(quote?.symbol?:instrument.uppercase(),color=Gold,fontWeight=FontWeight.Bold)
+            Text(if(quote!=null)rateText(quote.midMicro/1e6) else "—",color=Green,fontSize=28.sp,fontWeight=FontWeight.Bold)
+            Text(if(quote?.stale==1)"السعر قديم" else "السعر المباشر · "+(quote?.source?:""),color=Muted,fontSize=11.sp)
+            PriceLine(history.map{it.midMicro.toFloat()})
+        } } }
+        item { Text("فتح صفقة",color=White,fontSize=17.sp,fontWeight=FontWeight.Bold) }
+        item { Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { Button(onClick={direction="long"},modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=if(direction=="long")Green else Panel2)){Text("شراء / Long")}; Button(onClick={direction="short"},modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=if(direction=="short")Red else Panel2)){Text("بيع / Short")} } }
+        item { Field("الهامش بالدولار",margin,{margin=it},KeyboardType.Decimal) }
+        item { Text("الرافعة: ${leverage}x",color=Gold); Slider(value=leverage.toFloat(),onValueChange={leverage=it.toInt().coerceIn(1,20)},valueRange=1f..20f,steps=18) }
+        item { Button(onClick={onOpen(instrument,direction,margin,leverage)},enabled=!busy&&quote!=null&&quote.midMicro>0&&margin.toDoubleOrNull()?.let{it>=1}==true,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Gold,contentColor=Navy)){Text(if(busy)"جارٍ التنفيذ…" else "فتح الصفقة الآن",fontWeight=FontWeight.Bold)} }
+        item { Text("الصفقات المفتوحة",color=White,fontSize=17.sp,fontWeight=FontWeight.Bold) }
+        if(positions?.open.isNullOrEmpty()) item { Text("لا توجد صفقات مفتوحة",color=Muted) }
+        items(positions?.open?:emptyList(),key={it.id}) { p ->
+            Surface(color=Panel,shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth()) { Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("${p.symbol} · ${if(p.direction=="long")"Long" else "Short"}",color=if(p.direction=="long")Green else Red,fontWeight=FontWeight.Bold);Text("${p.leverage}x",color=Gold)}
+                Text("الدخول: "+rateText(p.entryPriceMicro/1e6)+" · الحالي: "+rateText(p.currentPriceMicro/1e6),color=White,fontSize=12.sp)
+                Text("الهامش: "+usdText(p.marginCents)+" · الربح/الخسارة: "+usdText(p.pnlCents),color=if(p.pnlCents>=0)Green else Red,fontSize=12.sp)
+                Button(onClick={onClose(p.id)},enabled=!busy,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Red)){Text("إغلاق الصفقة")}
+            } }
         }
+        if(loading)item { LinearProgressIndicator(Modifier.fillMaxWidth(),color=Gold) }
     }
 }
 
 @Composable
-private fun TradingOverview(board: MarketBoardResponse?, chart: MarketChartResponse?, loading: Boolean) {
-    val price = board?.market?.firstOrNull()?.priceMicro ?: 0L
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item {
-            Text("التداول", color = White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text("السوق الداخلي · USD/SYP", color = Muted, fontSize = 12.sp)
-        }
-        item {
-            Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("سعر الدولار مقابل الليرة", color = Muted, fontSize = 12.sp)
-                    Text(if (price > 0) formatRate(price / 1_000_000.0) else "—", color = Green, fontSize = 29.sp, fontWeight = FontWeight.Bold)
-                    NativePriceChart(chart?.points?.map { it.priceMicro.toFloat() } ?: emptyList())
-                    Text("الصفقات المفتوحة: " + (board?.openTrades?.size ?: 0), color = White, fontSize = 13.sp)
-                }
-            }
-        }
-        item {
-            Text("الصفقات المفتوحة", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        }
-        val openTrades = board?.openTrades ?: emptyList()
-        if (openTrades.isEmpty()) {
-            item { Text("لا توجد صفقات مفتوحة حالياً", color = Muted, fontSize = 12.sp) }
-        } else {
-            items(openTrades) { trade ->
-                Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(if (trade.direction == "long") "شراء / Long" else "بيع / Short",
-                                color = if (trade.direction == "long") Green else Red, fontWeight = FontWeight.Bold)
-                            Text("${trade.leverage}x", color = Gold, fontWeight = FontWeight.Bold)
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("سعر الدخول", color = Muted, fontSize = 11.sp)
-                            Text(formatRate(trade.entryPriceMicro / 1_000_000.0), color = White, fontSize = 12.sp)
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("السعر الحالي", color = Muted, fontSize = 11.sp)
-                            Text(formatRate(trade.currentPriceMicro / 1_000_000.0), color = Green, fontSize = 12.sp)
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("سعر التصفية", color = Muted, fontSize = 11.sp)
-                            Text(formatRate(trade.liquidationPriceMicro / 1_000_000.0), color = Red, fontSize = 12.sp)
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("الهامش", color = Muted, fontSize = 11.sp)
-                            Text(if (trade.marginAssetSymbol == "USD") formatUsd(trade.marginCents) else formatLira(trade.marginCents),
-                                color = White, fontSize = 12.sp)
-                        }
-                    }
-                }
-            }
-        }
-        item {
-            NativeNotice("تنفيذ الصفقات", "نعرض بيانات الصفقات من الخادم حالياً. لن نفعّل فتح أو إغلاق الصفقات قبل استكمال ربط العمليات واختبارها دون المساس بسجلاتك الحالية.")
-        }
-        if (loading) item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Gold) }
+private fun WalletScreen(account:AccountResponse,ledger:LedgerResponse?,memberCode:String?,loading:Boolean,busy:Boolean,onTransfer:(String,String,String)->Unit,onExchange:(String,String)->Unit,onWithdraw:(String,String)->Unit,onDeposit:(String)->Unit,onLookup:(String)->Unit) {
+    var code by remember{mutableStateOf("")}; var transferAmount by remember{mutableStateOf("")}; var transferAsset by remember{mutableStateOf("USD")}
+    var exchangeDirection by remember{mutableStateOf("USD_TO_SYP")}; var exchangeAmount by remember{mutableStateOf("")}
+    var withdrawAmount by remember{mutableStateOf("")}; var payout by remember{mutableStateOf("")}; var depositAmount by remember{mutableStateOf("")}
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=24.dp)) {
+        item { Text("المحفظة",color=White,fontSize=22.sp,fontWeight=FontWeight.Bold); Text("إدارة أرصدتك وعملياتك",color=Muted,fontSize=12.sp) }
+        items(account.wallets){w->Balance(if(w.symbol=="USD")"الدولار الأمريكي" else "الليرة السورية",if(w.symbol=="USD")usdText(w.balanceMinor) else liraText(w.balanceMinor),w.symbol,Modifier.fillMaxWidth())}
+        item { Notice("الاستلام · رقم العضوية",memberCode?:account.memberCode?:"جارٍ تحميل رقم العضوية…"); Text("شارك رقم العضوية ليستطيع الآخرون إرسال الأموال إليك.",color=Muted,fontSize=11.sp) }
+        item { Divider(color=Panel2); Text("إرسال إلى عضو",color=Gold,fontWeight=FontWeight.Bold); Field("رقم العضوية (10 أرقام)",code,{code=it},KeyboardType.Number); Button(onClick={onLookup(code)},enabled=!busy&&code.length==10,modifier=Modifier.fillMaxWidth()){Text("التحقق من المستلم")} }
+        item { Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=transferAsset=="USD",onClick={transferAsset="USD"},label={Text("USD")});FilterChip(selected=transferAsset=="SYP",onClick={transferAsset="SYP"},label={Text("ليرة")})};Field("مبلغ الإرسال",transferAmount,{transferAmount=it},KeyboardType.Decimal);Button(onClick={onTransfer(code,transferAsset,transferAmount)},enabled=!busy&&code.length==10&&transferAmount.toDoubleOrNull()?.let{it>0}==true,modifier=Modifier.fillMaxWidth()){Text("إرسال الآن")} }
+        item { Divider(color=Panel2); Text("تحويل بين الدولار والليرة",color=Gold,fontWeight=FontWeight.Bold);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=exchangeDirection=="USD_TO_SYP",onClick={exchangeDirection="USD_TO_SYP"},label={Text("دولار ← ليرة")});FilterChip(selected=exchangeDirection=="SYP_TO_USD",onClick={exchangeDirection="SYP_TO_USD"},label={Text("ليرة ← دولار")})};Field("المبلغ",exchangeAmount,{exchangeAmount=it},KeyboardType.Decimal);Button(onClick={onExchange(exchangeDirection,exchangeAmount)},enabled=!busy&&exchangeAmount.toDoubleOrNull()?.let{it>0}==true,modifier=Modifier.fillMaxWidth()){Text("تنفيذ التحويل")} }
+        item { Divider(color=Panel2); Text("إيداع دولار",color=Gold,fontWeight=FontWeight.Bold);Field("المبلغ بالدولار",depositAmount,{depositAmount=it},KeyboardType.Decimal);Button(onClick={onDeposit(depositAmount)},enabled=!busy&&depositAmount.toDoubleOrNull()?.let{it>0}==true,modifier=Modifier.fillMaxWidth()){Text("اختيار صورة إيصال وإرسال الطلب")} }
+        item { Divider(color=Panel2); Text("سحب ليرة",color=Gold,fontWeight=FontWeight.Bold);Field("المبلغ بالليرة",withdrawAmount,{withdrawAmount=it},KeyboardType.Number);Field("بيانات الاستلام",payout,{payout=it});Button(onClick={onWithdraw(withdrawAmount,payout)},enabled=!busy&&withdrawAmount.toLongOrNull()?.let{it>0}==true&&payout.length>=5,modifier=Modifier.fillMaxWidth()){Text("إرسال طلب السحب")} }
+        item { Divider(color=Panel2);Text("آخر الحركات",color=White,fontWeight=FontWeight.Bold) }
+        items(ledger?.entries?:emptyList()){e->Surface(color=Panel,shape=RoundedCornerShape(12.dp),modifier=Modifier.fillMaxWidth()){Row(Modifier.padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween){Column(Modifier.weight(1f)){Text(e.note?:e.type,color=White,fontSize=12.sp);Text(e.createdAt?:"",color=Muted,fontSize=10.sp)};Text(if(e.symbol=="USD")usdText(e.amountMinor) else liraText(e.amountMinor),color=White,fontWeight=FontWeight.Bold)}}}
+        if(loading)item{LinearProgressIndicator(Modifier.fillMaxWidth(),color=Gold)}
     }
 }
 
 @Composable
-private fun NativePriceChart(values: List<Float>) {
-    Canvas(Modifier.fillMaxWidth().height(170.dp).padding(top = 12.dp)) {
-        if (values.size < 2) return@Canvas
-        val min = values.minOrNull() ?: return@Canvas
-        val max = values.maxOrNull() ?: return@Canvas
-        val range = (max - min).takeIf { it > 0f } ?: 1f
-        val path = Path()
-        values.forEachIndexed { index, value ->
-            val x = size.width * index / (values.size - 1)
-            val y = size.height - ((value - min) / range * (size.height * .82f)) - size.height * .08f
-            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        drawPath(path, Green, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
-        drawLine(Panel2, Offset(0f, size.height * .5f), Offset(size.width, size.height * .5f), 1.dp.toPx())
-    }
-}
-
+private fun Balance(title:String,amount:String,symbol:String,modifier:Modifier=Modifier){Surface(modifier=modifier,color=Panel,shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(14.dp)){Text(title,color=Muted,fontSize=11.sp);Text(amount,color=White,fontSize=20.sp,fontWeight=FontWeight.Bold);Text(symbol,color=Gold,fontSize=10.sp)}}}
 @Composable
-private fun WalletOverview(account: AccountResponse, ledger: LedgerResponse?, loading: Boolean) {
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), contentPadding = PaddingValues(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            Text("المحفظة", color = White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text("أرصدتك وسجل الحركات", color = Muted, fontSize = 12.sp)
-        }
-        items(account.wallets) { wallet ->
-            BalanceCard(if (wallet.symbol == "USD") "الدولار الأمريكي" else "الليرة السورية", if (wallet.symbol == "USD") formatUsd(wallet.balanceMinor) else formatLira(wallet.balanceMinor), wallet.symbol, Modifier.fillMaxWidth())
-        }
-        item { Text("آخر الحركات", color = White, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
-        items(ledger?.entries ?: emptyList()) { entry ->
-            Surface(color = Panel, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(entry.note ?: entry.type, color = White, fontSize = 13.sp)
-                        Text(entry.createdAt ?: "", color = Muted, fontSize = 10.sp)
-                    }
-                    Text(if (entry.symbol == "USD") formatUsd(entry.amountMinor) else formatLira(entry.amountMinor), color = if (entry.type == "credit") Green else White, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-        if (ledger == null || ledger.entries.isEmpty()) item { Text(if (loading) "جارٍ تحميل السجل…" else "لا توجد حركات لعرضها", color = Muted, fontSize = 12.sp) }
-        item { NativeNotice("عمليات المحفظة", "سيتم تفعيل الإيداع والسحب والتحويل والإرسال والاستلام في المرحلة التالية بعد ربط كل عملية واختبار استجابتها من الخادم.") }
-    }
-}
-
+private fun PriceLine(values:List<Float>){Canvas(Modifier.fillMaxWidth().height(130.dp).padding(top=10.dp)){if(values.size<2)return@Canvas;val min=values.minOrNull()?:return@Canvas;val max=values.maxOrNull()?:return@Canvas;val range=(max-min).takeIf{it>0f}?:1f;val path=Path();values.forEachIndexed{i,v->val x=size.width*i/(values.size-1);val y=size.height-((v-min)/range*size.height*.82f)-size.height*.08f;if(i==0)path.moveTo(x,y)else path.lineTo(x,y)};drawPath(path,Green,style=androidx.compose.ui.graphics.drawscope.Stroke(width=3.dp.toPx(),cap=StrokeCap.Round));drawLine(Panel2,Offset(0f,size.height*.5f),Offset(size.width,size.height*.5f),1.dp.toPx())}}
 @Composable
-private fun ProfileOverview(account: AccountResponse, onLogout: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("حسابي", color = White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(account.user?.displayName ?: "مستخدم ليرتك", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text(account.user?.email ?: "", color = Muted, fontSize = 12.sp)
-                Text("رقم العضوية: " + (account.memberCode ?: "—"), color = Gold, fontSize = 13.sp)
-                Text(if (account.user?.role == "admin") "مدير النظام" else "عضو", color = Muted, fontSize = 11.sp)
-            }
-        }
-        OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = Red)) {
-            Icon(Icons.Default.Logout, null); Spacer(Modifier.width(8.dp)); Text("تسجيل الخروج")
-        }
-    }
-}
-
+private fun ProfileScreen(account:AccountResponse,onLogout:()->Unit){Column(Modifier.fillMaxSize().padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){Text("حسابي",color=White,fontSize=22.sp,fontWeight=FontWeight.Bold);Notice(account.user?.displayName?:"مستخدم ليرتك",account.user?.email?:"");Text("رقم العضوية: "+(account.memberCode?:"—"),color=Gold);OutlinedButton(onClick=onLogout,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.outlinedButtonColors(contentColor=Red)){Icon(Icons.Default.Logout,null);Spacer(Modifier.width(8.dp));Text("تسجيل الخروج")}}}
 @Composable
-private fun SupportOverview(open: (String) -> Unit) {
-    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("الدعم والمجتمع", color = White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Button(onClick = { open("https://t.me/Lirtak963") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Panel2)) {
-            Icon(Icons.Default.HeadsetMic, null); Spacer(Modifier.width(8.dp)); Text("التواصل مع الدعم الفني")
-        }
-        OutlinedButton(onClick = { open("https://t.me/lirt6k") }, modifier = Modifier.fillMaxWidth()) {
-            Text("قناة ليرتك الرسمية")
-        }
-        Text("روابط تيليجرام الرسمية", color = Muted, fontSize = 11.sp)
-    }
-}
-
+private fun SupportScreen(open:(String)->Unit){Column(Modifier.fillMaxSize().padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){Text("الدعم والمجتمع",color=White,fontSize=22.sp,fontWeight=FontWeight.Bold);Button(onClick={open("https://t.me/Lirtak963")},modifier=Modifier.fillMaxWidth()){Text("التواصل مع الدعم الفني")};OutlinedButton(onClick={open("https://t.me/lirt6k")},modifier=Modifier.fillMaxWidth()){Text("قناة ليرتك الرسمية")}}}
 @Composable
-private fun NativeNotice(title: String, body: String) {
-    Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, color = Gold, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text(body, color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
-        }
-    }
-}
-
-private fun formatUsd(minor: Long): String = "$" + DecimalFormat("#,##0.00").format(minor / 100.0)
-private fun formatLira(amount: Long): String = DecimalFormat("#,##0").format(amount)
-private fun formatRate(rate: Double): String = DecimalFormat("#,##0.00").format(rate)
+private fun Notice(title:String,body:String){Surface(color=Panel,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text(title,color=Gold,fontWeight=FontWeight.Bold);Text(body,color=Muted,fontSize=13.sp,lineHeight=19.sp)}}}
+private fun usdText(v:Long)="$"+DecimalFormat("#,##0.00").format(v/100.0)
+private fun liraText(v:Long)=DecimalFormat("#,##0").format(v)
+private fun rateText(v:Double)=DecimalFormat("#,##0.00").format(v)
