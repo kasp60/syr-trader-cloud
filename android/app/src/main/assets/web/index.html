@@ -1702,18 +1702,48 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     const target=$("terminalCrossMarginPreview");if(!target)return;
     const isLong=$("terminalSide")?.value==="buy",asset=isLong?"SYP":"USD";
     const amount=Number($("terminalQuantity")?.value||0),leverage=Number($("terminalLeverage")?.value||1);
-    const last=latestChartPoints[latestChartPoints.length-1],entry=Number(last?.priceMicro||0);
-    const wallet=Number(portfolioWallets.find(w=>w.symbol===asset)?.balanceMinor||0);
-    if(!(amount>0&&entry>0&&Number.isInteger(leverage)&&leverage>0)){target.textContent="الهامش المتقاطع: يعتمد سعر التصفية على رصيد المحفظة الكامل بعد إدخال الهامش وتوفر سعر السوق.";return;}
-    const marginMinor=Math.round(amount*(isLong?1:100));
-    const open=portfolioOpenTrades.filter(t=>t.marginAssetSymbol===asset);
-    const equity=wallet+open.reduce((sum,t)=>sum+Number(t.marginCents||0),0)+marginMinor;
-    const totalNotional=open.reduce((sum,t)=>sum+Number(t.marginCents||0)*Number(t.leverage||1),0)+marginMinor*leverage;
-    const ownNotional=marginMinor*leverage;
-    if(!(equity>0&&totalNotional>0)){target.textContent="رصيد المحفظة غير كافٍ لحساب سعر التصفية التقديري.";return;}
-    const allocated=equity*ownNotional/totalNotional,distance=entry*allocated/ownNotional;
-    const liq=isLong?Math.max(0.000001,(entry-distance)/1000000):(entry+distance)/1000000;
-    target.textContent="سعر التصفية التقديري (Cross): "+liq.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ليرة · يعتمد على كامل رصيد المحفظة.";
+    const last=latestChartPoints[latestChartPoints.length-1],entryNumber=Number(last?.priceMicro||0);
+    const walletNumber=Number(portfolioWallets.find(w=>w.symbol===asset)?.balanceMinor||0);
+    if(!(amount>0&&entryNumber>0&&Number.isInteger(leverage)&&leverage>0)){
+      target.textContent="الهامش المتقاطع: يعتمد سعر التصفية على كامل رصيد المحفظة المتاح وإجمالي الصفقات المفتوحة.";
+      return;
+    }
+    const marginNumber=Math.round(amount*(isLong?1:100));
+    if(!Number.isSafeInteger(marginNumber)||marginNumber<=0||marginNumber>walletNumber){
+      target.textContent="رصيد "+(isLong?"الليرة":"الدولار")+" المتاح لا يكفي للهامش المطلوب.";
+      return;
+    }
+    try{
+      const SCALE=1000000000000n,entry=BigInt(Math.round(entryNumber)),margin=BigInt(marginNumber);
+      const open=portfolioOpenTrades.filter(t=>t.marginAssetSymbol===asset);
+      const direction=isLong?"long":"short";
+      if(open.some(t=>t.direction!==direction)){
+        target.textContent="توجد مراكز غير متوافقة في محفظة الهامش؛ حدّث بيانات التداول.";
+        return;
+      }
+      const positions=open.map(t=>({entry:BigInt(t.entryPriceMicro),quantity:BigInt(t.quantityMicro)}));
+      const quantity=isLong?(margin*BigInt(leverage)*SCALE+entry/2n)/entry:margin*BigInt(leverage)*10000n;
+      if(quantity<=0n){target.textContent="تعذر حساب حجم الصفقة التقديري.";return;}
+      positions.push({entry,quantity});
+      const equity=BigInt(walletNumber)+open.reduce((sum,t)=>sum+BigInt(t.marginCents||0),0n)+margin;
+      let liquidation;
+      if(isLong){
+        const totalQuantity=positions.reduce((sum,p)=>sum+p.quantity,0n);
+        const weightedEntry=positions.reduce((sum,p)=>sum+p.entry*p.quantity,0n);
+        const remaining=weightedEntry-equity*SCALE;
+        liquidation=remaining>0n?remaining/totalQuantity:1n;
+      }else{
+        const base=positions.reduce((sum,p)=>sum+p.quantity*100n,0n);
+        const slope=positions.reduce((sum,p)=>sum+(p.quantity*100n*SCALE)/p.entry,0n);
+        const numerator=(base+equity*1000000n)*SCALE;
+        liquidation=(numerator+slope-1n)/slope;
+      }
+      if(liquidation<=0n||liquidation>BigInt(Number.MAX_SAFE_INTEGER)){
+        target.textContent="تعذر حساب سعر التصفية التقديري ضمن النطاق الآمن.";
+        return;
+      }
+      target.textContent="سعر التصفية التقديري (Cross): "+(Number(liquidation)/1000000).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ليرة · يشمل كامل رصيد المحفظة والصفقات المفتوحة.";
+    }catch(error){target.textContent="تعذر حساب سعر التصفية التقديري؛ تحقق من بيانات المحفظة.";}
   };
   const drawMarketChart = (points,trades=latestOpenTrades) => {
     latestChartPoints=Array.isArray(points)?points:[];
