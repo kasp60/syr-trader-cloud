@@ -318,6 +318,8 @@ class MainActivity : ComponentActivity() {
             "/native-assets/html5-qrcode.min.js" -> "html5-qrcode.min.js"
             "/native-assets/qrcode.min.js" -> "qrcode.min.js"
             "/native-assets/lightweight-charts.js" -> "lightweight-charts.js"
+            "/native-assets/fonts/NotoSansArabic.ttf" -> "fonts/NotoSansArabic.ttf.b64"
+            "/native-assets/fonts/Inter.ttf" -> "fonts/Inter.ttf.b64"
             else -> return null
         }
         val mimeType = when {
@@ -325,11 +327,16 @@ class MainActivity : ComponentActivity() {
             assetPath.endsWith(".js") -> "application/javascript"
             assetPath.endsWith(".svg") -> "image/svg+xml"
             assetPath.endsWith(".webmanifest") -> "application/manifest+json"
+            assetPath.startsWith("fonts/") -> "font/ttf"
             else -> "application/octet-stream"
         }
         return try {
             val cacheControl = if (assetPath.endsWith(".html")) "no-store" else "public, max-age=31536000"
-            WebResourceResponse(mimeType, "UTF-8", 200, "OK", mapOf("Cache-Control" to cacheControl), assets.open("web/$assetPath"))
+            val stream = if (assetPath.startsWith("fonts/")) {
+                val encoded = assets.open(assetPath).bufferedReader().use { it.readText() }
+                java.io.ByteArrayInputStream(Base64.decode(encoded, Base64.DEFAULT))
+            } else assets.open("web/$assetPath")
+            WebResourceResponse(mimeType, "UTF-8", 200, "OK", mapOf("Cache-Control" to cacheControl), stream)
         } catch (_: Exception) {
             null
         }
