@@ -12,6 +12,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Response as OkHttpResponse
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
+import okhttp3.ResponseBody
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
@@ -20,6 +21,7 @@ import retrofit2.http.POST
 import retrofit2.http.Multipart
 import retrofit2.http.Part
 import retrofit2.http.Query
+import retrofit2.http.Streaming
 import java.nio.ByteBuffer
 import java.security.KeyStore
 import java.util.concurrent.TimeUnit
@@ -133,6 +135,16 @@ interface LirtakApi {
     @POST("api/wallet/exchange") suspend fun exchange(@Body body: JsonObject): retrofit2.Response<WalletActionResponse>
     @POST("api/wallet/withdrawal") suspend fun withdrawal(@Body body: JsonObject): retrofit2.Response<WalletActionResponse>
     @Multipart @POST("api/wallet/deposit") suspend fun deposit(@Part("amount") amount: RequestBody, @Part proof: MultipartBody.Part): retrofit2.Response<WalletActionResponse>
+    @Multipart @POST("api/kyc/submit") suspend fun submitKyc(@Part front: MultipartBody.Part, @Part back: MultipartBody.Part): retrofit2.Response<KycActionResponse>
+    @GET("api/kyc/status") suspend fun kycStatus(): retrofit2.Response<KycStatusResponse>
+
+    @GET("api/admin/kyc-requests") suspend fun adminKycRequests(): retrofit2.Response<AdminKycRequestsResponse>
+    @GET("api/admin/kyc-image") @Streaming suspend fun adminKycImage(@Query("id") id: String, @Query("side") side: String): retrofit2.Response<ResponseBody>
+    @POST("api/admin/kyc-review") suspend fun reviewKyc(@Body body: JsonObject): retrofit2.Response<KycActionResponse>
+    @GET("api/admin/users") suspend fun adminUsers(): retrofit2.Response<AdminUsersResponse>
+    @POST("api/admin/user-status") suspend fun updateUserStatus(@Body body: JsonObject): retrofit2.Response<AdminActionResponse>
+    @GET("api/admin/finance-requests") suspend fun adminFinanceRequests(): retrofit2.Response<AdminFinanceRequestsResponse>
+    @GET("api/admin/deposit-proof") @Streaming suspend fun adminDepositProof(@Query("id") id: String): retrofit2.Response<ResponseBody>
 }
 
 data class EmptyBody(val empty: String = "")
@@ -158,3 +170,15 @@ data class MemberCodeResponse(val ok: Boolean = false, val memberCode: String? =
 data class MemberLookupResponse(val ok: Boolean = false, val displayName: String? = null, val memberCode: String? = null, val error: String? = null)
 data class LedgerResponse(val ok: Boolean = false, val entries: List<LedgerEntry> = emptyList())
 data class LedgerEntry(val id: String = "", val type: String = "", val entryType: String = "", val amountMinor: Long = 0L, val symbol: String = "", val note: String? = null, val createdAt: String? = null)
+
+data class KycActionResponse(val ok: Boolean = false, val error: String? = null, val message: String? = null, val status: String? = null, val imagesDeleted: Boolean = false)
+data class KycStatusResponse(val ok: Boolean = false, val request: KycRequestData? = null, val error: String? = null)
+data class KycRequestData(val status: String = "", val createdAt: String? = null, val reviewedAt: String? = null, val rejectionReason: String? = null)
+data class AdminKycRequestsResponse(val ok: Boolean = false, val requests: List<AdminKycRequest> = emptyList(), val error: String? = null)
+data class AdminKycRequest(val id: String = "", val createdAt: String? = null, val displayName: String? = null, val email: String? = null)
+data class AdminUsersResponse(val ok: Boolean = false, val users: List<AdminUser> = emptyList(), val error: String? = null)
+data class AdminUser(val id: String = "", val email: String = "", val displayName: String? = null, val role: String = "user", val status: String = "active", val createdAt: String? = null, val memberCode: String? = null)
+data class AdminActionResponse(val ok: Boolean = false, val error: String? = null, val userId: String? = null, val status: String? = null)
+data class AdminFinanceRequestsResponse(val ok: Boolean = false, val deposits: List<AdminDepositRequest> = emptyList(), val withdrawals: List<AdminWithdrawalRequest> = emptyList(), val error: String? = null)
+data class AdminDepositRequest(val id: String = "", val amount: Long = 0L, val assetSymbol: String = "USD", val status: String = "pending", val createdAt: String? = null, val displayName: String? = null, val email: String? = null, val memberCode: String? = null, val proofMime: String? = null)
+data class AdminWithdrawalRequest(val id: String = "", val amount: Long = 0L, val status: String = "pending", val payoutDetails: String? = null, val createdAt: String? = null, val displayName: String? = null, val email: String? = null, val memberCode: String? = null)
