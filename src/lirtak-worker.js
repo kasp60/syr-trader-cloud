@@ -9,6 +9,23 @@ export { MarketStream } from "./market-stream.js";
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    // Serve the Google Search Console verification token only at its exact URL.
+    if (url.pathname === "/googlec4482649f5337033.html") {
+      return new Response("google-site-verification: googlec4482649f5337033.html", {
+        status: 200,
+        headers: {
+          "content-type": "text/plain; charset=utf-8",
+          "cache-control": "public, max-age=3600",
+          "x-content-type-options": "nosniff"
+        }
+      });
+    }
+    // Make the site root explicitly resolve to the complete LIRTAK homepage.
+    if (url.pathname === "/" && env.ASSETS) {
+      const homepageUrl = new URL("/index.html", url);
+      const homepageRequest = new Request(homepageUrl.toString(), request);
+      return env.ASSETS.fetch(homepageRequest);
+    }
     if (url.pathname === "/api/lirtak/virtual-capital") {
       try { return await handleLirtakVirtualCapital(request, env, url); }
       catch (error) {
