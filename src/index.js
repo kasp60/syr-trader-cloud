@@ -587,14 +587,18 @@ const walletApi = async (request, env, url) => {
         COALESCE(SUM(pnl_cents),0) AS realizedPnlCents
         FROM paper_trades WHERE user_id=? AND status IN ('closed','liquidated')
         GROUP BY margin_asset_symbol`).bind(user.id).all(),
-      env.DB.prepare(`SELECT t.direction,t.quantity_micro AS quantityMicro,t.entry_price_micro AS entryPriceMicro,
-        t.margin_asset_symbol AS marginAssetSymbol,p.price_micro AS midPriceMicro
-        FROM paper_trades t JOIN market_prices p ON p.instrument_id=t.instrument_id
+      env.DB.prepare(`SELECT t.instrument_id AS instrumentId,t.direction,t.quantity_micro AS quantityMicro,
+        t.entry_price_micro AS entryPriceMicro,t.margin_asset_symbol AS marginAssetSymbol,
+        p.price_micro AS midPriceMicro
+        FROM paper_trades t LEFT JOIN market_prices p ON p.instrument_id=t.instrument_id
         WHERE t.user_id=? AND t.status='open'`).bind(user.id).all()
     ]);
     const pricedOpenTrades=(openTrades.results||[]).map(t=>({...t,currentPriceMicro:Number(marketQuote(t.midPriceMicro,t.direction==="long"?"bid":"ask"))}));
-    const unrealizedPnl=summarizeOpenTradePnl((openTradeRows.results||[]).map(t=>({...t,
-      currentPriceMicro:Number(marketQuote(t.midPriceMicro,t.direction==="long"?"bid":"ask"))
+    const unrealizedPnl=summarizeOpenTradePnl((openTradeRows.results||[]).map(t=>({
+      ...t,
+      currentPriceMicro:Number(t.midPriceMicro)>0
+        ? Number(marketQuote(t.midPriceMicro,t.direction==="long"?"bid":"ask"))
+        : 0
     })));
     return json({ok:true,market:market.results||[],cashCents:account?.cashCents??0,wallets:walletRows.results||[],
       positions:positions.results||[],orders:orders.results||[],limitOrders:limitOrders.results||[],openTrades:pricedOpenTrades,
