@@ -6,6 +6,10 @@ compatibility_date = "2026-11-20"
 directory = "./public"
 binding = "ASSETS"
 
+[[kv_namespaces]]
+binding = "KYC_STORE"
+id = "9644b5c1fb2743fcb251fa5464b64892"
+
 [observability]
 enabled = true
 

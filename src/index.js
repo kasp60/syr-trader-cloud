@@ -498,6 +498,94 @@ const walletApi = async (request, env, url) => {
   }
 
   await ensureFinanceSchema(env.DB);
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS kyc_requests (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','verified','rejected')),
+    front_key TEXT, back_key TEXT, front_mime TEXT, back_mime TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    reviewed_at TEXT, reviewed_by TEXT REFERENCES users(id), rejection_reason TEXT
+  )`).run();
+
+  if (url.pathname === "/api/kyc/status" && request.method === "GET") {
+    const row = await env.DB.prepare("SELECT status,created_at AS createdAt,reviewed_at AS reviewedAt,rejection_reason AS rejectionReason FROM kyc_requests WHERE user_id=? ORDER BY created_at DESC LIMIT 1").bind(user.id).first();
+    return json({ok:true,request:row||null});
+  }
+
+  if (url.pathname === "/api/kyc/submit" && request.method === "POST") {
+    if (!requireSameOrigin(request,url)) return json({ok:false,error:"طلب غير موثوق"},403);
+    if (!env.KYC_STORE) return json({ok:false,error:"مخزن صور التوثيق غير مربوط بعد"},503);
+    let form;
+    try { form = await request.formData(); } catch { return json({ok:false,error:"تعذر قراءة ملفات الهوية"},400); }
+    const front=form.get("front"), back=form.get("back");
+    const allowed=new Set(["image/jpeg","image/png","image/webp"]);
+    if (!(front instanceof File) || !(back instanceof File) || !allowed.has(front.type) || !allowed.has(back.type)) return json({ok:false,error:"ارفق صورة الوجه الأمامي والخلفي بصيغة JPG أو PNG أو WEBP"},400);
+    if (front.size<1 || back.size<1 || front.size>2*1024*1024 || back.size>2*1024*1024) return json({ok:false,error:"الحد الأقصى لكل صورة هو 2 ميغابايت"},413);
+    const pending=await env.DB.prepare("SELECT id,front_key AS frontKey,back_key AS backKey FROM kyc_requests WHERE user_id=? AND status='pending' LIMIT 1").bind(user.id).first();
+    if (pending) {
+      const [existingFront,existingBack]=await Promise.all([
+        pending.frontKey?env.KYC_STORE.get(pending.frontKey,"arrayBuffer"):null,
+        pending.backKey?env.KYC_STORE.get(pending.backKey,"arrayBuffer"):null
+      ]);
+      if (existingFront && existingBack) return json({ok:false,error:"لديك طلب توثيق قيد المراجعة بالفعل"},409);
+    }
+    const id=pending?.id||crypto.randomUUID(), frontKey="kyc/"+id+"/front", backKey="kyc/"+id+"/back";
+    try {
+      await env.KYC_STORE.put(frontKey,await front.arrayBuffer(),{expirationTtl:2592000,metadata:{mime:front.type}});
+      await env.KYC_STORE.put(backKey,await back.arrayBuffer(),{expirationTtl:2592000,metadata:{mime:back.type}});
+      if (pending) await env.DB.prepare("UPDATE kyc_requests SET front_key=?,back_key=?,front_mime=?,back_mime=?,created_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND status='pending'").bind(frontKey,backKey,front.type,back.type,id).run();
+      else await env.DB.prepare("INSERT INTO kyc_requests(id,user_id,status,front_key,back_key,front_mime,back_mime) VALUES(?,?,'pending',?,?,?,?)").bind(id,user.id,frontKey,backKey,front.type,back.type).run();
+      return json({ok:true,message:"تم إرسال صور الهوية للمراجعة"});
+    } catch (error) {
+      try { await env.KYC_STORE.delete(frontKey); } catch {}
+      try { await env.KYC_STORE.delete(backKey); } catch {}
+      console.error("LIRTAK_KYC_SUBMIT_ERROR",error instanceof Error?error.message:String(error));
+      return json({ok:false,error:"تعذر حفظ طلب التوثيق بأمان، حاول مجدداً"},503);
+    }
+  }
+
+  if (url.pathname === "/api/admin/kyc-requests" && request.method === "GET") {
+    if (user.role!=="admin") return json({ok:false,error:"غير مصرح"},403);
+    const rows=await env.DB.prepare("SELECT k.id,k.created_at AS createdAt,u.display_name AS displayName,u.email FROM kyc_requests k JOIN users u ON u.id=k.user_id WHERE k.status='pending' ORDER BY k.created_at ASC LIMIT 100").all();
+    return json({ok:true,requests:rows.results||[]});
+  }
+
+  if (url.pathname === "/api/admin/kyc-image" && request.method === "GET") {
+    if (user.role!=="admin") return json({ok:false,error:"غير مصرح"},403);
+    if (!env.KYC_STORE) return json({ok:false,error:"مخزن صور التوثيق غير متاح"},503);
+    const id=String(url.searchParams.get("id")||""), side=String(url.searchParams.get("side")||"");
+    if (!/^[0-9a-f-]{36}$/i.test(id) || !["front","back"].includes(side)) return json({ok:false,error:"طلب صورة غير صالح"},400);
+    const row=await env.DB.prepare("SELECT front_key,back_key,front_mime,back_mime,status FROM kyc_requests WHERE id=? LIMIT 1").bind(id).first();
+    if (!row || row.status!=="pending") return json({ok:false,error:"الصورة غير متاحة"},404);
+    const key=side==="front"?row.front_key:row.back_key, mime=side==="front"?row.front_mime:row.back_mime;
+    if (!key) return json({ok:false,error:"تم حذف الصورة"},404);
+    const bytes=await env.KYC_STORE.get(key,"arrayBuffer");
+    if (!bytes) return json({ok:false,error:"انتهت صلاحية الصورة أو لم تعد متاحة"},404);
+    return new Response(bytes,{status:200,headers:{"content-type":mime||"application/octet-stream","cache-control":"no-store, private, max-age=0","x-content-type-options":"nosniff","content-disposition":"inline","cross-origin-resource-policy":"same-origin"}});
+  }
+
+  if (url.pathname === "/api/admin/kyc-review" && request.method === "POST") {
+    if (user.role!=="admin") return json({ok:false,error:"غير مصرح"},403);
+    if (!requireSameOrigin(request,url)) return json({ok:false,error:"طلب غير موثوق"},403);
+    if (!env.KYC_STORE) return json({ok:false,error:"مخزن صور التوثيق غير متاح"},503);
+    let body; try { body=await readJson(request); } catch { return json({ok:false,error:"بيانات الطلب غير صحيحة"},400); }
+    const id=String(body.requestId||""), decision=String(body.decision||""), reason=String(body.reason||"").trim().slice(0,240);
+    if (!/^[0-9a-f-]{36}$/i.test(id) || !["verified","rejected"].includes(decision)) return json({ok:false,error:"بيانات المراجعة غير صحيحة"},400);
+    const row=await env.DB.prepare("SELECT front_key,back_key,status FROM kyc_requests WHERE id=? LIMIT 1").bind(id).first();
+    if (!row || row.status!=="pending") return json({ok:false,error:"طلب التوثيق غير موجود أو تمت مراجعته"},404);
+    try {
+      if (row.front_key) await env.KYC_STORE.delete(row.front_key);
+      if (row.back_key) await env.KYC_STORE.delete(row.back_key);
+    } catch (error) {
+      console.error("LIRTAK_KYC_DELETE_ERROR",error instanceof Error?error.message:String(error));
+      return json({ok:false,error:"تعذر حذف صور الهوية؛ بقي الطلب قيد المراجعة ولم يُعتمد القرار"},503);
+    }
+    const now=new Date().toISOString();
+    const updated=await env.DB.prepare("UPDATE kyc_requests SET status=?,reviewed_at=?,reviewed_by=?,rejection_reason=?,front_key=NULL,back_key=NULL,front_mime=NULL,back_mime=NULL WHERE id=? AND status='pending'").bind(decision,now,user.id,decision==="rejected"?reason:null,id).run();
+    if (Number(updated.meta?.changes||0)!==1) return json({ok:false,error:"حُذفت الصور لكن تعذر تثبيت قرار المراجعة؛ يرجى تحديث قائمة الطلبات"},409);
+    return json({ok:true,status:decision,imagesDeleted:true});
+  }
+
   if (url.pathname.startsWith("/api/market/") || url.pathname.startsWith("/api/paper/") ||
       url.pathname.startsWith("/api/admin/market-")) {
     await ensureSypMarket(env.DB);
@@ -1643,7 +1731,7 @@ export default {
       }
     }
 
-    if (url.pathname.startsWith("/api/wallet/") || url.pathname.startsWith("/api/admin/") || url.pathname.startsWith("/api/market/") || url.pathname.startsWith("/api/paper/")) {
+    if (url.pathname.startsWith("/api/wallet/") || url.pathname.startsWith("/api/admin/") || url.pathname.startsWith("/api/kyc/") || url.pathname.startsWith("/api/market/") || url.pathname.startsWith("/api/paper/")) {
       try { return await walletApi(request, env, url); }
       catch (error) {
         console.error("SYR_TRADER_WALLET_ERROR", {
