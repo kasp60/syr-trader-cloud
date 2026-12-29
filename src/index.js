@@ -948,7 +948,7 @@ const walletApi = async (request, env, url) => {
     const [price,reserveState,wallet,boundsResult]=await Promise.all([
       env.DB.prepare("SELECT price_micro AS priceMicro FROM market_prices WHERE instrument_id=?").bind(trade.instrument_id).first(),
       env.DB.prepare("SELECT reserved_minor AS reservedMinor FROM platform_reserve_balances WHERE asset_symbol=?").bind(trade.marginAssetSymbol).first(),
-      env.DB.prepare("SELECT w.id FROM wallets w JOIN assets a ON a.id=w.asset_id WHERE w.user_id=? AND a.symbol=?").bind(user.id,trade.marginAssetSymbol).first(),
+      env.DB.prepare("SELECT w.id,w.balance_minor AS balanceMinor FROM wallets w JOIN assets a ON a.id=w.asset_id WHERE w.user_id=? AND a.symbol=?").bind(user.id,trade.marginAssetSymbol).first(),
       getReserveReferenceBounds(env.DB).then(value=>({value})).catch(error=>({error}))
     ]);
     if(!price)return json({ok:false,error:"السعر الحالي غير متاح"},409);
@@ -963,24 +963,27 @@ const walletApi = async (request, env, url) => {
     const release=lock<maxRelease?lock:maxRelease;
     const exitPrice=marketQuote(price.priceMicro,trade.direction==="long"?"bid":"ask"),delta=exitPrice-BigInt(trade.entryPriceMicro);
     const rawPnl=trade.direction==="long"?delta*BigInt(trade.quantityMicro)/1000000000000n:BigInt(trade.quantityMicro)*(-delta)*100n/(BigInt(trade.entryPriceMicro)*1000000n);
-    const margin=BigInt(trade.marginCents),pnl=rawPnl < -margin ? -margin : rawPnl;
-    const safePnl=pnl>9007199254740991n-margin?9007199254740991n-margin:pnl;
-    const pnlCents=Number(safePnl),releaseCents=Number(margin+safePnl),now=new Date().toISOString();
+    const margin=BigInt(trade.marginCents),walletBalance=BigInt(wallet?.balanceMinor||0);
+    if(walletBalance<0n||walletBalance+margin>9007199254740991n)return json({ok:false,error:"رصيد الهامش المتقاطع خارج النطاق الآمن"},409);
+    const maxLoss=margin+walletBalance,maxProfit=9007199254740991n-margin;
+    const pnl=rawPnl < -maxLoss ? -maxLoss : rawPnl > maxProfit ? maxProfit : rawPnl;
+    const pnlCents=Number(pnl),releaseCents=Number(margin+pnl),now=new Date().toISOString();
     if(!wallet)return json({ok:false,error:"محفظة الصفقة غير موجودة"},409);
     const reservePnl=BigInt(pnlCents),payout=reservePnl>0n?reservePnl:0n,gain=reservePnl<0n?-reservePnl:0n;
     const results=await env.DB.batch([
-      env.DB.prepare("UPDATE wallets SET balance_minor=balance_minor+?,updated_at=? WHERE id=? AND balance_minor<=9007199254740991-? AND EXISTS(SELECT 1 FROM paper_trades WHERE id=? AND user_id=? AND status='open')").bind(releaseCents,now,wallet.id,releaseCents,tradeId,user.id),
+      env.DB.prepare("UPDATE wallets SET balance_minor=balance_minor+?,updated_at=? WHERE id=? AND balance_minor+?>=0 AND balance_minor<=9007199254740991-? AND EXISTS(SELECT 1 FROM paper_trades WHERE id=? AND user_id=? AND status='open')").bind(releaseCents,now,wallet.id,releaseCents,releaseCents,tradeId,user.id),
       env.DB.prepare("UPDATE platform_reserve_balances SET balance_minor=CASE WHEN ?>0 THEN balance_minor+MAX(0,?-deficit_minor) WHEN balance_minor>=? THEN balance_minor-? ELSE 0 END,deficit_minor=CASE WHEN ?>0 THEN MAX(0,deficit_minor-?) ELSE deficit_minor+MAX(0,?-balance_minor) END,reserved_minor=MIN(CASE WHEN ?>0 THEN balance_minor+MAX(0,?-deficit_minor) WHEN balance_minor>=? THEN balance_minor-? ELSE 0 END,MAX(0,reserved_minor-MIN(reserved_minor,?))),required_minor=MAX(0,required_minor-?),updated_at=? WHERE asset_symbol=? AND changes()=1 AND EXISTS(SELECT 1 FROM paper_trades WHERE id=? AND user_id=? AND status='open')")
         .bind(Number(gain),Number(gain),Number(payout),Number(payout),Number(gain),Number(gain),Number(payout),Number(gain),Number(gain),Number(payout),Number(payout),Number(release),Number(release),now,trade.marginAssetSymbol,tradeId,user.id),
       env.DB.prepare("UPDATE paper_trades SET status='closed',closed_at=?,exit_price_micro=?,pnl_cents=? WHERE id=? AND user_id=? AND status='open' AND changes()=1").bind(now,Number(exitPrice),pnlCents,tradeId,user.id),
       env.DB.prepare("INSERT INTO platform_reserve_ledger(id,asset_symbol,event_type,amount_minor,reference_id,note,created_at) SELECT ?,?,?,?,?,?,? WHERE changes()=1")
         .bind(crypto.randomUUID(),trade.marginAssetSymbol,pnlCents>0?"trade_payout":"trade_gain",Number(gain-payout),tradeId,pnlCents>0?"دفع ربح الصفقة":"تسجيل نتيجة الصفقة لصالح الاحتياطي",now),
-      env.DB.prepare("INSERT INTO ledger_entries(id,wallet_id,entry_type,amount_minor,idempotency_key,created_by,note) SELECT ?,?,'credit',?,?,?,? WHERE EXISTS(SELECT 1 FROM paper_trades WHERE id=? AND user_id=? AND status='closed') AND ?>0")
-        .bind(crypto.randomUUID(),wallet.id,releaseCents,"paper-trade:"+tradeId+":settlement",user.id,"تسوية صفقة مغلقة",tradeId,user.id,releaseCents)
+      env.DB.prepare("INSERT INTO ledger_entries(id,wallet_id,entry_type,amount_minor,idempotency_key,created_by,note) SELECT ?,?,CASE WHEN ?>0 THEN 'credit' ELSE 'debit' END,ABS(?),?,?,? WHERE EXISTS(SELECT 1 FROM paper_trades WHERE id=? AND user_id=? AND status='closed') AND ?<>0")
+        .bind(crypto.randomUUID(),wallet.id,releaseCents,releaseCents,"paper-trade:"+tradeId+":settlement",user.id,"تسوية صفقة مغلقة ضمن الهامش المتقاطع",tradeId,user.id,releaseCents)
     ]);
     if(!results?.[2]?.meta?.changes)return json({ok:false,error:"تعذر إغلاق الصفقة؛ حدّث الصفحة وحاول مجدداً"},409);
     try { await syncPlatformReserve(env.DB,bounds); } catch (error) { console.error("SYR_TRADER_RESERVE_POST_CLOSE_SYNC",String(error)); }
-    return json({ok:true,tradeId,pnlCents,releaseCents,marginAssetSymbol:trade.marginAssetSymbol,exitPriceMicro:Number(exitPrice),reserveLockedReleased:Number(release)});
+    await repriceCrossMarginTrades(env.DB,user.id,trade.marginAssetSymbol);
+    return json({ok:true,tradeId,pnlCents,releaseCents,marginAssetSymbol:trade.marginAssetSymbol,exitPriceMicro:Number(exitPrice),reserveLockedReleased:Number(release),crossMargin:true});
   }
 
   if (url.pathname === "/api/paper/order" && request.method === "POST") {
