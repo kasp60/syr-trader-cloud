@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0a111b">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/favicon.png" type="image/png" sizes="any">
@@ -53,7 +53,7 @@
   </script>
   <style>
     :root{color-scheme:dark;--bg:#101d33;--panel:#29496b;--line:#547da5;--text:#ffffff;--muted:#d5e6f7;--accent:#27f0bd;--danger:#ff747f}
-    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#245b83 0,transparent 42%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+    *{box-sizing:border-box}html{min-height:100%;}body{margin:0;min-height:100vh;min-height:100dvh;background:radial-gradient(circle at 80% 0,#245b83 0,transparent 42%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
     header{display:flex;align-items:center;justify-content:space-between;padding:18px max(5vw,18px);border-bottom:1px solid var(--line)}
     .brand{font-weight:800;letter-spacing:.08em}.brand span{color:var(--accent)}.brand-powered{display:block;margin-top:3px;font-size:10px;font-weight:600;letter-spacing:.12em;color:#aebed2;text-align:right}.brand-powered strong{color:#35e3c1;font-weight:800}.status{font-size:12px;color:var(--muted);border:1px solid var(--line);padding:7px 11px;border-radius:30px}.header-statuses{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}.stream-status{border-color:rgba(40,217,176,.2)}.stream-status.is-reconnecting{color:#f6c85f;border-color:rgba(246,200,95,.35)}.stream-status.is-reconnecting:before{background:#f6c85f;box-shadow:0 0 9px rgba(246,200,95,.7)}.stream-status.is-offline{color:#ff8585;border-color:rgba(255,133,133,.35)}.stream-status.is-offline:before{background:#ff8585;box-shadow:0 0 9px rgba(255,133,133,.7)}
     main{max-width:1080px;margin:42px auto;padding:0 20px}.eyebrow{color:var(--accent);font-size:13px;font-weight:700}
@@ -236,12 +236,13 @@
     }
     /* Account overview navigation: remove excess top gap and keep it above the wallet card. */
     #accountPanel>h2{margin:0 0 8px!important;padding:0!important;}
-    .app-nav{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;z-index:9999!important;width:100%!important;display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;align-items:center!important;gap:0!important;margin:0!important;padding:7px 5px calc(7px + env(safe-area-inset-bottom,0px))!important;min-height:66px!important;background:#0B0E11!important;border:0!important;border-top:1px solid #2B3139!important;border-radius:0!important;box-shadow:0 -8px 24px rgba(0,0,0,.22)!important;backdrop-filter:none!important}
+    .app-nav{position:fixed!important;left:0!important;right:0!important;bottom:max(env(safe-area-inset-bottom,0px),var(--lirtak-navigation-inset,0px))!important;top:auto!important;z-index:9999!important;width:100%!important;display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;align-items:center!important;gap:0!important;margin:0!important;padding:7px 5px!important;min-height:66px!important;background:#0B0E11!important;border:0!important;border-top:1px solid #2B3139!important;border-radius:0!important;box-shadow:0 -8px 24px rgba(0,0,0,.22)!important;backdrop-filter:none!important}
     .app-nav button{width:100%!important;min-width:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:4px!important;padding:5px 2px!important;color:#848E9C!important;font-size:11px!important;font-weight:500!important}
     .app-nav button svg{width:21px!important;height:21px!important}
     .app-nav button[aria-current=page]{color:#F0B90B!important}
+    .cross-margin-close-note{margin:9px 2px 0!important;font-size:11px;line-height:1.7;color:#aebed2;text-align:center}
     .app-nav[hidden],.app-nav.hidden{display:none!important}
-    body{padding-bottom:calc(75px + env(safe-area-inset-bottom,0px))!important}
+    body{padding-bottom:calc(75px + max(env(safe-area-inset-bottom,0px),var(--lirtak-navigation-inset,0px)))!important}
     main{padding-bottom:75px!important}
 
     #accountPanel .account-hero{position:relative!important;margin:0 0 18px!important;}
@@ -452,12 +453,12 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
 
   
     /* LIRTAK wallet quick actions and full-screen receive/send flows */
-    .app-nav{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;width:100%!important;z-index:9999!important;display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:0!important;margin:0!important;padding:7px 5px calc(7px + env(safe-area-inset-bottom,0px))!important;background:#0b0e11!important;border:0!important;border-top:1px solid #2b3139!important;border-radius:0!important;box-shadow:0 -8px 24px rgba(0,0,0,.22);overflow:visible!important}
+    .app-nav{position:fixed!important;left:0!important;right:0!important;bottom:max(env(safe-area-inset-bottom,0px),var(--lirtak-navigation-inset,0px))!important;top:auto!important;width:100%!important;z-index:9999!important;display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:0!important;margin:0!important;padding:7px 5px!important;background:#0b0e11!important;border:0!important;border-top:1px solid #2b3139!important;border-radius:0!important;box-shadow:0 -8px 24px rgba(0,0,0,.22);overflow:visible!important}
     .app-nav button{min-width:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:4px!important;padding:5px 2px!important;background:transparent!important;color:#848e9c!important;font-size:11px!important;line-height:1.2!important;border-radius:0!important;white-space:nowrap!important}
     .app-nav button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
     .app-nav button[aria-current=page]{background:transparent!important;color:#f0b90b!important;box-shadow:none!important;font-weight:800}
-    body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
-    main{padding-bottom:calc(78px + env(safe-area-inset-bottom,0px))}
+    body{padding-bottom:calc(76px + max(env(safe-area-inset-bottom,0px),var(--lirtak-navigation-inset,0px)))}
+    main{padding-bottom:calc(78px + max(env(safe-area-inset-bottom,0px),var(--lirtak-navigation-inset,0px)))}
     .wallet-quick-actions{display:grid!important;grid-template-columns:1fr 1fr 1.2fr;gap:9px!important}
     .wallet-quick-actions button{min-width:0!important;display:flex;align-items:center;justify-content:center;gap:8px}
     .quick-wallet-action{min-height:48px;border:1px solid rgba(255,255,255,.1)!important;background:rgba(255,255,255,.045)!important;font-weight:800}
@@ -1627,7 +1628,8 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
           addDetail("الربح / الخسارة التقديرية",(pnl>0?"+":"")+pnl.toLocaleString("en-US",{maximumFractionDigits:2})+" "+asset,pnl>=0?"profit-value":"loss-value","pnl");
           const close=document.createElement("button");close.type="button";close.className="close-contract-button";close.textContent="إغلاق الصفقة";
           close.addEventListener("click",async()=>{close.disabled=true;try{const result=await api("/api/paper/trade-close",{method:"POST",body:JSON.stringify({tradeId:t.id})});message($("terminalMessage"),"تم إغلاق الصفقة. الربح/الخسارة: "+(Number(result.pnlCents)/100).toLocaleString("en-US",{maximumFractionDigits:2})+" دولار","success");latestOpenTrades=latestOpenTrades.filter(trade=>String(trade.id)!==String(t.id));renderOpenTradeCards(latestOpenTrades);loadPaperMarket().catch(()=>{});}catch(e){message($("terminalMessage"),e.message,"error");close.disabled=false;}});
-          row.append(heading,details,close);openTrades.appendChild(row);
+          const closeNote=document.createElement("p");closeNote.className="limit-order-hint cross-margin-close-note";closeNote.textContent="يُحتسب سعر التصفية بالهامش المتقاطع وفق رصيد المحفظة المتاح وإجمالي المراكز المفتوحة، وليس وفق الرافعة وحدها.";
+          row.append(heading,details,close,closeNote);openTrades.appendChild(row);
   
     });
     refreshOpenTradeCards(trades||[]);
@@ -2345,7 +2347,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     if(!Number.isFinite(amount)||amount<=0){$("exchangePreview").textContent="أدخل المبلغ لمعاينة الناتج.";return;}
     if(!(currentWalletRate>0)){$("exchangePreview").textContent="بانتظار تحديد سعر الصرف من الإدارة.";return;}
     const result=direction==="USD_TO_SYP"?amount*currentWalletRate:amount/currentWalletRate;
-    $("exchangePreview").textContent="الناتج التقريبي: "+result.toLocaleString("en-US",{minimumFractionDigits:direction==="USD_TO_SYP"?0:2,maximumFractionDigits:2})+(direction==="USD_TO_SYP"?" ليرة":" دولار")+" · السعر: 1 دولار = "+currentWalletRate.toLocaleString("en-US")+" دولار";
+    $("exchangePreview").textContent="الناتج التقريبي: "+result.toLocaleString("en-US",{minimumFractionDigits:direction==="USD_TO_SYP"?0:2,maximumFractionDigits:2})+(direction==="USD_TO_SYP"?" ليرة":" دولار")+" · السعر: 1 دولار = "+currentWalletRate.toLocaleString("en-US")+(direction==="USD_TO_SYP"?" ليرة":" دولار");
   };
   $("exchangeAmount").addEventListener("input",updateExchangePreview);
   $("exchangeDirection").addEventListener("change",()=>{
@@ -2358,7 +2360,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     message($("walletExchangeMessage"),"جارٍ تنفيذ التحويل...");
     try{
       const result=await api("/api/wallet/exchange",{method:"POST",body:JSON.stringify({direction:$("exchangeDirection").value,amount:Number($("exchangeAmount").value)})});
-      const received=result.targetSymbol==="USD"?(Number(result.targetMinor)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار":Number(result.targetMinor).toLocaleString("en-US")+" دولار";
+      const received=result.targetSymbol==="USD"?(Number(result.targetMinor)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار":Number(result.targetMinor).toLocaleString("en-US")+" ليرة";
       $("exchangeAmount").value="";
       const refreshed=await api("/api/auth/me",{headers:{}});showAccount(refreshed);
       message($("walletExchangeMessage"),"تم التحويل بنجاح. أُضيف إلى رصيدك: "+received,"success");
