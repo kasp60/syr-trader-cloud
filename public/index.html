@@ -552,6 +552,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       <section class="panel hidden" id="accountPanel">
 
         <section id="page-dashboard" class="app-page active">
+<div class="hidden" aria-hidden="true"><span id="totalPortfolioValue"></span><span id="dailyPortfolioChange"></span><span id="sypBalance"></span><span id="usdBalance"></span><span id="exchangeRateView"></span></div>
 <section class="portfolio-shell" data-portfolio-shell="dashboard">
 <div class="portfolio-topline"><div><span class="portfolio-kicker">المحفظة · LIRTAK</span><h2>إجمالي القيمة التقديرية</h2></div><div class="portfolio-currency-switch" role="group" aria-label="عملة عرض الرصيد"><button type="button" data-portfolio-currency="USD">USD</button><button type="button" data-portfolio-currency="SYP">SYP</button></div></div>
 <div class="portfolio-total" data-portfolio-value>—</div>
@@ -876,37 +877,114 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
   };
   let dailyPnlRequestInFlight = false;
   let dailyPortfolioSnapshot = null;
-  const loadDailyPortfolioChange = async (totalSyp, exchangeRate) => {
+  let portfolioCurrency = "SYP";
+  let portfolioWallets = [];
+  let portfolioOpenTrades = [];
+  let portfolioDailyPnlUsd = 0;
+  let portfolioSamples = [];
+  const portfolioFmt=(value,currency)=>Number(value||0).toLocaleString("en-US",{minimumFractionDigits:currency==="USD"?2:0,maximumFractionDigits:currency==="USD"?2:0});
+  const portfolioTradePnl=trade=>{
+    const entry=Number(trade.entryPriceMicro||0)/1000000,current=Number(trade.currentPriceMicro||0)/1000000,quantity=Number(trade.quantityMicro||0)/1000000;
+    if(!(entry>0&&current>0&&quantity>0))return 0;
+    return (trade.direction==="long"?current-entry:entry-current)*quantity;
+  };
+  const renderPortfolioUI=()=>{
+    const rate=Number(currentWalletRate||0);
+    const syp=Number(portfolioWallets.find(w=>w.symbol==="SYP")?.balanceMinor||0);
+    const usd=Number(portfolioWallets.find(w=>w.symbol==="USD")?.balanceMinor||0)/100;
+    const openMargin=portfolioOpenTrades.reduce((sum,t)=>sum+Number(t.marginCents||0)/100,0);
+    const openPnl=portfolioOpenTrades.reduce((sum,t)=>sum+portfolioTradePnl(t),0);
+    const totalUsd=usd+(rate>0?syp/rate:0)+openMargin+openPnl;
+    const totalSyp=rate>0?totalUsd*rate:0;
+    const total=portfolioCurrency==="USD"?totalUsd:totalSyp;
+    const daily=portfolioCurrency==="USD"?portfolioDailyPnlUsd:portfolioDailyPnlUsd*rate;
+    const percentBase=totalUsd-portfolioDailyPnlUsd;
+    const percent=percentBase>0?portfolioDailyPnlUsd/percentBase*100:0;
+    const pnlText=(daily>0?"+":daily<0?"−":"")+portfolioFmt(Math.abs(daily),portfolioCurrency)+" "+portfolioCurrency;
+    const percentText=(percent>0?"+":percent<0?"−":"")+Math.abs(percent).toFixed(2)+"%";
+    document.querySelectorAll("[data-portfolio-shell]").forEach(shell=>{
+      const value=shell.querySelector("[data-portfolio-value]");
+      if(value)value.textContent=portfolioFmt(total,portfolioCurrency)+" "+portfolioCurrency;
+      const pnl=shell.querySelector("[data-portfolio-pnl]");if(pnl)pnl.textContent=pnlText;
+      const row=shell.querySelector(".portfolio-pnl-row");
+      if(row){row.classList.toggle("is-positive",daily>0);row.classList.toggle("is-negative",daily<0);}
+      const pct=shell.querySelector("[data-portfolio-percent]");if(pct)pct.textContent=percentText;
+      shell.querySelectorAll("[data-portfolio-currency]").forEach(btn=>btn.classList.toggle("active",btn.dataset.portfolioCurrency===portfolioCurrency));
+      const spark=shell.querySelector("[data-portfolio-sparkline]");
+      if(spark&&portfolioSamples.length>1){
+        const values=portfolioSamples.slice(-12),min=Math.min(...values),max=Math.max(...values),range=max-min||1;
+        const points=values.map((v,i)=>(2+i*116/Math.max(1,values.length-1))+","+(32-(v-min)/range*26)).join(" L");
+        spark.setAttribute("d","M"+points);
+      }
+      const weights=[Math.max(0,syp),Math.max(0,usd*Math.max(rate,1)),Math.max(0,(openMargin+openPnl)*Math.max(rate,1))];
+      const sum=weights.reduce((a,b)=>a+b,0)||1;
+      const bar=shell.querySelector("[data-allocation-bar]");
+      if(bar)["allocation-syp","allocation-usd","allocation-positions"].forEach((cls,i)=>{const el=bar.querySelector("."+cls);if(el)el.style.width=(weights[i]/sum*100)+"%";});
+      const legend=shell.querySelector("[data-allocation-legend]");
+      if(legend){
+        legend.replaceChildren();
+        [["الليرة",weights[0],"#d6ad58"],["الدولار",weights[1],"#4c9ce8"],["الصفقات المفتوحة",weights[2],"#8a79d8"]].forEach(item=>{
+          const label=document.createElement("span"),dot=document.createElement("i");dot.style.background=item[2];label.append(dot,document.createTextNode(item[0]+" · "+Math.round(item[1]/sum*100)+"%"));legend.append(label);
+        });
+      }
+      const list=shell.querySelector("[data-portfolio-assets]");
+      if(list){
+        list.replaceChildren();
+        const addAsset=(icon,title,subtitle,value,pnlValue,showTrade)=>{
+          const row=document.createElement("div");row.className="portfolio-asset";
+          const badge=document.createElement("span");badge.className="portfolio-asset-icon";badge.textContent=icon;
+          const main=document.createElement("div");main.className="portfolio-asset-main";
+          const name=document.createElement("strong");name.textContent=title;
+          const sub=document.createElement("small");sub.textContent=subtitle;main.append(name,sub);
+          if(pnlValue!==null){const p=document.createElement("small");p.className="portfolio-asset-pnl "+(pnlValue>=0?"profit-value":"loss-value");p.textContent=(pnlValue>0?"+":"")+portfolioFmt(pnlValue,portfolioCurrency)+" "+portfolioCurrency+" · غير محقق";main.append(p);}
+          const amount=document.createElement("div");amount.className="portfolio-asset-value";amount.textContent=portfolioFmt(value,portfolioCurrency)+" "+portfolioCurrency;
+          row.append(badge,main,amount);
+          if(showTrade){const action=document.createElement("button");action.type="button";action.className="portfolio-asset-action";action.textContent="تداول";action.addEventListener("click",()=>document.querySelector('[data-app-page="trading"]')?.click());row.append(action);}
+          list.append(row);
+        };
+        addAsset("ل","الليرة","الرصيد المتاح",portfolioCurrency==="USD"?(rate>0?syp/rate:0):syp,null,false);
+        addAsset("$","الدولار","الرصيد المتاح",portfolioCurrency==="USD"?usd:usd*rate,null,false);
+        if(!portfolioOpenTrades.length){const empty=document.createElement("div");empty.className="portfolio-empty";empty.textContent="لا توجد صفقات مفتوحة حالياً.";list.append(empty);}
+        portfolioOpenTrades.forEach(t=>{
+          const pnl=portfolioTradePnl(t),margin=Number(t.marginCents||0)/100;
+          const title=(t.symbol||String(t.instrumentId||"مركز مفتوح").toUpperCase())+" · "+(t.direction==="long"?"شراء":"بيع");
+          const convertedPnl=portfolioCurrency==="USD"?pnl:pnl*rate;
+          const value=portfolioCurrency==="USD"?margin+pnl:(margin+pnl)*rate;
+          addAsset("↗",title,"الهامش المحجوز",value,convertedPnl,true);
+        });
+      }
+    });
+    const legacyTotal=document.getElementById("totalPortfolioValue");if(legacyTotal)legacyTotal.textContent=portfolioFmt(totalSyp,"SYP")+" ليرة";
+  };
+  document.addEventListener("click",event=>{
+    const currencyButton=event.target.closest("[data-portfolio-currency]");
+    if(currencyButton){portfolioCurrency=currencyButton.dataset.portfolioCurrency;renderPortfolioUI();return;}
+    const action=event.target.closest("[data-portfolio-action]")?.dataset.portfolioAction;
+    if(!action)return;
+    if(action==="deposit"){document.querySelector('[data-app-page="wallet"]')?.click();$("depositForm")?.scrollIntoView({behavior:"smooth",block:"center"});$("depositAmount")?.focus();}
+    if(action==="send"){document.querySelector('[data-app-page="wallet"]')?.click();$("openSendQr")?.click();}
+    if(action==="receive"){document.querySelector('[data-app-page="wallet"]')?.click();$("openReceiveQr")?.click();}
+    if(action==="trade")document.querySelector('[data-app-page="trading"]')?.click();
+  });
+  const loadDailyPortfolioChange = async () => {
     if (dailyPnlRequestInFlight) return;
-    const element = $("dailyPortfolioChange");
-    element.classList.remove("is-positive","is-negative","is-neutral");
-    element.classList.add("is-neutral");
-    element.textContent = "التغير اليومي: جارٍ الحساب...";
-    if (!(exchangeRate > 0)) {
-      element.textContent = "التغير اليومي: ينتظر اعتماد سعر الصرف";
-      return;
-    }
     dailyPnlRequestInFlight = true;
     try {
       const result = await api("/api/lirtak/daily-pnl");
-      const changeSyp = (Number(result.dailyPnlCents || 0) / 100) * exchangeRate;
-      const startValue = totalSyp - changeSyp;
-      const percent = startValue > 0 ? (changeSyp / startValue) * 100 : 0;
-      const sign = changeSyp > 0 ? "+" : changeSyp < 0 ? "−" : "";
-      const percentSign = percent > 0 ? "+" : percent < 0 ? "−" : "";
-      const amountText = Math.round(Math.abs(changeSyp)).toLocaleString("en-US");
-      const percentText = Math.abs(percent).toFixed(2);
-      element.textContent = "التغير اليومي: " + (changeSyp === 0 ? "0" : sign + amountText) +
-        " ليرة (" + (percent === 0 ? "0.00" : percentSign + percentText) + "%)";
-      element.classList.remove("is-positive","is-negative","is-neutral");
-      element.classList.add(changeSyp > 0 ? "is-positive" : changeSyp < 0 ? "is-negative" : "is-neutral");
+      portfolioDailyPnlUsd = Number(result.dailyPnlCents || 0) / 100;
+      const rate=Number(currentWalletRate||0);
+      const syp=Number(portfolioWallets.find(w=>w.symbol==="SYP")?.balanceMinor||0);
+      const usd=Number(portfolioWallets.find(w=>w.symbol==="USD")?.balanceMinor||0)/100;
+      const openMargin=portfolioOpenTrades.reduce((sum,t)=>sum+Number(t.marginCents||0)/100,0);
+      const openPnl=portfolioOpenTrades.reduce((sum,t)=>sum+portfolioTradePnl(t),0);
+      portfolioSamples.push(usd+(rate>0?syp/rate:0)+openMargin+openPnl);
+      if(portfolioSamples.length>24)portfolioSamples.shift();
+      renderPortfolioUI();
+      const oldElement=$("dailyPortfolioChange");
+      if(oldElement)oldElement.textContent="ربح / خسارة اليوم: "+portfolioFmt(portfolioDailyPnlUsd,"USD")+" USD";
     } catch (error) {
-      element.textContent = "التغير اليومي: تعذر تحميل بيانات الأرباح";
-      element.classList.remove("is-positive","is-negative");
-      element.classList.add("is-neutral");
-    } finally {
-      dailyPnlRequestInFlight = false;
-    }
+      document.querySelectorAll("[data-portfolio-pnl]").forEach(el=>el.textContent="تعذر تحميل ربح / خسارة اليوم");
+    } finally { dailyPnlRequestInFlight = false; }
   };
   const showAccount = (data) => {
     walletQrMemberCode = String(data.memberCode || "");
@@ -927,13 +1005,15 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     $("walletMemberCode").textContent = data.memberCode || "—";
     currentWalletRate = Number(data.exchangeRate?.rate || 0);
     const wallets = data.wallets || [];
+    portfolioWallets = wallets;
+    portfolioOpenTrades = [];
     const syp = wallets.find((w) => w.symbol === "SYP");
     const usd = wallets.find((w) => w.symbol === "USD");
     const totalSyp = Number(syp?.balanceMinor || 0) +
       ((Number(usd?.balanceMinor || 0) / 100) * Number(data.exchangeRate?.rate || 0));
-    $("totalPortfolioValue").textContent = totalSyp.toLocaleString("en-US", {maximumFractionDigits:0}) + " ليرة";
     dailyPortfolioSnapshot = {totalSyp, exchangeRate:currentWalletRate};
-    void loadDailyPortfolioChange(totalSyp, currentWalletRate);
+    renderPortfolioUI();
+    void loadDailyPortfolioChange();
     $("sypBalance").textContent = Number(syp?.balanceMinor || 0).toLocaleString("en-US");
     $("usdBalance").textContent = (Number(usd?.balanceMinor || 0) / 100).toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2});
     const rateText = data.exchangeRate?.rate > 0
@@ -959,7 +1039,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
   };
   setInterval(() => {
     if (document.visibilityState !== "visible" || $("accountPanel")?.classList.contains("hidden") || !dailyPortfolioSnapshot) return;
-    void loadDailyPortfolioChange(dailyPortfolioSnapshot.totalSyp, dailyPortfolioSnapshot.exchangeRate);
+    void loadDailyPortfolioChange();
   }, 15000);
   let pullStartY=0,pullStartX=0,pullTracking=false,pullReady=false,pullRefreshing=false,pullHoldTimer=null;
   const refreshButton=$("refreshAppDataButton");
@@ -1388,7 +1468,9 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
   const loadPaperMarket = async () => {
     try {
       const data = await api("/api/market/board", { headers: {} });
-      renderTradingInsights(data);
+      portfolioWallets = Array.isArray(data.wallets)?data.wallets:portfolioWallets;
+      portfolioOpenTrades = Array.isArray(data.openTrades)?data.openTrades:[];
+      renderPortfolioUI();
       $("paperCash").textContent = "تداول بالمحافظ";
       const market = $("paperMarketList"), tradeSelect=$("paperInstrument"), adminSelect=$("priceInstrument"), chartSelect=$("chartInstrument");
       market.replaceChildren(); tradeSelect.replaceChildren(); adminSelect.replaceChildren(); chartSelect.replaceChildren();
