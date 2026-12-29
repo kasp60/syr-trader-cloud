@@ -265,7 +265,7 @@
     body{background:radial-gradient(ellipse at 82% -12%,rgba(201,169,110,.13),transparent 36%),radial-gradient(ellipse at 8% 18%,rgba(25,91,83,.18),transparent 34%),#080d14;color:#edf2f7}
     header{padding:calc(env(safe-area-inset-top, 24px) + 14px) clamp(16px,4vw,56px) 14px;background:rgba(8,13,20,.92);border-bottom:1px solid rgba(201,169,110,.16);box-shadow:0 8px 28px rgba(0,0,0,.18)}
     .lirtak-brand{display:flex;align-items:center;gap:11px;letter-spacing:0}
-    .lirtak-mark{width:42px;height:42px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(145deg,#e2c58e,#a88348);color:#0B0E11!important;font-size:25px;font-weight:950;box-shadow:0 5px 20px rgba(201,169,110,.18)}
+    .lirtak-mark{width:42px;height:42px;display:grid;place-items:center;flex:0 0 42px;border-radius:13px;background:linear-gradient(135deg,#F5C736 0%,#D99B06 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.34),0 5px 20px rgba(217,155,6,.24);overflow:hidden}.lirtak-mark-svg{display:block;width:29px;height:29px;filter:drop-shadow(0 1px 0 rgba(255,255,255,.12))}
     .lirtak-wordmark{display:flex;flex-direction:column;gap:1px;line-height:1.1}
     .lirtak-wordmark strong{font-size:19px;font-weight:900;color:#f4ead7;letter-spacing:0}
     .lirtak-wordmark small{font-size:9px;letter-spacing:3px;color:#c9a96e;font-weight:800;direction:ltr}
@@ -303,7 +303,7 @@
     .role-badge{background:rgba(201,169,110,.12);border-color:rgba(201,169,110,.24);color:#e4c58e!important}
     @media(max-width:760px){
       header{padding:11px 14px;gap:10px;align-items:center}
-      .lirtak-mark{width:37px;height:37px;border-radius:11px;font-size:22px}
+      .lirtak-mark{width:37px;height:37px;flex-basis:37px;border-radius:11px}.lirtak-mark-svg{width:26px;height:26px}
       .lirtak-wordmark strong{font-size:17px}
       .header-statuses{gap:5px}
       .header-statuses .status{font-size:10px;padding:5px 8px}
@@ -596,7 +596,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
 </head>
 <body>
   <header class="lirtak-app-bar">
-    <div class="brand lirtak-brand"><span class="lirtak-mark" aria-hidden="true">L</span><span class="lirtak-wordmark"><strong>ليرتك</strong><small>LIRTAK</small></span></div>
+    <div class="brand lirtak-brand"><span class="lirtak-mark" aria-hidden="true"><svg class="lirtak-mark-svg" viewBox="0 0 100 100" role="img" aria-label="LIRTAK"><path d="M20 15h18v49h26v18H20z" fill="#0B0E11"/><path d="M48 53 77 24l-10-10h27v27L84 31 57 58z" fill="#0B0E11"/></svg></span><span class="lirtak-wordmark"><strong>ليرتك</strong><small>LIRTAK</small></span></div>
     <div class="app-bar-actions">
       <span class="connection-indicator" id="serverStatus" role="status" aria-label="جاري الاتصال بالخادم" title="حالة الاتصال"></span>
       <span id="marketStreamStatus" class="visually-hidden" role="status" aria-live="polite">الأسعار بانتظار تسجيل الدخول</span>
@@ -785,7 +785,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
             </div>
             <section id="receiveQrPanel" class="wallet-qr-panel hidden receive-screen" aria-live="polite" role="dialog" aria-modal="true" aria-label="استلام الأموال">
               <button type="button" class="wallet-screen-close" id="closeReceiveQr" aria-label="إغلاق">×</button>
-              <div class="lirtak-qr-brand"><span class="lirtak-mark">L</span><strong>ليرتك <small>LIRTAK</small></strong></div>
+              <div class="lirtak-qr-brand"><span class="lirtak-mark" aria-hidden="true"><svg class="lirtak-mark-svg" viewBox="0 0 100 100" role="img" aria-label="LIRTAK"><path d="M20 15h18v49h26v18H20z" fill="#0B0E11"/><path d="M48 53 77 24l-10-10h27v27L84 31 57 58z" fill="#0B0E11"/></svg></span><strong>ليرتك <small>LIRTAK</small></strong></div>
               <h3>استلام إلى حسابك</h3>
               <p class="muted">امسح الرمز لإرسال الأموال إلى حسابك</p>
               <div class="wallet-qr-code"><div id="walletReceiveQr" role="img" aria-label="رمز QR الخاص بحسابك" style="width:240px;height:240px;display:grid;place-items:center"></div><strong id="walletReceiveName">—</strong><span>رقم الحساب</span><b id="walletReceiveCode">—</b><div class="receive-qr-actions"><button type="button" id="copyReceiveCode">نسخ الرقم</button><button type="button" id="shareReceiveCode">مشاركة</button></div></div>
