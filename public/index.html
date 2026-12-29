@@ -331,10 +331,10 @@
     #confirmWalletTransfer:disabled{opacity:.45;cursor:not-allowed}
     @media(max-width:520px){.wallet-qr-actions{flex-direction:column}.wallet-qr-actions button{width:100%}.wallet-qr-panel{padding:13px}}
     /* Integrate the live metals/crypto terminal into the main Trading tab. */
-    .lirtak-live-markets-shell{width:100%;margin:0;padding:0;border:0;background:#080d14;border-radius:14px;overflow:hidden}
-    #lirtakLiveMarketsFrame{display:block;width:100%;height:1450px;border:0;background:#080d14}
+    .lirtak-live-markets-shell{width:100%;height:calc(100dvh - 76px);min-height:680px;margin:0;padding:0;border:0;background:#080d14;border-radius:14px;overflow:hidden}
+    #lirtakLiveMarketsFrame{display:block;width:100%;height:100%;min-height:680px;border:0;background:#080d14}
     #tradingWorkspace,#paperMarketPanel{display:none!important}
-    @media(max-width:760px){#lirtakLiveMarketsFrame{height:1580px}.lirtak-live-markets-shell{margin-inline:-4px;width:calc(100% + 8px)}}
+    @media(max-width:760px){.lirtak-live-markets-shell{height:calc(100dvh - 68px);min-height:620px;margin-inline:-4px;width:calc(100% + 8px)}}
 
 /* Dedicated, full-screen trading page */
 #accountPanel.trading-fullscreen{padding:0!important;border-radius:0!important;border:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
