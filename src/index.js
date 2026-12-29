@@ -521,13 +521,20 @@ const walletApi = async (request, env, url) => {
     const allowed=new Set(["image/jpeg","image/png","image/webp"]);
     if (!(front instanceof File) || !(back instanceof File) || !allowed.has(front.type) || !allowed.has(back.type)) return json({ok:false,error:"ارفق صورة الوجه الأمامي والخلفي بصيغة JPG أو PNG أو WEBP"},400);
     if (front.size<1 || back.size<1 || front.size>2*1024*1024 || back.size>2*1024*1024) return json({ok:false,error:"الحد الأقصى لكل صورة هو 2 ميغابايت"},413);
-    const pending=await env.DB.prepare("SELECT id FROM kyc_requests WHERE user_id=? AND status='pending' LIMIT 1").bind(user.id).first();
-    if (pending) return json({ok:false,error:"لديك طلب توثيق قيد المراجعة بالفعل"},409);
-    const id=crypto.randomUUID(), frontKey="kyc/"+id+"/front", backKey="kyc/"+id+"/back";
+    const pending=await env.DB.prepare("SELECT id,front_key AS frontKey,back_key AS backKey FROM kyc_requests WHERE user_id=? AND status='pending' LIMIT 1").bind(user.id).first();
+    if (pending) {
+      const [existingFront,existingBack]=await Promise.all([
+        pending.frontKey?env.KYC_STORE.get(pending.frontKey,"arrayBuffer"):null,
+        pending.backKey?env.KYC_STORE.get(pending.backKey,"arrayBuffer"):null
+      ]);
+      if (existingFront && existingBack) return json({ok:false,error:"لديك طلب توثيق قيد المراجعة بالفعل"},409);
+    }
+    const id=pending?.id||crypto.randomUUID(), frontKey="kyc/"+id+"/front", backKey="kyc/"+id+"/back";
     try {
       await env.KYC_STORE.put(frontKey,await front.arrayBuffer(),{expirationTtl:2592000,metadata:{mime:front.type}});
       await env.KYC_STORE.put(backKey,await back.arrayBuffer(),{expirationTtl:2592000,metadata:{mime:back.type}});
-      await env.DB.prepare("INSERT INTO kyc_requests(id,user_id,status,front_key,back_key,front_mime,back_mime) VALUES(?,?,'pending',?,?,?,?)").bind(id,user.id,frontKey,backKey,front.type,back.type).run();
+      if (pending) await env.DB.prepare("UPDATE kyc_requests SET front_key=?,back_key=?,front_mime=?,back_mime=?,created_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND status='pending'").bind(frontKey,backKey,front.type,back.type,id).run();
+      else await env.DB.prepare("INSERT INTO kyc_requests(id,user_id,status,front_key,back_key,front_mime,back_mime) VALUES(?,?,'pending',?,?,?,?)").bind(id,user.id,frontKey,backKey,front.type,back.type).run();
       return json({ok:true,message:"تم إرسال صور الهوية للمراجعة"});
     } catch (error) {
       try { await env.KYC_STORE.delete(frontKey); } catch {}
