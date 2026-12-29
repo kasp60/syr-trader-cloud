@@ -1,6 +1,8 @@
 package com.syrtrader.app
 
 import android.Manifest
+import android.media.MediaPlayer
+import android.util.Base64
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
@@ -10,6 +12,7 @@ import android.provider.MediaStore
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.SafeBrowsingResponse
 import android.webkit.SslErrorHandler
@@ -34,6 +37,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import java.io.File
+import java.io.FileOutputStream
 import java.util.Locale
 
 private const val SITE_URL = "https://syr-trader-cloud.syrtrader.workers.dev/"
@@ -88,6 +92,55 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+
+    private val qrScannerLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK) {
+                val value = result.data?.getStringExtra(NativeQrScannerActivity.EXTRA_QR_VALUE).orEmpty()
+                val quoted = org.json.JSONObject.quote(value)
+                if (::webView.isInitialized && value.isNotBlank()) {
+                    webView.post {
+                        webView.evaluateJavascript(
+                            "window.dispatchEvent(new CustomEvent('lirtak:qr-result',{detail:{value:$quoted}}));",
+                            null
+                        )
+                    }
+                }
+            }
+        }
+
+    private inner class NativeBridge {
+        @JavascriptInterface
+        fun scanQr() {
+            runOnUiThread {
+                if (!isFinishing) qrScannerLauncher.launch(Intent(this@MainActivity, NativeQrScannerActivity::class.java))
+            }
+        }
+
+        @JavascriptInterface
+        fun playSound(name: String) {
+            if (name != "trade" && name != "receive") return
+            runOnUiThread {
+                runCatching {
+                    val soundDir = File(cacheDir, "ui-sounds").apply { mkdirs() }
+                    val soundFile = File(soundDir, "$name.wav")
+                    if (!soundFile.exists()) {
+                        val encoded = assets.open("audio/$name.wav.b64").bufferedReader().use { it.readText() }
+                        val decoded = Base64.decode(encoded, Base64.DEFAULT)
+                        FileOutputStream(soundFile).use { it.write(decoded) }
+                    }
+                    MediaPlayer().apply {
+                        setDataSource(soundFile.absolutePath)
+                        setOnCompletionListener { it.release() }
+                        setOnErrorListener { player, _, _ -> player.release(); true }
+                        prepare()
+                        start()
+                    }
+                }
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -132,6 +185,8 @@ class MainActivity : ComponentActivity() {
                 cacheMode = WebSettings.LOAD_DEFAULT
             }
         }
+
+        webView.addJavascriptInterface(NativeBridge(), "LirtakNative")
 
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = false
@@ -263,6 +318,8 @@ class MainActivity : ComponentActivity() {
             "/native-assets/html5-qrcode.min.js" -> "html5-qrcode.min.js"
             "/native-assets/qrcode.min.js" -> "qrcode.min.js"
             "/native-assets/lightweight-charts.js" -> "lightweight-charts.js"
+            "/native-assets/fonts/NotoSansArabic.ttf" -> "fonts/NotoSansArabic.ttf.b64"
+            "/native-assets/fonts/Inter.ttf" -> "fonts/Inter.ttf.b64"
             else -> return null
         }
         val mimeType = when {
@@ -270,11 +327,16 @@ class MainActivity : ComponentActivity() {
             assetPath.endsWith(".js") -> "application/javascript"
             assetPath.endsWith(".svg") -> "image/svg+xml"
             assetPath.endsWith(".webmanifest") -> "application/manifest+json"
+            assetPath.startsWith("fonts/") -> "font/ttf"
             else -> "application/octet-stream"
         }
         return try {
             val cacheControl = if (assetPath.endsWith(".html")) "no-store" else "public, max-age=31536000"
-            WebResourceResponse(mimeType, "UTF-8", 200, "OK", mapOf("Cache-Control" to cacheControl), assets.open("web/$assetPath"))
+            val stream = if (assetPath.startsWith("fonts/")) {
+                val encoded = assets.open(assetPath).bufferedReader().use { it.readText() }
+                java.io.ByteArrayInputStream(Base64.decode(encoded, Base64.DEFAULT))
+            } else assets.open("web/$assetPath")
+            WebResourceResponse(mimeType, if (assetPath.startsWith("fonts/")) null else "UTF-8", 200, "OK", mapOf("Cache-Control" to cacheControl), stream)
         } catch (_: Exception) {
             null
         }
@@ -337,17 +399,11 @@ class MainActivity : ComponentActivity() {
 
     private fun createCameraIntent(): Intent? {
         val captureDir = File(cacheDir, "kyc").apply { mkdirs() }
-        val captureFile = File.createTempFile("lirtak-upload-", ".jpg", captureDir)
+        val captureFile = File.createTempFile("lirtak-kyc-", ".jpg", captureDir)
         val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", captureFile)
         pendingCameraUri = uri
-        return Intent(MediaStore.ACTION_IMAGE_CAPTURE).takeIf { it.resolveActivity(packageManager) != null }?.apply {
-            putExtra(MediaStore.EXTRA_OUTPUT, uri)
-            clipData = ClipData.newUri(contentResolver, "LIRTAK camera upload", uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        } ?: run {
-            captureFile.delete()
-            pendingCameraUri = null
-            null
+        return Intent(this, NativeKycCameraActivity::class.java).apply {
+            putExtra(NativeKycCameraActivity.EXTRA_OUTPUT_PATH, captureFile.absolutePath)
         }
     }
 

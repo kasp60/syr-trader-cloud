@@ -52,8 +52,11 @@
   }
   </script>
   <style>
+    @font-face{font-family:"LirtakArabic";src:url("/native-assets/fonts/NotoSansArabic.ttf") format("truetype");font-style:normal;font-weight:100 900;font-display:swap}
+    @font-face{font-family:"LirtakLatin";src:url("/native-assets/fonts/Inter.ttf") format("truetype");font-style:normal;font-weight:100 900;font-display:swap}
+
     :root{color-scheme:dark;--bg:#101d33;--panel:#29496b;--line:#547da5;--text:#ffffff;--muted:#d5e6f7;--accent:#27f0bd;--danger:#ff747f}
-    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#245b83 0,transparent 42%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#245b83 0,transparent 42%),var(--bg);color:var(--text);font-family:"LirtakArabic","LirtakLatin",system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
     header{display:flex;align-items:center;justify-content:space-between;padding:18px max(5vw,18px);border-bottom:1px solid var(--line)}
     .brand{font-weight:800;letter-spacing:.08em}.brand span{color:var(--accent)}.brand-powered{display:block;margin-top:3px;font-size:10px;font-weight:600;letter-spacing:.12em;color:#aebed2;text-align:right}.brand-powered strong{color:#35e3c1;font-weight:800}.status{font-size:12px;color:var(--muted);border:1px solid var(--line);padding:7px 11px;border-radius:30px}.header-statuses{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}.stream-status{border-color:rgba(40,217,176,.2)}.stream-status.is-reconnecting{color:#f6c85f;border-color:rgba(246,200,95,.35)}.stream-status.is-reconnecting:before{background:#f6c85f;box-shadow:0 0 9px rgba(246,200,95,.7)}.stream-status.is-offline{color:#ff8585;border-color:rgba(255,133,133,.35)}.stream-status.is-offline:before{background:#ff8585;box-shadow:0 0 9px rgba(255,133,133,.7)}
     main{max-width:1080px;margin:42px auto;padding:0 20px}.eyebrow{color:var(--accent);font-size:13px;font-weight:700}
@@ -1603,7 +1606,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
           addDetail("الرافعة المالية",Number(t.leverage)+"x");
           addDetail("الربح / الخسارة التقديرية",(pnl>0?"+":"")+pnl.toLocaleString("en-US",{maximumFractionDigits:2})+" "+asset,pnl>=0?"profit-value":"loss-value","pnl");
           const close=document.createElement("button");close.type="button";close.className="close-contract-button";close.textContent="إغلاق الصفقة";
-          close.addEventListener("click",async()=>{close.disabled=true;try{const result=await api("/api/paper/trade-close",{method:"POST",body:JSON.stringify({tradeId:t.id})});message($("terminalMessage"),"تم إغلاق الصفقة. الربح/الخسارة: "+(Number(result.pnlCents)/100).toLocaleString("en-US",{maximumFractionDigits:2})+" دولار","success");latestOpenTrades=latestOpenTrades.filter(trade=>String(trade.id)!==String(t.id));renderOpenTradeCards(latestOpenTrades);loadPaperMarket().catch(()=>{});}catch(e){message($("terminalMessage"),e.message,"error");close.disabled=false;}});
+          close.addEventListener("click",async()=>{close.disabled=true;try{const result=await api("/api/paper/trade-close",{method:"POST",body:JSON.stringify({tradeId:t.id})});message($("terminalMessage"),"تم إغلاق الصفقة. الربح/الخسارة: "+(Number(result.pnlCents)/100).toLocaleString("en-US",{maximumFractionDigits:2})+" دولار","success");window.LirtakNative?.playSound("trade");latestOpenTrades=latestOpenTrades.filter(trade=>String(trade.id)!==String(t.id));renderOpenTradeCards(latestOpenTrades);loadPaperMarket().catch(()=>{});}catch(e){message($("terminalMessage"),e.message,"error");close.disabled=false;}});
           row.append(heading,details,close);openTrades.appendChild(row);
   
     });
@@ -1964,7 +1967,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
         };
         renderOpenTradeCards([optimisticTrade,...latestOpenTrades.filter(t=>String(t.id)!==String(openedTradeId))]);
         $("openTradesList")?.querySelector('[data-trade-id="'+CSS.escape(String(openedTradeId))+'"]')?.scrollIntoView?.({behavior:"smooth",block:"nearest"});
-        message($("terminalMessage"),"تم فتح العقد وظهر فوراً. جارٍ مزامنة بياناته.", "success");
+        message($("terminalMessage"),"تم فتح العقد وظهر فوراً. جارٍ مزامنة بياناته.", "success");window.LirtakNative?.playSound("trade");
         refreshOpenedTradeUntilVisible(openedTradeId).then(visible=>{
           if(!visible)console.warn("Opened trade is visible locally; server list sync is delayed",openedTradeId);
         }).catch(error=>console.warn("Opened trade background sync failed",error));
@@ -2333,7 +2336,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
         instrumentId:$("paperInstrument").value,side:$("paperSide").value,quantity:Number($("paperQuantity").value)
       })});
       $("paperQuantity").value="";
-      message($("paperMessage"),"تم تنفيذ "+(result.side==="buy"?"الشراء":"البيع")+" بنجاح.","success");
+      message($("paperMessage"),"تم تنفيذ "+(result.side==="buy"?"الشراء":"البيع")+" بنجاح.","success");window.LirtakNative?.playSound("trade");
       await loadPaperMarket();
       await loadPaperHistory();
     } catch(error) { message($("paperMessage"),error.message,"error"); }
@@ -2453,7 +2456,19 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     return true;
   };
   window.acceptWalletQrValue=acceptWalletQrValue;
+  window.addEventListener("lirtak:qr-result",event=>{
+    const value=event.detail?.value;
+    if(value)acceptWalletQrValue(value);
+  });
   const startWalletScanner=async()=>{
+    if(window.LirtakNative&&typeof window.LirtakNative.scanQr==="function"){
+      $("walletScannerWrap").classList.remove("hidden");
+      $("stopWalletScanner").classList.remove("hidden");
+      $("walletScannerStatus").textContent="يتم تشغيل ماسح QR الأصلي...";
+      message($("transferMessage"),"افتح الكاميرا ووجّهها نحو رمز QR للمستلم.","success");
+      window.LirtakNative.scanQr();
+      return;
+    }
     if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){
       $("walletScannerWrap").classList.add("hidden");
       const reason=!window.isSecureContext?"insecure-context":"getUserMedia-unavailable";
@@ -2556,7 +2571,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     try{
       const result=await api("/api/wallet/transfer",{method:"POST",body:JSON.stringify({memberCode:code,assetSymbol,amountMinor})});
       const completedAmount=result.assetSymbol==="USD"?(Number(result.amountMinor)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}):Number(result.amountMinor).toLocaleString("en-US");
-      message($("transferMessage"),"تم تحويل "+completedAmount+" "+currency+" إلى "+result.recipientName+".","success");
+      message($("transferMessage"),"تم تحويل "+completedAmount+" "+currency+" إلى "+result.recipientName+".","success");window.LirtakNative?.playSound("receive");
       saveWalletFavorite({memberCode:code,displayName:result.recipientName});
       $("transferAmount").value="";resetWalletRecipient();
       const refreshed=await api("/api/auth/me",{headers:{}});showAccount(refreshed);await loadFinanceRequests();await loadLedger();
