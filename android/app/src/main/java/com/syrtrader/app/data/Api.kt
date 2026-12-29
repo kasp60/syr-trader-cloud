@@ -145,6 +145,8 @@ interface LirtakApi {
     @POST("api/admin/user-status") suspend fun updateUserStatus(@Body body: JsonObject): retrofit2.Response<AdminActionResponse>
     @GET("api/admin/finance-requests") suspend fun adminFinanceRequests(): retrofit2.Response<AdminFinanceRequestsResponse>
     @GET("api/admin/deposit-proof") @Streaming suspend fun adminDepositProof(@Query("id") id: String): retrofit2.Response<ResponseBody>
+    @POST("api/admin/deposit-review") suspend fun reviewDeposit(@Body body: JsonObject): retrofit2.Response<AdminActionResponse>
+    @POST("api/admin/withdrawal-review") suspend fun reviewWithdrawal(@Body body: JsonObject): retrofit2.Response<AdminActionResponse>
 }
 
 data class EmptyBody(val empty: String = "")
