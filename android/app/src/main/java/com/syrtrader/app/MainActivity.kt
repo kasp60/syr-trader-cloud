@@ -51,6 +51,8 @@ import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.text.DecimalFormat
 import java.util.UUID
 
@@ -247,7 +249,7 @@ private fun LirtakRoot(activity: MainActivity) {
                     )
                     "wallet" -> WalletScreen(account!!,ledger,memberCode,loading,busy,
                         onTransfer={code,symbol,amount -> scope.launch { busy=true; error=null; notice=null; try {
-                            val minor=if(symbol=="USD") (amount.toDouble()*100).toLong() else amount.toLong()
+                            val parsed=BigDecimal(amount.trim()); val minor=if(symbol=="USD") parsed.movePointRight(2).setScale(0,RoundingMode.UNNECESSARY).longValueExact() else parsed.setScale(0,RoundingMode.UNNECESSARY).longValueExact(); if(minor<=0L) throw IllegalArgumentException("أدخل مبلغاً أكبر من صفر")
                             val r=api.transfer(JsonObject().apply { addProperty("memberCode",code); addProperty("assetSymbol",symbol); addProperty("amountMinor",minor) })
                             if(!r.isSuccessful || r.body()?.ok!=true) error=r.body()?.error ?: "تعذر التحويل"
                             else { notice="تم التحويل إلى "+(r.body()?.recipientName ?: "العضو"); reload() }
