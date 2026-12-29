@@ -49,7 +49,6 @@ class MainActivity : ComponentActivity() {
     private var filePathCallback: android.webkit.ValueCallback<Array<Uri>>? = null
     private var pendingCameraUri: Uri? = null
     private var pendingWebPermission: PermissionRequest? = null
-    private var navigationBarInsetPx: Int = 0
 
     private val fileChooserLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -209,9 +208,8 @@ class MainActivity : ComponentActivity() {
         // below the system bars so the site's own header and logo are never covered.
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            navigationBarInsetPx = bars.bottom
-            // Apply system navigation inset once at the native WebView boundary.
-            // The web app can then pin its bottom navigation to CSS bottom: 0.
+            // The WebView viewport ends above Android's system navigation bar.
+            // CSS handles only the app's own fixed navigation; it must not add the system inset again.
             (webView.layoutParams as FrameLayout.LayoutParams).apply {
                 topMargin = bars.top
                 bottomMargin = bars.bottom
