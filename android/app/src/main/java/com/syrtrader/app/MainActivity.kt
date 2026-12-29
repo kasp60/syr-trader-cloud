@@ -545,7 +545,7 @@ private fun AdminPanelScreen(
                 }
             }
         }
-        item { Divider(color=Panel2); Text("طلبات الإيداع والسحب · عرض فقط",color=Gold,fontWeight=FontWeight.Bold,fontSize=16.sp) }
+        item { Divider(color=Panel2); Text("مراجعة طلبات الإيداع والسحب",color=Gold,fontWeight=FontWeight.Bold,fontSize=16.sp) }
         item { Text("الإيداعات",color=White,fontWeight=FontWeight.SemiBold) }
         if(finance?.deposits.isNullOrEmpty()) item { Text("لا توجد طلبات إيداع.",color=Muted,fontSize=12.sp) }
         items(finance?.deposits?:emptyList(),key={"d-${it.id}"}) { d ->
@@ -557,8 +557,8 @@ private fun AdminPanelScreen(
                         OutlinedButton(onClick={onLoadDepositProof(d.id)},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(if(selectedDepositProof==d.id)"تحديث الإيصال" else "عرض إيصال الإيداع")}
                         if(selectedDepositProof==d.id && depositProofBitmap!=null) Image(depositProofBitmap.asImageBitmap(),null,Modifier.fillMaxWidth().heightIn(max=240.dp),contentScale=ContentScale.Fit)
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            Button(onClick={onReviewDeposit(d.id,"approve")},enabled=!busy,modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=Green)){Text("اعتماد الإيداع")}
-                            Button(onClick={onReviewDeposit(d.id,"reject")},enabled=!busy,modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=Red)){Text("رفض الإيداع")}
+                            Button(onClick={onReviewDeposit(d.id,"approve")},enabled=!busy && selectedDepositProof==d.id && depositProofBitmap!=null,modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=Green)){Text("اعتماد الإيداع")}
+                            Button(onClick={onReviewDeposit(d.id,"reject")},enabled=!busy && selectedDepositProof==d.id && depositProofBitmap!=null,modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=Red)){Text("رفض الإيداع")}
                         }
                     }
                 }
