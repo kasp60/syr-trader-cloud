@@ -5,26 +5,25 @@ const positiveInteger = value => {
   return Number.isSafeInteger(number) && number > 0 ? BigInt(number) : 0n;
 };
 
-// Returns PnL in major currency units (SYP for long, USD for short).
-// Prices and quantities are stored as micro-units in D1.
+// All instruments are USD-quoted and every position is USD-margined.
+// Long and short PnL therefore use the same USD price-difference calculation.
 export const summarizeOpenTradePnl = trades => {
-  const scaledTotals = { SYP: 0n, USD: 0n };
+  let usdMicro = 0n;
   for (const trade of Array.isArray(trades) ? trades : []) {
     const entry = positiveInteger(trade.entryPriceMicro);
     const current = positiveInteger(trade.currentPriceMicro);
     const quantity = positiveInteger(trade.quantityMicro);
     if (!entry || !current || !quantity) continue;
 
-    if (trade.direction === "long") {
-      // (exit price - entry price) * base-asset quantity.
-      scaledTotals.SYP += ((current - entry) * quantity) / MICRO;
-    } else if (trade.direction === "short") {
-      // Short positions are USD-margined: percentage move * USD notional.
-      scaledTotals.USD += ((entry - current) * quantity) / entry;
-    }
+    const move = trade.direction === "long"
+      ? current - entry
+      : trade.direction === "short"
+        ? entry - current
+        : 0n;
+    usdMicro += (move * quantity) / MICRO;
   }
   return {
-    SYP: Number(scaledTotals.SYP) / 1_000_000,
-    USD: Number(scaledTotals.USD) / 1_000_000
+    USD: Number(usdMicro) / 1_000_000,
+    SYP: 0
   };
 };
