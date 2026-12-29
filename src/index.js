@@ -460,15 +460,19 @@ const settleLiquidatedTrades = async (db) => {
     if(freeBalance<0n||freeBalance>BigInt(Number.MAX_SAFE_INTEGER))continue;
     const now=new Date().toISOString();
     const statements=[db.prepare("UPDATE wallets SET balance_minor=0,updated_at=? WHERE id=? AND balance_minor=?").bind(now,group.walletId,Number(freeBalance))];
-    for(const trade of group.rows){
+    const totalMargin=group.rows.reduce((sum,trade)=>sum+BigInt(trade.marginMinor),0n);
+    let remainingFree=freeBalance;
+    for(let index=0;index<group.rows.length;index++){
+      const trade=group.rows[index],margin=BigInt(trade.marginMinor);
+      const freeShare=index===group.rows.length-1?remainingFree:(totalMargin>0n?freeBalance*margin/totalMargin:0n);
+      remainingFree-=freeShare;
+      const totalLoss=margin+freeShare;
       const lock=tradeReserveLock(trade.direction,trade.quantityMicro,trade.entryPriceMicro,bounds);
-      if(lock<0n||lock>BigInt(Number.MAX_SAFE_INTEGER))throw new Error("Invalid reserve lock while settling cross-margin liquidation");
-      statements.push(...reserveSettlementStatements(db,trade.assetSymbol,trade.id,lock,-BigInt(trade.marginMinor),"liquidation_gain",now,group.walletId));
+      if(lock<0n||lock>BigInt(Number.MAX_SAFE_INTEGER)||totalLoss>BigInt(Number.MAX_SAFE_INTEGER))throw new Error("Invalid cross-margin settlement amount");
+      statements.push(...reserveSettlementStatements(db,trade.assetSymbol,trade.id,lock,-totalLoss,"liquidation_gain",now,group.walletId));
       statements.push(db.prepare("UPDATE paper_trades SET status='liquidated',closed_at=?,exit_price_micro=?,pnl_cents=-? WHERE id=? AND user_id=? AND status='open' AND EXISTS(SELECT 1 FROM wallets WHERE id=? AND balance_minor=0)")
-        .bind(now,Number(executable),Number(trade.marginMinor),trade.id,trade.userId,group.walletId));
+        .bind(now,Number(executable),Number(totalLoss),trade.id,trade.userId,group.walletId));
     }
-    statements.push(db.prepare("UPDATE platform_reserve_balances SET balance_minor=balance_minor+MAX(0,?-deficit_minor),deficit_minor=MAX(0,deficit_minor-?),updated_at=? WHERE asset_symbol=? AND EXISTS(SELECT 1 FROM wallets WHERE id=? AND balance_minor=0)")
-      .bind(Number(freeBalance),Number(freeBalance),now,group.assetSymbol,group.walletId));
     statements.push(db.prepare("INSERT INTO ledger_entries(id,wallet_id,entry_type,amount_minor,idempotency_key,created_by,note) SELECT ?,?,'debit',?,?,?,? WHERE EXISTS(SELECT 1 FROM wallets WHERE id=? AND balance_minor=0) AND ?>0")
       .bind(crypto.randomUUID(),group.walletId,Number(freeBalance),"cross-margin:"+group.userId+":"+group.assetSymbol+":"+now,group.userId,"استهلاك الرصيد المتاح عند تصفية كامل محفظة الهامش المتقاطع",group.walletId,Number(freeBalance)));
     const result=await db.batch(statements);
