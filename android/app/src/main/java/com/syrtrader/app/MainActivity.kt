@@ -366,17 +366,11 @@ class MainActivity : ComponentActivity() {
 
     private fun createCameraIntent(): Intent? {
         val captureDir = File(cacheDir, "kyc").apply { mkdirs() }
-        val captureFile = File.createTempFile("lirtak-upload-", ".jpg", captureDir)
+        val captureFile = File.createTempFile("lirtak-kyc-", ".jpg", captureDir)
         val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", captureFile)
         pendingCameraUri = uri
-        return Intent(MediaStore.ACTION_IMAGE_CAPTURE).takeIf { it.resolveActivity(packageManager) != null }?.apply {
-            putExtra(MediaStore.EXTRA_OUTPUT, uri)
-            clipData = ClipData.newUri(contentResolver, "LIRTAK camera upload", uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        } ?: run {
-            captureFile.delete()
-            pendingCameraUri = null
-            null
+        return Intent(this, NativeKycCameraActivity::class.java).apply {
+            putExtra(NativeKycCameraActivity.EXTRA_OUTPUT_PATH, captureFile.absolutePath)
         }
     }
 
