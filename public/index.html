@@ -584,6 +584,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     .deposit-instructions>p{margin:0 0 14px;color:#e7edf3;font-size:13px;line-height:1.9}
     .deposit-id-card{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;border:1px solid rgba(255,255,255,.11);border-radius:12px;background:rgba(5,13,22,.42)}
     .deposit-id-number{direction:ltr;font-size:clamp(21px,5vw,26px);font-weight:900;letter-spacing:1px;color:#f5dcae;font-variant-numeric:tabular-nums}
+    .deposit-id-provider{font-size:13px;font-weight:800;color:#dce8f6;background:rgba(40,217,176,.10);border:1px solid rgba(40,217,176,.22);border-radius:8px;padding:7px 10px;white-space:nowrap}
     .deposit-copy-button,.deposit-support-button{border:1px solid rgba(201,169,110,.45);border-radius:10px;padding:9px 14px;font-weight:800;cursor:pointer}
     .deposit-copy-button{margin-inline-start:auto;background:linear-gradient(135deg,#d9bd88,#b38b51);color:#171b20}
     .deposit-copy-status{flex-basis:100%;min-height:17px;color:#54d6a1;font-size:12px}
@@ -754,6 +755,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
             <section class="deposit-instructions" aria-labelledby="depositInstructionsTitle">
               <p id="depositInstructionsTitle">لإتمام الإيداع، يرجى تحويل المبلغ بعملة USDT إلى المعرّف (ID) التالي، أو التواصل مع فريق الدعم للحصول على وسائل إيداع أخرى:</p>
               <div class="deposit-id-card">
+                <span class="deposit-id-provider">ID الإيداع على Binance</span>
                 <strong class="deposit-id-number" dir="ltr">1186514708</strong>
                 <button type="button" id="copyDepositId" class="deposit-copy-button">نسخ ID</button>
                 <span id="depositIdCopyStatus" class="deposit-copy-status" role="status" aria-live="polite"></span>
