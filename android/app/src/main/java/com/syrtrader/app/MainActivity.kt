@@ -381,7 +381,43 @@ private fun TradingOverview(board: MarketBoardResponse?, chart: MarketChartRespo
             }
         }
         item {
-            NativeNotice("واجهة تنفيذ الصفقات", "يجري نقل أدوات فتح وإغلاق الصفقات وإدارة الرافعة والأوامر إلى مكونات أندرويد أصلية. لن نعرض أزرار تنفيذ قبل ربطها واختبارها مع واجهات الخادم.")
+            Text("الصفقات المفتوحة", color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        }
+        val openTrades = board?.openTrades ?: emptyList()
+        if (openTrades.isEmpty()) {
+            item { Text("لا توجد صفقات مفتوحة حالياً", color = Muted, fontSize = 12.sp) }
+        } else {
+            items(openTrades) { trade ->
+                Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(if (trade.direction == "long") "شراء / Long" else "بيع / Short",
+                                color = if (trade.direction == "long") Green else Red, fontWeight = FontWeight.Bold)
+                            Text("${trade.leverage}x", color = Gold, fontWeight = FontWeight.Bold)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("سعر الدخول", color = Muted, fontSize = 11.sp)
+                            Text(formatRate(trade.entryPriceMicro / 1_000_000.0), color = White, fontSize = 12.sp)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("السعر الحالي", color = Muted, fontSize = 11.sp)
+                            Text(formatRate(trade.currentPriceMicro / 1_000_000.0), color = Green, fontSize = 12.sp)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("سعر التصفية", color = Muted, fontSize = 11.sp)
+                            Text(formatRate(trade.liquidationPriceMicro / 1_000_000.0), color = Red, fontSize = 12.sp)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("الهامش", color = Muted, fontSize = 11.sp)
+                            Text(if (trade.marginAssetSymbol == "USD") formatUsd(trade.marginCents) else formatLira(trade.marginCents),
+                                color = White, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            NativeNotice("تنفيذ الصفقات", "نعرض بيانات الصفقات من الخادم حالياً. لن نفعّل فتح أو إغلاق الصفقات قبل استكمال ربط العمليات واختبارها دون المساس بسجلاتك الحالية.")
         }
         if (loading) item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Gold) }
     }
