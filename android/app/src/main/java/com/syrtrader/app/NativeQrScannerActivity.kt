@@ -25,6 +25,9 @@ class NativeQrScannerActivity : ComponentActivity() {
     private lateinit var previewView: PreviewView
     private lateinit var cameraExecutor: ExecutorService
     private val completed = AtomicBoolean(false)
+    private val cameraPermissionLauncher = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startCamera() else { setResult(RESULT_CANCELED); finish() }
+    }
     private val scanner by lazy {
         BarcodeScanning.getClient(
             com.google.mlkit.vision.barcode.BarcodeScannerOptions.Builder()
@@ -69,7 +72,7 @@ class NativeQrScannerActivity : ComponentActivity() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             startCamera()
         } else {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.CAMERA), REQUEST_CAMERA)
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }
 
@@ -102,11 +105,6 @@ class NativeQrScannerActivity : ComponentActivity() {
         }, ContextCompat.getMainExecutor(this))
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_CAMERA && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) startCamera()
-        else { setResult(RESULT_CANCELED); finish() }
-    }
 
     override fun onDestroy() {
         runCatching { scanner.close() }
