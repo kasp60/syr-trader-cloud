@@ -2453,7 +2453,19 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     return true;
   };
   window.acceptWalletQrValue=acceptWalletQrValue;
+  window.addEventListener("lirtak:qr-result",event=>{
+    const value=event.detail?.value;
+    if(value)acceptWalletQrValue(value);
+  });
   const startWalletScanner=async()=>{
+    if(window.LirtakNative&&typeof window.LirtakNative.scanQr==="function"){
+      $("walletScannerWrap").classList.remove("hidden");
+      $("stopWalletScanner").classList.remove("hidden");
+      $("walletScannerStatus").textContent="يتم تشغيل ماسح QR الأصلي...";
+      message($("transferMessage"),"افتح الكاميرا ووجّهها نحو رمز QR للمستلم.","success");
+      window.LirtakNative.scanQr();
+      return;
+    }
     if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){
       $("walletScannerWrap").classList.add("hidden");
       const reason=!window.isSecureContext?"insecure-context":"getUserMedia-unavailable";
