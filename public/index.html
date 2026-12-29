@@ -633,8 +633,8 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
           <section class="profile-community-card">
             <div class="profile-section-heading"><div><h3>الدعم والمجتمع</h3><p>نحن هنا لمساعدتك ومتابعة أخبار ليرتك</p></div></div>
             <div class="profile-community-actions">
-              <a class="profile-community-link support" href="https://t.me/Lirtak963" target="_blank" rel="noopener"><span class="profile-link-icon">✆</span><span><strong>تواصل مع الدعم الفني</strong><small>@Lirtak963 · محادثة مباشرة</small></span><b>↗</b></a>
-              <a class="profile-community-link channel" href="https://t.me/syriatrader_app" target="_blank" rel="noopener"><span class="profile-link-icon">◉</span><span><strong>قناة ليرتك الرسمية</strong><small>تابع التحديثات والإعلانات</small></span><b>↗</b></a>
+              <a class="profile-community-link support" href="https://t.me/Lirtak963" target="_blank" rel="noopener noreferrer"><span class="profile-link-icon">✆</span><span><strong>تواصل مع الدعم الفني</strong><small>@Lirtak963 · محادثة مباشرة</small></span><b>↗</b></a>
+              <a class="profile-community-link channel" href="https://t.me/syriatrader_app" target="_blank" rel="noopener noreferrer"><span class="profile-link-icon">◉</span><span><strong>قناة ليرتك الرسمية</strong><small>تابع التحديثات والإعلانات</small></span><b>↗</b></a>
             </div>
           </section>
           <section class="profile-security-card">
@@ -723,7 +723,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
             <div id="withdrawMessage" class="message" role="status"></div>
             <div class="divider"></div></section></section><section id="walletTabQr" class="wallet-operation-panel" data-wallet-panel="qr" role="tabpanel"><section class="subpanel">
             <h3>تحويل الليرة</h3>
-            <div class="notice" style="margin:12px 0"><a id="walletSupportLink" href="https://t.me/Lirtak963" target="_blank" rel="noopener">الدعم · @Lirtak963</a></div>
+            <a class="notice wallet-support-notice" id="walletSupportLink" href="https://t.me/Lirtak963" target="_blank" rel="noopener noreferrer" style="display:block;margin:12px 0;text-decoration:none;color:inherit">الدعم · @Lirtak963</a>
             <div class="wallet-qr-actions">
               <button type="button" class="primary" id="openReceiveQr">استلام ليرة · QR</button>
               <button type="button" id="openSendQr">إرسال ليرة · مسح QR</button>
@@ -1086,7 +1086,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       ((Number(usd?.balanceMinor || 0) / 100) * Number(data.exchangeRate?.rate || 0));
     dailyPortfolioSnapshot = {totalSyp, exchangeRate:currentWalletRate};
     renderPortfolioUI();
-    void loadDailyPortfolioChange();
+    void loadPaperMarket().then(() => loadDailyPortfolioChange());
     $("sypBalance").textContent = Number(syp?.balanceMinor || 0).toLocaleString("en-US");
     $("usdBalance").textContent = (Number(usd?.balanceMinor || 0) / 100).toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2});
     const rateText = data.exchangeRate?.rate > 0
@@ -1101,7 +1101,6 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     $("exchangeRateInput").dataset.originalRate = String(data.exchangeRate?.rate||"");
     loadLedger();
     loadFinanceRequests();
-    loadPaperMarket();
     loadPaperHistory();
     loadTradingChart();
     connectMarketStream();
@@ -1110,9 +1109,10 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       loadAdminUsers(); loadAdminWallets(); loadAdminMarketInstruments(); loadAdminFinanceRequests(); loadVirtualCapital();
     } else $("adminPanel").classList.add("hidden");
   };
-  setInterval(() => {
+  setInterval(async () => {
     if (document.visibilityState !== "visible" || $("accountPanel")?.classList.contains("hidden") || !dailyPortfolioSnapshot) return;
-    void loadDailyPortfolioChange();
+    await loadPaperMarket();
+    await loadDailyPortfolioChange();
   }, 15000);
   let pullStartY=0,pullStartX=0,pullTracking=false,pullReady=false,pullRefreshing=false,pullHoldTimer=null;
   const refreshButton=$("refreshAppDataButton");
