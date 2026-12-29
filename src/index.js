@@ -1,6 +1,7 @@
 import { marketQuote, tradeReserveLock } from "./reserve-risk.js";
 
 import { summarizeOpenTradePnl } from "./trading-performance.js";
+import { collectLirtakHedgeHoldingFees } from "./lirtak-live.js";
 import { ensureD1Column } from "./d1-schema.js";
 export { MarketStream } from "./market-stream.js";
 
@@ -1682,6 +1683,21 @@ export default {
     return new Response("SYR TRADER assets are not configured.", { status: 503 });
   },
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil((async()=>{const stats=await runScheduledMarketBots(env.DB,env);console.log("SYR_TRADER_MARKET_CRON",{scheduledTime:controller.scheduledTime,...stats});})());
+    ctx.waitUntil((async()=>{
+      const [marketResult,feeResult]=await Promise.allSettled([
+        runScheduledMarketBots(env.DB,env),
+        collectLirtakHedgeHoldingFees(env)
+      ]);
+      if(marketResult.status==="fulfilled"){
+        console.log("SYR_TRADER_MARKET_CRON",{scheduledTime:controller.scheduledTime,...marketResult.value});
+      }else{
+        console.error("SYR_TRADER_MARKET_CRON_ERROR",marketResult.reason instanceof Error?marketResult.reason.message:String(marketResult.reason));
+      }
+      if(feeResult.status==="fulfilled"){
+        console.log("LIRTAK_HEDGE_FEE_CRON",{scheduledTime:controller.scheduledTime,...feeResult.value});
+      }else{
+        console.error("LIRTAK_HEDGE_FEE_CRON_ERROR",feeResult.reason instanceof Error?feeResult.reason.message:String(feeResult.reason));
+      }
+    })());
   }
 };
