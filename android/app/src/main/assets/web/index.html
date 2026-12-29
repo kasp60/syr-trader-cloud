@@ -52,8 +52,11 @@
   }
   </script>
   <style>
+    @font-face{font-family:"LirtakArabic";src:url("/native-assets/fonts/NotoSansArabic.ttf") format("truetype");font-style:normal;font-weight:100 900;font-display:swap}
+    @font-face{font-family:"LirtakLatin";src:url("/native-assets/fonts/Inter.ttf") format("truetype");font-style:normal;font-weight:100 900;font-display:swap}
+
     :root{color-scheme:dark;--bg:#101d33;--panel:#29496b;--line:#547da5;--text:#ffffff;--muted:#d5e6f7;--accent:#27f0bd;--danger:#ff747f}
-    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#245b83 0,transparent 42%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#245b83 0,transparent 42%),var(--bg);color:var(--text);font-family:"LirtakArabic","LirtakLatin",system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
     header{display:flex;align-items:center;justify-content:space-between;padding:18px max(5vw,18px);border-bottom:1px solid var(--line)}
     .brand{font-weight:800;letter-spacing:.08em}.brand span{color:var(--accent)}.brand-powered{display:block;margin-top:3px;font-size:10px;font-weight:600;letter-spacing:.12em;color:#aebed2;text-align:right}.brand-powered strong{color:#35e3c1;font-weight:800}.status{font-size:12px;color:var(--muted);border:1px solid var(--line);padding:7px 11px;border-radius:30px}.header-statuses{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}.stream-status{border-color:rgba(40,217,176,.2)}.stream-status.is-reconnecting{color:#f6c85f;border-color:rgba(246,200,95,.35)}.stream-status.is-reconnecting:before{background:#f6c85f;box-shadow:0 0 9px rgba(246,200,95,.7)}.stream-status.is-offline{color:#ff8585;border-color:rgba(255,133,133,.35)}.stream-status.is-offline:before{background:#ff8585;box-shadow:0 0 9px rgba(255,133,133,.7)}
     main{max-width:1080px;margin:42px auto;padding:0 20px}.eyebrow{color:var(--accent);font-size:13px;font-weight:700}
