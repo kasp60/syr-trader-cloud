@@ -707,7 +707,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
               <label for="terminalOrderType">طريقة تنفيذ الصفقة</label><select id="terminalOrderType"><option value="market">تنفيذ فوري بسعر السوق</option><option value="limit">أمر معلّق بسعر أحدده</option></select>
               <div id="terminalLimitPriceWrap" class="hidden"><label for="terminalLimitPrice">السعر المحدد (ليرة)</label><input id="terminalLimitPrice" type="number" min="0.01" step="0.01" placeholder="أدخل السعر الذي تريد التنفيذ عنده"><p class="limit-order-hint">الشراء يتفعل عند وصول السعر إلى الحد أو أقل، والبيع عند وصوله إلى الحد أو أعلى.</p></div>
               <label for="terminalLeverage">الرافعة المالية <strong id="terminalLeverageValue">1x</strong></label><input id="terminalLeverage" class="leverage-slider" type="range" min="1" max="20" step="1" value="1" aria-valuemin="1" aria-valuemax="20" aria-valuenow="1"><div class="leverage-scale"><span>1x</span><span>20x</span></div>
-              <label id="terminalAmountLabel" for="terminalQuantity">الهامش بالليرة</label><input id="terminalQuantity" type="number" min="1" step="1" placeholder="أدخل مبلغ الهامش" required>
+              <label id="terminalAmountLabel" for="terminalQuantity">الهامش بالليرة</label><input id="terminalQuantity" type="number" min="1" step="1" placeholder="أدخل مبلغ الهامش" required><p id="terminalCrossMarginPreview" class="limit-order-hint" aria-live="polite">الهامش المتقاطع: يُحسب سعر التصفية اعتماداً على رصيد المحفظة المتاح وإجمالي الهوامش المفتوحة.</p>
               <button class="primary" type="submit">فتح الصفقة</button>
             </form>
             <div id="terminalMessage" class="message" role="status"></div>
@@ -1601,6 +1601,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
           addDetail("الهامش المحجوز",margin.toLocaleString("en-US",{maximumFractionDigits:2})+" "+asset);
           addDetail("حجم العقد",qty);
           addDetail("الرافعة المالية",Number(t.leverage)+"x");
+          addDetail("نظام الهامش","Cross Margin");
           addDetail("الربح / الخسارة التقديرية",(pnl>0?"+":"")+pnl.toLocaleString("en-US",{maximumFractionDigits:2})+" "+asset,pnl>=0?"profit-value":"loss-value","pnl");
           const close=document.createElement("button");close.type="button";close.className="close-contract-button";close.textContent="إغلاق الصفقة";
           close.addEventListener("click",async()=>{close.disabled=true;try{const result=await api("/api/paper/trade-close",{method:"POST",body:JSON.stringify({tradeId:t.id})});message($("terminalMessage"),"تم إغلاق الصفقة. الربح/الخسارة: "+(Number(result.pnlCents)/100).toLocaleString("en-US",{maximumFractionDigits:2})+" دولار","success");latestOpenTrades=latestOpenTrades.filter(trade=>String(trade.id)!==String(t.id));renderOpenTradeCards(latestOpenTrades);loadPaperMarket().catch(()=>{});}catch(e){message($("terminalMessage"),e.message,"error");close.disabled=false;}});
@@ -1694,9 +1695,27 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     return false;
   };
   let chartRangeMs=60000,chartVisibleCount=60,latestChartPoints=[],latestOpenTrades=[];
+  const updateCrossMarginPreview=()=>{
+    const target=$("terminalCrossMarginPreview");if(!target)return;
+    const isLong=$("terminalSide")?.value==="buy",asset=isLong?"SYP":"USD";
+    const amount=Number($("terminalQuantity")?.value||0),leverage=Number($("terminalLeverage")?.value||1);
+    const last=latestChartPoints[latestChartPoints.length-1],entry=Number(last?.priceMicro||0);
+    const wallet=Number(portfolioWallets.find(w=>w.symbol===asset)?.balanceMinor||0);
+    if(!(amount>0&&entry>0&&Number.isInteger(leverage)&&leverage>0)){target.textContent="الهامش المتقاطع: يعتمد سعر التصفية على رصيد المحفظة الكامل بعد إدخال الهامش وتوفر سعر السوق.";return;}
+    const marginMinor=Math.round(amount*(isLong?1:100));
+    const open=portfolioOpenTrades.filter(t=>t.marginAssetSymbol===asset);
+    let equity=wallet+open.reduce((sum,t)=>sum+Number(t.marginCents||0),0)+marginMinor;
+    let totalNotional=open.reduce((sum,t)=>sum+Number(t.marginCents||0)*Number(t.leverage||1),0)+marginMinor*leverage;
+    const ownNotional=marginMinor*leverage;
+    if(!(equity>0&&totalNotional>0)){target.textContent="رصيد المحفظة غير كافٍ لحساب سعر التصفية التقديري.";return;}
+    const allocated=equity*ownNotional/totalNotional,distance=entry*allocated/ownNotional;
+    const liq=isLong?Math.max(0.000001,(entry-distance)/1000000):(entry+distance)/1000000;
+    target.textContent="سعر التصفية التقديري (Cross): "+liq.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ليرة · يعتمد على كامل رصيد المحفظة.";
+  };
   const drawMarketChart = (points,trades=latestOpenTrades) => {
     latestChartPoints=Array.isArray(points)?points:[];
     latestOpenTrades=Array.isArray(trades)?trades:[];
+    updateCrossMarginPreview();
     const svg=$("marketChart");svg.replaceChildren();const ns="http://www.w3.org/2000/svg";
     const el=(tag,attrs)=>{const n=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,String(v)));return n;};
     const addText=(x,y,value,anchor="end",size=13,color="#a9c4dc")=>{const t=el("text",{x,y,fill:color,"font-size":size,"text-anchor":anchor});t.textContent=value;svg.appendChild(t);};
@@ -1932,10 +1951,13 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
   });
   const updateTradeMarginInput=()=>{const short=$("terminalSide").value==="sell";$("terminalAmountLabel").textContent=short?"الهامش بالدولار":"الهامش بالليرة";$("terminalQuantity").min=short?"0.01":"1";$("terminalQuantity").step=short?"0.01":"1";$("terminalQuantity").placeholder=short?"أدخل مبلغ الهامش بالدولار":"أدخل مبلغ الهامش بالليرة";};
   $("terminalSide").addEventListener("change",updateTradeMarginInput);
+  $("terminalSide").addEventListener("change",updateCrossMarginPreview);
+  $("terminalQuantity").addEventListener("input",updateCrossMarginPreview);
   const setTradeSide=side=>{$("terminalSide").value=side;$("terminalSide").dispatchEvent(new Event("change"));$("terminalBuyButton").classList.toggle("active",side==="buy");$("terminalSellButton").classList.toggle("active",side==="sell");$("terminalBuyButton").setAttribute("aria-pressed",String(side==="buy"));$("terminalSellButton").setAttribute("aria-pressed",String(side==="sell"));};
   $("terminalBuyButton").addEventListener("click",()=>setTradeSide("buy"));
   $("terminalSellButton").addEventListener("click",()=>setTradeSide("sell"));
   $("terminalLeverage").addEventListener("input",()=>{$("terminalLeverageValue").textContent=$("terminalLeverage").value+"x";$("terminalLeverage").setAttribute("aria-valuenow",$("terminalLeverage").value);});
+  $("terminalLeverage").addEventListener("input",updateCrossMarginPreview);
   const updateLimitPriceVisibility=()=>{$("terminalLimitPriceWrap").classList.toggle("hidden",$("terminalOrderType").value!=="limit");$("terminalLimitPrice").required=$("terminalOrderType").value==="limit";};
   $("terminalOrderType").addEventListener("change",updateLimitPriceVisibility);
   updateTradeMarginInput();updateLimitPriceVisibility();
@@ -1952,6 +1974,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       const result=await api("/api/paper/trade-open",{method:"POST",body:JSON.stringify({instrumentId,direction,margin,leverage})});
       openedTradeData=result;
       openedTradeId=result.tradeId||null;
+      $("terminalCrossMarginPreview").textContent="سعر التصفية المحسوب بالهامش المتقاطع: "+(Number(result.liquidationPriceMicro)/1000000).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ليرة · إجمالي رصيد المحفظة.";
       $("terminalQuantity").value="";
     }
     if(openedTradeId){
@@ -2422,8 +2445,10 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
   $("quickReceive")?.addEventListener("click",()=>{document.querySelector('[data-app-page="wallet"]')?.click();document.querySelector('#page-wallet [data-wallet-tab="qr"]')?.click();$("openReceiveQr").click();});
   $("quickSend")?.addEventListener("click",()=>{document.querySelector('[data-app-page="wallet"]')?.click();document.querySelector('#page-wallet [data-wallet-tab="qr"]')?.click();$("openSendQr").click();});
   $("openReceiveQr").addEventListener("click",()=>{
-    const code=walletQrPayload();if(!code){message($("accountMessage"),"تعذر تحميل رقم حسابك.","error");return;}
+    closeWalletScanner();
+    $("sendQrPanel").classList.add("hidden");
     $("receiveQrPanel").classList.remove("hidden");
+    const code=walletQrPayload();if(!code){message($("accountMessage"),"تعذر تحميل رقم حسابك.","error");return;}
     $("walletReceiveName").textContent=$("accountName").textContent;
     $("walletReceiveCode").textContent=code;
     const qrTarget=$("walletReceiveQr");
