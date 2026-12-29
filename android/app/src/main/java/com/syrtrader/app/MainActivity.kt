@@ -10,6 +10,7 @@ import android.provider.MediaStore
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.SafeBrowsingResponse
 import android.webkit.SslErrorHandler
@@ -88,6 +89,32 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+
+    private val qrScannerLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK) {
+                val value = result.data?.getStringExtra(NativeQrScannerActivity.EXTRA_QR_VALUE).orEmpty()
+                val quoted = org.json.JSONObject.quote(value)
+                if (::webView.isInitialized && value.isNotBlank()) {
+                    webView.post {
+                        webView.evaluateJavascript(
+                            "window.dispatchEvent(new CustomEvent('lirtak:qr-result',{detail:{value:$quoted}}));",
+                            null
+                        )
+                    }
+                }
+            }
+        }
+
+    private inner class NativeBridge {
+        @JavascriptInterface
+        fun scanQr() {
+            runOnUiThread {
+                if (!isFinishing) qrScannerLauncher.launch(Intent(this@MainActivity, NativeQrScannerActivity::class.java))
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -132,6 +159,8 @@ class MainActivity : ComponentActivity() {
                 cacheMode = WebSettings.LOAD_DEFAULT
             }
         }
+
+        webView.addJavascriptInterface(NativeBridge(), "LirtakNative")
 
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = false
