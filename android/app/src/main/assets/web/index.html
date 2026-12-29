@@ -2425,8 +2425,10 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
   $("quickReceive")?.addEventListener("click",()=>{document.querySelector('[data-app-page="wallet"]')?.click();document.querySelector('#page-wallet [data-wallet-tab="qr"]')?.click();$("openReceiveQr").click();});
   $("quickSend")?.addEventListener("click",()=>{document.querySelector('[data-app-page="wallet"]')?.click();document.querySelector('#page-wallet [data-wallet-tab="qr"]')?.click();$("openSendQr").click();});
   $("openReceiveQr").addEventListener("click",()=>{
-    const code=walletQrPayload();if(!code){message($("accountMessage"),"تعذر تحميل رقم حسابك.","error");return;}
+    closeWalletScanner();
+    $("sendQrPanel").classList.add("hidden");
     $("receiveQrPanel").classList.remove("hidden");
+    const code=walletQrPayload();if(!code){message($("accountMessage"),"تعذر تحميل رقم حسابك.","error");return;}
     $("walletReceiveName").textContent=$("accountName").textContent;
     $("walletReceiveCode").textContent=code;
     const qrTarget=$("walletReceiveQr");
