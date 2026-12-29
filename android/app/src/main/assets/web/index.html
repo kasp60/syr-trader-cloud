@@ -582,6 +582,17 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     /* Six-item bottom navigation when the admin tab is available. */
     .app-nav{grid-template-columns:repeat(6,minmax(0,1fr))!important}
     .app-nav:has([data-app-page="admin"][hidden]){grid-template-columns:repeat(5,minmax(0,1fr))!important}
+
+    .deposit-instructions{margin:14px 0 18px;padding:16px;border:1px solid rgba(201,169,110,.32);border-radius:16px;background:linear-gradient(145deg,rgba(201,169,110,.10),rgba(21,37,50,.92));box-shadow:0 10px 26px rgba(0,0,0,.14)}
+    .deposit-instructions>p{margin:0 0 14px;color:#e7edf3;font-size:13px;line-height:1.9}
+    .deposit-id-card{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;border:1px solid rgba(255,255,255,.11);border-radius:12px;background:rgba(5,13,22,.42)}
+    .deposit-id-number{direction:ltr;font-size:clamp(21px,5vw,26px);font-weight:900;letter-spacing:1px;color:#f5dcae;font-variant-numeric:tabular-nums}
+    .deposit-copy-button,.deposit-support-button{border:1px solid rgba(201,169,110,.45);border-radius:10px;padding:9px 14px;font-weight:800;cursor:pointer}
+    .deposit-copy-button{margin-inline-start:auto;background:linear-gradient(135deg,#d9bd88,#b38b51);color:#171b20}
+    .deposit-copy-status{flex-basis:100%;min-height:17px;color:#54d6a1;font-size:12px}
+    .deposit-support-button{display:flex;justify-content:center;width:100%;margin-top:12px;background:linear-gradient(135deg,#1769aa,#2589d8);border-color:rgba(75,160,245,.5);color:#fff}
+    .deposit-copy-button:focus-visible,.deposit-support-button:focus-visible{outline:2px solid #f0b90b;outline-offset:3px}
+
 </style>
 </head>
 <body>
@@ -743,6 +754,15 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
             <div id="walletExchangeMessage" class="message" role="status"></div>
           </section></section><section id="walletTabDeposit" class="wallet-operation-panel" data-wallet-panel="deposit" role="tabpanel"><section class="subpanel wallet-form-card"><h3 style="margin-top:22px">إيداع بالدولار</h3>
             <p class="muted">أدخل المبلغ وأرفق إثبات الإيداع.</p>
+            <section class="deposit-instructions" aria-labelledby="depositInstructionsTitle">
+              <p id="depositInstructionsTitle">لإتمام الإيداع، يرجى تحويل المبلغ بعملة USDT إلى المعرّف (ID) التالي، أو التواصل مع فريق الدعم للحصول على وسائل إيداع أخرى:</p>
+              <div class="deposit-id-card">
+                <strong class="deposit-id-number" dir="ltr">1186514708</strong>
+                <button type="button" id="copyDepositId" class="deposit-copy-button">نسخ ID</button>
+                <span id="depositIdCopyStatus" class="deposit-copy-status" role="status" aria-live="polite"></span>
+              </div>
+              <button type="button" class="deposit-support-button" data-app-page="support">التواصل مع الدعم</button>
+            </section>
             <form id="depositForm">
               <label for="depositAmount">مبلغ الإيداع بالدولار</label><input id="depositAmount" type="number" min="0.01" max="10000000" step="0.01" required><small class="muted">المبلغ بالدولار، من 0.01 حتى 10,000,000 وبحد أقصى منزلتين عشريتين.</small>
               <label for="depositProof">صورة إثبات التحويل</label><input id="depositProof" type="file" accept="image/jpeg,image/png,image/webp" required>
@@ -1891,6 +1911,17 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     else if(page==="wallet"){loadLedger();loadFinanceRequests();}
     else if(page==="admin"&&window.__syrIsAdmin){loadAdminUsers();loadAdminWallets();loadAdminMarketInstruments();loadAdminFinanceRequests();loadPlatformReserve();}
   };
+  $("copyDepositId")?.addEventListener("click",async()=>{
+    const value="1186514708",status=$("depositIdCopyStatus");
+    let copied=false;
+    try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(value);copied=true;}}catch(_){}
+    if(!copied){
+      const field=document.createElement("textarea");field.value=value;field.setAttribute("readonly","");
+      field.style.position="fixed";field.style.opacity="0";document.body.appendChild(field);field.select();
+      try{copied=document.execCommand("copy");}catch(_){}field.remove();
+    }
+    status.textContent=copied?"تم النسخ":"تعذر النسخ؛ حاول مرة أخرى.";
+  });
   document.addEventListener("click",event=>{
     const button=event.target.closest?.("[data-app-page]");
     if(!button||!document.contains(button))return;
