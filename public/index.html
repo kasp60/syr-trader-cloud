@@ -527,6 +527,37 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
 #page-wallet .wallet-records-grid h4{margin:0 0 10px;color:#e7c779;font-size:13px}
 #page-wallet .wallet-records-grid .ledger-row{gap:9px;align-items:flex-start}
 @media(max-width:560px){#page-wallet .wallet-balance-cards{gap:8px}#page-wallet .wallet-balance-card{padding:12px 10px}#page-wallet .wallet-operation-tabs{gap:3px;padding:4px}#page-wallet .wallet-operation-tabs button{font-size:10px;padding:9px 3px}#page-wallet .wallet-records-grid{grid-template-columns:1fr}#page-wallet .wallet-account-number{gap:8px}}
+
+/* Profile page presentation only */
+#page-profile{display:grid;gap:16px}
+#page-profile .profile-hero-card,#page-profile .profile-community-card,#page-profile .profile-security-card{padding:20px;border:1px solid #30445a;border-radius:18px;background:linear-gradient(145deg,#14263b,#0d1929)}
+#page-profile .profile-card-heading{display:flex;align-items:center;gap:13px;flex-wrap:wrap;padding-bottom:17px;border-bottom:1px solid #ffffff16}
+#page-profile .profile-avatar{width:54px;height:54px;display:grid;place-items:center;border-radius:16px;background:linear-gradient(145deg,#e7c77f,#9e7936);color:#17202b;font-size:27px;font-weight:900}
+#page-profile .profile-eyebrow{font-size:9px;letter-spacing:.18em;color:#d9b96f;font-weight:800}
+#page-profile .profile-card-heading h2{margin:3px 0;font-size:19px;color:#f5f0e5}
+#page-profile .profile-card-heading p,#page-profile .profile-section-heading p{margin:0;color:#9aadc1;font-size:12px}
+#page-profile .profile-active-badge{margin-inline-start:auto;padding:7px 11px;border:1px solid #31b98755;border-radius:30px;background:#1b9b6818;color:#6fe0ad;font-size:11px;font-weight:800}
+#page-profile .profile-active-badge i{display:inline-block;width:7px;height:7px;margin-inline-end:5px;border-radius:50%;background:#36d399}
+#page-profile .profile-identity-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding-top:17px}
+#page-profile .profile-identity-item{min-width:0;padding:12px;border:1px solid #ffffff10;border-radius:12px;background:#09152266;display:grid;gap:7px}
+#page-profile .profile-identity-item>span{font-size:11px;color:#9aadc1}
+#page-profile .profile-identity-item>strong,#page-profile .profile-id-row strong{font-size:14px;color:#f1e8d7;overflow-wrap:anywhere}
+#page-profile .profile-id-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#page-profile .profile-id-row button{padding:5px 10px;border:1px solid #cba95e66;border-radius:8px;background:#d6ad581a;color:#f0cf83;font-size:11px}
+#page-profile #profileCopyStatus{min-height:14px;color:#78d8aa;font-size:10px}
+#page-profile .profile-section-heading{margin-bottom:15px}
+#page-profile .profile-section-heading h3{margin:0 0 5px;color:#f2e6ca;font-size:16px}
+#page-profile .profile-community-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#page-profile .profile-community-link{min-width:0;display:flex;align-items:center;gap:11px;padding:14px;border:1px solid #354b63;border-radius:13px;background:#0a1725;color:#f0e7d4;text-decoration:none}
+#page-profile .profile-link-icon{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border-radius:11px;background:#d6ad581c;color:#e7c77f;font-size:20px}
+#page-profile .profile-community-link>span:nth-child(2){display:grid;gap:4px;min-width:0}
+#page-profile .profile-community-link strong{font-size:12px}
+#page-profile .profile-community-link small{font-size:10px;color:#9aadc1;overflow-wrap:anywhere}
+#page-profile .profile-community-link>b{margin-inline-start:auto;color:#d8b66d}
+#page-profile .profile-password-panel{margin:0;padding:16px;background:#0a1725;border-color:#354b63}
+#page-profile .account-session-actions{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap}
+#page-profile #logoutButton{border-color:#9e5360;color:#ff9ca7}
+@media(max-width:560px){#page-profile .profile-hero-card,#page-profile .profile-community-card,#page-profile .profile-security-card{padding:14px}#page-profile .profile-identity-grid{gap:8px}#page-profile .profile-identity-item{padding:10px 8px}#page-profile .profile-community-actions{grid-template-columns:1fr}#page-profile .profile-card-heading h2{font-size:17px}}
 </style>
 </head>
 <body>
@@ -588,22 +619,41 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
                 </section>
 
         <section id="page-profile" class="app-page">
-        <section class="subpanel">
-          <h3>تغيير كلمة المرور</h3>
-          <form id="changePasswordForm">
-            <label for="currentPassword">كلمة المرور الحالية</label>
-            <input id="currentPassword" type="password" autocomplete="current-password" required maxlength="128">
-            <label for="newPassword">كلمة المرور الجديدة</label>
-            <input id="newPassword" type="password" autocomplete="new-password" required minlength="10" maxlength="128">
-            <div class="form-actions"><button type="submit">حفظ كلمة المرور الجديدة</button></div>
-          </form>
-          <div class="message" id="passwordMessage" role="status" aria-live="polite"></div>
-        </section>
-        <div class="form-actions account-session-actions">
-          <button type="button" id="logoutOthersButton">إنهاء الجلسات الأخرى</button>
-          <button type="button" id="logoutButton">تسجيل الخروج</button>
-        </div>
-        <div class="message" id="accountMessage" role="status" aria-live="polite"></div>
+          <section class="profile-hero-card">
+            <div class="profile-card-heading"><div class="profile-avatar" aria-hidden="true">L</div><div><span class="profile-eyebrow">LIRTAK ACCOUNT</span><h2>الملف الشخصي</h2><p>معلومات حسابك وحالة العضوية</p></div><span class="profile-active-badge"><i></i> نشط ومفعّل</span></div>
+            <div class="profile-identity-grid">
+              <div class="profile-identity-item"><span>الاسم</span><strong id="profileDisplayName">—</strong></div>
+              <div class="profile-identity-item"><span>البريد الإلكتروني</span><strong id="profileEmail">—</strong></div>
+              <div class="profile-identity-item"><span>نوع الحساب</span><strong id="profileRole">—</strong></div>
+              <div class="profile-identity-item"><span>رقم العضوية · ID</span><div class="profile-id-row"><strong id="profileMemberCode">—</strong><button type="button" id="copyProfileMemberCode" aria-label="نسخ رقم العضوية">نسخ</button></div><small id="profileCopyStatus" role="status" aria-live="polite"></small></div>
+            </div>
+          </section>
+          <section class="profile-community-card">
+            <div class="profile-section-heading"><div><h3>الدعم والمجتمع</h3><p>نحن هنا لمساعدتك ومتابعة أخبار ليرتك</p></div></div>
+            <div class="profile-community-actions">
+              <a class="profile-community-link support" href="https://t.me/Lirtak963" target="_blank" rel="noopener noreferrer"><span class="profile-link-icon">✆</span><span><strong>تواصل مع الدعم الفني</strong><small>@Lirtak963 · محادثة مباشرة</small></span><b>↗</b></a>
+              <a class="profile-community-link channel" href="https://t.me/syriatrader_app" target="_blank" rel="noopener noreferrer"><span class="profile-link-icon">◉</span><span><strong>قناة ليرتك الرسمية</strong><small>تابع التحديثات والإعلانات</small></span><b>↗</b></a>
+            </div>
+          </section>
+          <section class="profile-security-card">
+            <div class="profile-section-heading"><div><h3>الأمان وإدارة الجلسات</h3><p>حافظ على أمان حسابك وأجهزتك المتصلة</p></div></div>
+            <section class="subpanel profile-password-panel">
+              <h3>تغيير كلمة المرور</h3>
+              <form id="changePasswordForm">
+                <label for="currentPassword">كلمة المرور الحالية</label>
+                <input id="currentPassword" type="password" autocomplete="current-password" required maxlength="128">
+                <label for="newPassword">كلمة المرور الجديدة</label>
+                <input id="newPassword" type="password" autocomplete="new-password" required minlength="10" maxlength="128">
+                <div class="form-actions"><button type="submit">حفظ كلمة المرور الجديدة</button></div>
+              </form>
+              <div class="message" id="passwordMessage" role="status" aria-live="polite"></div>
+            </section>
+            <div class="form-actions account-session-actions">
+              <button type="button" id="logoutOthersButton">إنهاء الجلسات الأخرى</button>
+              <button type="button" id="logoutButton">تسجيل الخروج</button>
+            </div>
+            <div class="message" id="accountMessage" role="status" aria-live="polite"></div>
+          </section>
         </section>
         <section id="page-trading" class="app-page">
           <section class="lirtak-live-markets-shell" aria-label="أسواق ليرتك"><iframe id="lirtakLiveMarketsFrame" src="/markets.html" title="أسواق ليرتك ومنصة التداول" loading="eager" referrerpolicy="same-origin"></iframe></section>
@@ -671,7 +721,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
             <div id="withdrawMessage" class="message" role="status"></div>
             <div class="divider"></div></section></section><section id="walletTabQr" class="wallet-operation-panel" data-wallet-panel="qr" role="tabpanel"><section class="subpanel">
             <h3>تحويل الليرة</h3>
-            <div class="notice" style="margin:12px 0"><a id="walletSupportLink" href="https://t.me/Lirtak963" target="_blank" rel="noopener">الدعم · @Lirtak963</a></div>
+            <div class="notice" style="margin:12px 0"><a id="walletSupportLink" href="https://t.me/Lirtak963" target="_blank" rel="noopener noreferrer">الدعم · @Lirtak963</a></div>
             <div class="wallet-qr-actions">
               <button type="button" class="primary" id="openReceiveQr">استلام ليرة · QR</button>
               <button type="button" id="openSendQr">إرسال ليرة · مسح QR</button>
@@ -853,9 +903,9 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     if (walletSupport) {
       const hasDepositAmount = depositAmount !== "" && Number.isFinite(Number(depositAmount)) && Number(depositAmount) > 0;
       const hasWithdrawalAmount = withdrawalAmount !== "" && Number.isFinite(Number(withdrawalAmount)) && Number(withdrawalAmount) > 0;
-      walletSupport.href = hasDepositAmount
-        ? supportTransferUrl(depositAmount, "USD")
-        : supportTransferUrl(hasWithdrawalAmount ? withdrawalAmount : "", "ليرة سورية");
+      walletSupport.href = "https://t.me/Lirtak963";
+      walletSupport.target = "_blank";
+      walletSupport.rel = "noopener noreferrer";
     }
   };
   const message = (target, text, kind = "") => {
@@ -1019,6 +1069,10 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     $("accountEmail").textContent = data.user.email;
     $("accountRole").textContent = data.user.role === "admin" ? "مدير" : "مستخدم";
     $("memberCodeValue").textContent = data.memberCode || "—";
+    $("profileDisplayName").textContent = data.user.displayName || "—";
+    $("profileEmail").textContent = data.user.email || "—";
+    $("profileRole").textContent = data.user.role === "admin" ? "مدير" : "مستخدم";
+    $("profileMemberCode").textContent = data.memberCode || "—";
     $("walletMemberCode").textContent = data.memberCode || "—";
     currentWalletRate = Number(data.exchangeRate?.rate || 0);
     const wallets = data.wallets || [];
@@ -1143,6 +1197,14 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     document.querySelectorAll("#page-wallet [data-wallet-tab]").forEach(tab=>{const active=tab===button;tab.classList.toggle("active",active);tab.setAttribute("aria-selected",String(active));});
     document.querySelectorAll("#page-wallet [data-wallet-panel]").forEach(panel=>panel.classList.toggle("active",panel.dataset.walletPanel===key));
   }));
+  $("copyProfileMemberCode").addEventListener("click", async () => {
+    const code=$("profileMemberCode").textContent.trim(),status=$("profileCopyStatus");
+    if(!code||code==="—"){status.textContent="رقم العضوية غير متاح.";return;}
+    let copied=false;
+    try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(code);copied=true;}}catch(_){}
+    if(!copied){const field=document.createElement("textarea");field.value=code;field.setAttribute("readonly","");field.style.position="fixed";field.style.opacity="0";document.body.appendChild(field);field.select();try{copied=document.execCommand("copy");}catch(_){}field.remove();}
+    status.textContent=copied?"تم نسخ رقم العضوية.":"تعذر النسخ؛ حاول مرة أخرى.";
+  });
   $("copyWalletMemberCode").addEventListener("click", async () => {
     const code = $("walletMemberCode").textContent.trim();
     const status = $("memberCodeCopyStatus");
