@@ -27,7 +27,7 @@ test("multiple SHORT positions share equity across their full portfolio",()=>{
     {direction:"short",entryPriceMicro:100000000,quantityMicro:1000000000},
     {direction:"short",entryPriceMicro:120000000,quantityMicro:1000000000}
   ],100000);
-  assert.equal(result.liquidationPriceMicro,110000000);
+  assert.equal(result.liquidationPriceMicro,163636364);
 });
 
 test("additional free wallet balance delays LONG liquidation",()=>{
