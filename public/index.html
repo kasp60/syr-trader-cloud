@@ -552,11 +552,11 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       <section class="panel hidden" id="accountPanel">
 
         <section id="page-dashboard" class="app-page active">
-<div class="hidden" aria-hidden="true"><span id="totalPortfolioValue"></span><span id="dailyPortfolioChange"></span><span id="sypBalance"></span><span id="usdBalance"></span><span id="exchangeRateView"></span></div>
+<div class="hidden" aria-hidden="true"><span id="totalPortfolioValue"></span><span id="dailyPortfolioChange"></span><span id="sypBalance"></span><span id="usdBalance"></span></div>
 <section class="portfolio-shell" data-portfolio-shell="dashboard">
 <div class="portfolio-topline"><div><span class="portfolio-kicker">المحفظة · LIRTAK</span><h2>إجمالي القيمة التقديرية</h2></div><div class="portfolio-currency-switch" role="group" aria-label="عملة عرض الرصيد"><button type="button" data-portfolio-currency="USD">USD</button><button type="button" data-portfolio-currency="SYP">SYP</button></div></div>
 <div class="portfolio-total" data-portfolio-value>—</div>
-<div class="portfolio-pnl-row"><span>ربح / خسارة اليوم</span><strong data-portfolio-pnl>—</strong><span class="portfolio-pnl-percent" data-portfolio-percent>—</span><svg class="portfolio-sparkline" viewBox="0 0 120 38" role="img" aria-label="منحنى قيمة المحفظة"><path data-portfolio-sparkline d="M2 28 L20 25 L38 27 L56 17 L74 20 L92 11 L118 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<div class="portfolio-pnl-row"><span>ربح / خسارة اليوم</span><strong data-portfolio-pnl>—</strong><span class="portfolio-pnl-percent" data-portfolio-percent>—</span><svg class="portfolio-sparkline" viewBox="0 0 120 38" role="img" aria-label="منحنى قيمة المحفظة"><path data-portfolio-sparkline d="M2 19 L118 19" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
 <div class="portfolio-quick-actions"><button type="button" data-portfolio-action="deposit"><span>＋</span>إيداع</button><button type="button" data-portfolio-action="send"><span>↗</span>إرسال</button><button type="button" data-portfolio-action="receive"><span>↙</span>استلام</button><button type="button" data-portfolio-action="trade"><span>⇄</span>تداول</button></div>
 </section>
         <div class="account-meta"><div class="account-meta-item"><span>الاسم</span><strong id="accountName">—</strong></div><div class="account-meta-item"><span>البريد الإلكتروني</span><strong id="accountEmail">—</strong></div><div class="account-meta-item"><span>نوع الحساب</span><strong id="accountRole" class="role-badge">مستخدم</strong></div><div class="account-meta-item"><span>رقم العضوية</span><strong id="memberCodeValue">—</strong></div></div>
@@ -636,6 +636,19 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
 <div class="portfolio-section-heading"><div><h3>توزيع الأصول والأرصدة</h3><p>تفصيل الأرصدة والمراكز المفتوحة</p></div></div>
 <div class="allocation-track" data-allocation-bar><span class="allocation-syp"></span><span class="allocation-usd"></span><span class="allocation-positions"></span></div><div class="allocation-legend" data-allocation-legend></div>
 <div class="portfolio-assets-list" data-portfolio-assets><div class="portfolio-empty">جارٍ تحميل بيانات المحفظة...</div></div></section>
+          <section class="portfolio-detail-section wallet-exchange">
+            <div class="portfolio-section-heading"><div><h3>تحويل بين الأرصدة</h3><p>تحويل بين الدولار والليرة وفق سعر الصرف المعتمد</p></div></div>
+            <div id="exchangeRateView" class="muted">سعر الصرف غير محدد من الإدارة بعد.</div>
+            <form id="walletExchangeForm">
+              <label for="exchangeDirection">اتجاه التحويل</label>
+              <select id="exchangeDirection"><option value="USD_TO_SYP">من الدولار إلى الليرة</option><option value="SYP_TO_USD">من الليرة إلى الدولار</option></select>
+              <label for="exchangeAmount">المبلغ المراد تحويله</label>
+              <input id="exchangeAmount" type="number" min="0.01" step="0.01" required placeholder="أدخل المبلغ">
+              <div id="exchangePreview" class="muted">أدخل المبلغ لمعاينة الناتج.</div>
+              <div class="form-actions"><button class="primary" type="submit">تأكيد التحويل</button></div>
+            </form>
+            <div id="walletExchangeMessage" class="message" role="status"></div>
+          </section>
           <section class="subpanel">
             <h3>تحويل الليرة</h3>
             <div class="notice" style="margin:12px 0"><a id="walletSupportLink" href="https://t.me/Lirtak963" target="_blank" rel="noopener">الدعم · @Lirtak963</a></div>
