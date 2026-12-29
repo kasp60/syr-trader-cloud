@@ -467,6 +467,8 @@ const settleLiquidatedTrades = async (db) => {
       statements.push(db.prepare("UPDATE paper_trades SET status='liquidated',closed_at=?,exit_price_micro=?,pnl_cents=-? WHERE id=? AND user_id=? AND status='open' AND EXISTS(SELECT 1 FROM wallets WHERE id=? AND balance_minor=0)")
         .bind(now,Number(executable),Number(trade.marginMinor),trade.id,trade.userId,group.walletId));
     }
+    statements.push(db.prepare("UPDATE platform_reserve_balances SET balance_minor=balance_minor+MAX(0,?-deficit_minor),deficit_minor=MAX(0,deficit_minor-?),updated_at=? WHERE asset_symbol=? AND EXISTS(SELECT 1 FROM wallets WHERE id=? AND balance_minor=0)")
+      .bind(Number(freeBalance),Number(freeBalance),now,group.assetSymbol,group.walletId));
     statements.push(db.prepare("INSERT INTO ledger_entries(id,wallet_id,entry_type,amount_minor,idempotency_key,created_by,note) SELECT ?,?,'debit',?,?,?,? WHERE EXISTS(SELECT 1 FROM wallets WHERE id=? AND balance_minor=0) AND ?>0")
       .bind(crypto.randomUUID(),group.walletId,Number(freeBalance),"cross-margin:"+group.userId+":"+group.assetSymbol+":"+now,group.userId,"استهلاك الرصيد المتاح عند تصفية كامل محفظة الهامش المتقاطع",group.walletId,Number(freeBalance)));
     const result=await db.batch(statements);
