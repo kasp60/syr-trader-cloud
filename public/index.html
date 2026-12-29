@@ -1057,19 +1057,6 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     walletQrMemberCode = String(data.memberCode || "");
     currentMemberCode = walletQrMemberCode;
     refreshSupportTransferLinks();
-  // Open Telegram links directly from the user gesture; this also supports mobile WebViews.
-  const openTelegramFromTap = event => {
-    const link = event.currentTarget;
-    const url = link?.href;
-    if (!url) return;
-    event.preventDefault();
-    const opened = window.open(url, "_blank");
-    if (opened) opened.opener = null;
-    else window.location.assign(url);
-  };
-  document.querySelectorAll("#walletSupportLink, .profile-community-link").forEach(link => {
-    link.addEventListener("click", openTelegramFromTap);
-  });
     window.__syrCurrentUserId = data.user.id;
     window.__syrIsAdmin = data.user.role === "admin";
     const adminNav = document.querySelector('[data-app-page="admin"]');
@@ -2270,6 +2257,19 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
   $("depositAmount").addEventListener("input",() => { lastDepositSupportAmount=$("depositAmount").value; refreshSupportTransferLinks(); });
   $("withdrawAmount").addEventListener("input",() => { lastWithdrawSupportAmount=$("withdrawAmount").value; refreshSupportTransferLinks(); });
   refreshSupportTransferLinks();
+  // Open Telegram links directly from the user gesture; this also supports mobile WebViews.
+  const openTelegramFromTap = event => {
+    const link = event.currentTarget;
+    const url = link?.href;
+    if (!url) return;
+    event.preventDefault();
+    const opened = window.open(url, "_blank");
+    if (opened) opened.opener = null;
+    else window.location.assign(url);
+  };
+  document.querySelectorAll("#walletSupportLink, .profile-community-link").forEach(link => {
+    link.addEventListener("click", openTelegramFromTap);
+  });
   $("depositForm").addEventListener("submit",async event=>{
     event.preventDefault();const form=$("depositForm"),button=form.querySelector("button[type=submit]");button.disabled=true;
     message($("depositMessage"),"جارٍ تجهيز صورة الإثبات وإرسال الطلب...");
