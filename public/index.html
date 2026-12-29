@@ -236,7 +236,7 @@
     }
     /* Account overview navigation: remove excess top gap and keep it above the wallet card. */
     #accountPanel>h2{margin:0 0 8px!important;padding:0!important;}
-    .app-nav{position:fixed!important;left:0!important;right:0!important;bottom:max(env(safe-area-inset-bottom,0px),var(--lirtak-navigation-inset,0px))!important;top:auto!important;z-index:9999!important;width:100%!important;display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;align-items:center!important;gap:0!important;margin:0!important;padding:7px 5px!important;min-height:66px!important;background:#0B0E11!important;border:0!important;border-top:1px solid #2B3139!important;border-radius:0!important;box-shadow:0 -8px 24px rgba(0,0,0,.22)!important;backdrop-filter:none!important}
+    .app-nav{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;z-index:9999!important;width:100%!important;display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;align-items:center!important;gap:0!important;margin:0!important;padding:7px 5px!important;min-height:66px!important;background:#0B0E11!important;border:0!important;border-top:1px solid #2B3139!important;border-radius:0!important;box-shadow:0 -8px 24px rgba(0,0,0,.22)!important;backdrop-filter:none!important}
     .app-nav button{width:100%!important;min-width:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:4px!important;padding:5px 2px!important;color:#848E9C!important;font-size:11px!important;font-weight:500!important}
     .app-nav button svg{width:21px!important;height:21px!important}
     .app-nav button[aria-current=page]{color:#F0B90B!important}
@@ -593,17 +593,18 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     .deposit-copy-button:focus-visible,.deposit-support-button:focus-visible{outline:2px solid #f0b90b;outline-offset:3px}
 
 
-    /* Android edge-to-edge: the WebView ends above system navigation, so the app bar sits at viewport bottom. */
+    /* Android edge-to-edge: MainActivity applies system-bar insets once to the WebView viewport.
+       The page reserves space only for its own fixed tab bar, never for Android's navigation bar. */
     html,body{height:100%;min-height:100%;overscroll-behavior-y:none;overscroll-behavior-x:none}
-    body{min-height:100dvh;height:100dvh;overflow-x:hidden;overscroll-behavior:none;padding-bottom:76px!important}
-    main{padding-bottom:82px!important}
+    body{min-height:100dvh;height:100dvh;overflow-x:hidden;overscroll-behavior:none;padding-bottom:0!important}
+    main{padding-bottom:76px!important}
     .app-nav{bottom:0!important;margin-bottom:0!important}
+    body.trading-mode>main{padding-bottom:0!important}
+    #accountPanel.trading-fullscreen .open-trades-section{scroll-margin-bottom:84px}
     @media(max-width:760px){
-      body{padding-bottom:76px!important}
-      main{padding-bottom:82px!important}
-      body.trading-mode main{padding-bottom:82px!important}
-      #accountPanel.trading-fullscreen>#page-trading{min-height:calc(100dvh - 8px)!important}
-      #accountPanel.trading-fullscreen .lirtak-live-markets-shell{height:calc(100dvh - 126px);max-height:calc(100dvh - 126px)}
+      body{padding-bottom:0!important}
+      main{padding-bottom:76px!important}
+      body.trading-mode>main{padding-bottom:0!important}
     }
 
   </style>
