@@ -406,9 +406,9 @@ function ensureLightweightChart(){
   handleScale:{axisPressedMouseMove:{time:true,price:true},mouseWheel:true,pinch:true},
   localization:{locale:"en-US",priceFormatter:v=>Number(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:4})}
  });
- candleSeries=chartInstance.addCandlestickSeries({upColor:"#25c990",downColor:"#ef6676",borderUpColor:"#25c990",borderDownColor:"#ef6676",wickUpColor:"#25c990",wickDownColor:"#ef6676",priceLineVisible:true,lastValueVisible:true,priceFormat:{type:"price",precision:4,minMove:.0001}});
- ma7Series=chartInstance.addLineSeries({color:"#f6c85f",lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
- ma25Series=chartInstance.addLineSeries({color:"#63b3ff",lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+ candleSeries=chartInstance.addSeries(LightweightCharts.CandlestickSeries, {upColor:"#25c990",downColor:"#ef6676",borderUpColor:"#25c990",borderDownColor:"#ef6676",wickUpColor:"#25c990",wickDownColor:"#ef6676",priceLineVisible:true,lastValueVisible:true,priceFormat:{type:"price",precision:4,minMove:.0001}});
+ ma7Series=chartInstance.addSeries(LightweightCharts.LineSeries, {color:"#f6c85f",lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+ ma25Series=chartInstance.addSeries(LightweightCharts.LineSeries, {color:"#63b3ff",lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
  liveAreaSeries=chartInstance.addAreaSeries({topColor:"rgba(37,201,144,.32)",bottomColor:"rgba(37,201,144,.02)",lineColor:"#25c990",lineWidth:2,priceLineVisible:true,lastValueVisible:true,crosshairMarkerVisible:true});
  const ro=new ResizeObserver(entries=>{const r=entries[0]?.contentRect;if(r&&chartInstance)chartInstance.applyOptions({width:Math.max(300,Math.floor(r.width)),height:Math.max(180,Math.floor(r.height))})});
  ro.observe(host);host._lirtakResizeObserver=ro;
