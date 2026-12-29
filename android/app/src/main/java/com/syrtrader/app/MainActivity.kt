@@ -247,6 +247,15 @@ private fun LirtakRoot(activity: MainActivity) {
                                     busy = false
                                 }
                             }
+                        },
+                        onHistory={id ->
+                            scope.launch {
+                                try {
+                                    val response=api.liveHistory(id)
+                                    if(response.isSuccessful) history=response.body()?.history ?: emptyList()
+                                    else error=response.errorBody()?.string() ?: "تعذر تحميل مخطط الأداة"
+                                } catch(e:Exception) { error=e.message ?: "تعذر تحميل مخطط الأداة" }
+                            }
                         }
                     )
                     "wallet" -> WalletScreen(account!!,ledger,memberCode,loading,busy,
@@ -396,12 +405,12 @@ private fun DashboardScreen(account:AccountResponse,market:LiveMarketResponse?,p
 }
 
 @Composable
-private fun TradingScreen(market:LiveMarketResponse?,positions:PositionsResponse?,history:List<LiveHistoryPoint>,loading:Boolean,busy:Boolean,onOpen:(String,String,String,Int)->Unit,onClose:(String)->Unit) {
+private fun TradingScreen(market:LiveMarketResponse?,positions:PositionsResponse?,history:List<LiveHistoryPoint>,loading:Boolean,busy:Boolean,onOpen:(String,String,String,Int)->Unit,onClose:(String)->Unit,onHistory:(String)->Unit) {
     var instrument by remember { mutableStateOf("xau-usd") }; var direction by remember { mutableStateOf("long") }; var margin by remember { mutableStateOf("10.00") }; var leverage by remember { mutableIntStateOf(1) }
     val quote=market?.quotes?.firstOrNull{it.id==instrument}
     LazyColumn(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(bottom=20.dp)) {
         item { Text("التداول",color=White,fontSize=22.sp,fontWeight=FontWeight.Bold); Text("تنفيذ مباشر عبر محرك LIRTAK · حساب تجريبي",color=Muted,fontSize=12.sp) }
-        item { Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) { listOf("xau-usd" to "الذهب","xag-usd" to "الفضة","btc-usd" to "BTC","usoil-usd" to "النفط").forEach{(id,label)->FilterChip(selected=instrument==id,onClick={instrument=id},label={Text(label)})} } }
+        item { Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) { listOf("xau-usd" to "الذهب","xag-usd" to "الفضة","btc-usd" to "BTC","usoil-usd" to "النفط").forEach{(id,label)->FilterChip(selected=instrument==id,onClick={instrument=id;onHistory(id)},label={Text(label)})} } }
         item { Surface(color=Panel,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()) { Column(Modifier.padding(14.dp)) {
             Text(quote?.symbol?:instrument.uppercase(),color=Gold,fontWeight=FontWeight.Bold)
             Text(if(quote!=null)rateText(quote.midMicro/1e6) else "—",color=Green,fontSize=28.sp,fontWeight=FontWeight.Bold)
