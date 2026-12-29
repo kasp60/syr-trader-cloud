@@ -3,6 +3,15 @@ package com.syrtrader.app
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.core.content.FileProvider
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -84,6 +93,17 @@ private fun LirtakRoot(activity: MainActivity) {
     var error by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     var tab by remember { mutableStateOf("home") }
+    var kycStatus by remember { mutableStateOf<KycStatusResponse?>(null) }
+    var frontKycUri by remember { mutableStateOf<Uri?>(null) }
+    var backKycUri by remember { mutableStateOf<Uri?>(null) }
+    var cameraUri by remember { mutableStateOf<Uri?>(null) }
+    var cameraSide by remember { mutableStateOf("front") }
+    var adminKyc by remember { mutableStateOf<List<AdminKycRequest>>(emptyList()) }
+    var adminUsers by remember { mutableStateOf<List<AdminUser>>(emptyList()) }
+    var adminFinance by remember { mutableStateOf<AdminFinanceRequestsResponse?>(null) }
+    var selectedKyc by remember { mutableStateOf<String?>(null) }
+    var kycFrontBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var kycBackBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
     suspend fun reload() {
         val me=api.me()
@@ -101,6 +121,12 @@ private fun LirtakRoot(activity: MainActivity) {
         if(tab=="wallet") {
             val l=api.ledger(); if(l.isSuccessful) ledger=l.body()
             val c=api.memberCode(); if(c.isSuccessful) memberCode=c.body()?.memberCode
+        }
+        val k=api.kycStatus(); if(k.isSuccessful && k.body()?.ok==true) kycStatus=k.body()
+        if(tab=="admin" && account?.user?.role=="admin") {
+            val requests=api.adminKycRequests(); if(requests.isSuccessful && requests.body()?.ok==true) adminKyc=requests.body()?.requests?:emptyList()
+            val users=api.adminUsers(); if(users.isSuccessful && users.body()?.ok==true) adminUsers=users.body()?.users?:emptyList()
+            val finance=api.adminFinanceRequests(); if(finance.isSuccessful && finance.body()?.ok==true) adminFinance=finance.body()
         }
     }
     fun refresh() { scope.launch { loading=true; error=null; try { reload() } catch(e:Exception) { error=e.message ?: "تعذر الاتصال بالخادم" } finally { loading=false } } }
@@ -124,6 +150,37 @@ private fun LirtakRoot(activity: MainActivity) {
         }
     }
 
+    val cameraLauncher=rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        if(success && cameraUri!=null) {
+            if(cameraSide=="front") frontKycUri=cameraUri else backKycUri=cameraUri
+            notice=if(cameraSide=="front") "تم التقاط الوجه الأمامي للهوية" else "تم التقاط الوجه الخلفي للهوية"
+        } else error="لم يتم التقاط الصورة"
+    }
+    fun captureKyc(side:String) {
+        try {
+            cameraSide=side
+            val folder=File(activity.cacheDir,"kyc").apply { mkdirs() }
+            val file=File(folder,"identity-${side}-${UUID.randomUUID()}.jpg")
+            cameraUri=FileProvider.getUriForFile(activity,"${activity.packageName}.fileprovider",file)
+            cameraLauncher.launch(cameraUri!!)
+        } catch(e:Exception) { error=e.message ?: "تعذر فتح الكاميرا" }
+    }
+    fun submitKyc() {
+        val front=frontKycUri; val back=backKycUri
+        if(front==null || back==null) { error="التقط صورتي الهوية الأمامية والخلفية أولاً"; return }
+        scope.launch {
+            busy=true; error=null; notice=null
+            try {
+                val frontBytes=compressKycImage(activity,front)
+                val backBytes=compressKycImage(activity,back)
+                val frontPart=MultipartBody.Part.createFormData("front","identity-front.jpg",frontBytes.toRequestBody("image/jpeg".toMediaTypeOrNull()))
+                val backPart=MultipartBody.Part.createFormData("back","identity-back.jpg",backBytes.toRequestBody("image/jpeg".toMediaTypeOrNull()))
+                val result=api.submitKyc(frontPart,backPart)
+                if(!result.isSuccessful || result.body()?.ok!=true) error=result.body()?.error ?: result.errorBody()?.string() ?: "تعذر إرسال التوثيق"
+                else { notice="تم إرسال صور الهوية للمراجعة"; frontKycUri=null; backKycUri=null; reload() }
+            } catch(e:Exception) { error=e.message ?: "تعذر إرسال صور الهوية" } finally { busy=false }
+        }
+    }
     if(account==null) {
         LoginScreen(loading || busy,error,{ email,password ->
             scope.launch { busy=true; error=null; try {
@@ -208,9 +265,45 @@ private fun LirtakRoot(activity: MainActivity) {
                         onDeposit={amount -> depositAmountPending=amount; depositPicker.launch("image/*") },
                         onLookup={code -> scope.launch { busy=true; error=null; try { val r=api.lookupMember(code); if(r.isSuccessful && r.body()?.ok==true) notice="المستلم: "+(r.body()?.displayName ?: ""); else error=r.body()?.error ?: "رقم العضوية غير موجود" } catch(e:Exception) { error=e.message } finally { busy=false } } }
                     )
-                    "profile" -> ProfileScreen(account!!,onLogout={ scope.launch { try { api.logout() } catch(_:Exception){}; ApiClient.clearSession(activity); account=null; market=null; positions=null; ledger=null } })
+                    "profile" -> ProfileScreen(account!!,kycStatus,frontKycUri!=null,backKycUri!=null,busy,
+                        onCaptureFront={captureKyc("front")},onCaptureBack={captureKyc("back")},onSubmitKyc={submitKyc()},
+                        onLogout={ scope.launch { try { api.logout() } catch(_:Exception){}; ApiClient.clearSession(activity); account=null; market=null; positions=null; ledger=null } })
                     "support" -> SupportScreen { url -> try { activity.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) } catch(_:Exception){} }
-                    else -> Notice("لوحة الإدارة","ستُستكمل في الدفعة التالية.")
+                    "admin" -> AdminPanelScreen(adminKyc,adminUsers,adminFinance,selectedKyc,kycFrontBitmap,kycBackBitmap,loading,busy,
+                        onLoadImages={ id ->
+                            scope.launch {
+                                busy=true; error=null; selectedKyc=id; kycFrontBitmap=null; kycBackBitmap=null
+                                try {
+                                    val front=api.adminKycImage(id,"front"); val back=api.adminKycImage(id,"back")
+                                    if(front.isSuccessful && back.isSuccessful) {
+                                        kycFrontBitmap=BitmapFactory.decodeByteArray(front.body()?.bytes(),0,front.body()?.contentLength()?.toInt()?:0)
+                                        kycBackBitmap=BitmapFactory.decodeByteArray(back.body()?.bytes(),0,back.body()?.contentLength()?.toInt()?:0)
+                                    } else error="تعذر تحميل صور الهوية"
+                                } catch(e:Exception) { error=e.message ?: "تعذر تحميل الصور" } finally { busy=false }
+                            }
+                        },
+                        onReview={id,decision ->
+                            scope.launch {
+                                busy=true; error=null
+                                try {
+                                    val r=api.reviewKyc(JsonObject().apply { addProperty("requestId",id); addProperty("decision",decision) })
+                                    if(!r.isSuccessful || r.body()?.ok!=true || r.body()?.imagesDeleted!=true) error=r.body()?.error ?: "لم يكتمل حذف الصور وتثبيت القرار"
+                                    else { notice=if(decision=="verified") "تم توثيق الحساب وحذف الصور" else "تم رفض التوثيق وحذف الصور"; selectedKyc=null; kycFrontBitmap=null; kycBackBitmap=null; reload() }
+                                } catch(e:Exception) { error=e.message ?: "تعذرت مراجعة الطلب" } finally { busy=false }
+                            }
+                        },
+                        onUserStatus={id,status ->
+                            scope.launch {
+                                busy=true; error=null
+                                try {
+                                    val r=api.updateUserStatus(JsonObject().apply { addProperty("userId",id); addProperty("status",status) })
+                                    if(!r.isSuccessful || r.body()?.ok!=true) error=r.body()?.error ?: "تعذر تحديث حالة الحساب"
+                                    else { notice="تم تحديث حالة الحساب"; reload() }
+                                } catch(e:Exception) { error=e.message ?: "تعذر تحديث الحساب" } finally { busy=false }
+                            }
+                        },
+                        onRefresh={refresh()}
+                    )
                 }
             }
         }
