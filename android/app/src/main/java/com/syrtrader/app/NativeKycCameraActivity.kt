@@ -21,6 +21,9 @@ class NativeKycCameraActivity : ComponentActivity() {
     private lateinit var previewView: PreviewView
     private lateinit var imageCapture: ImageCapture
     private lateinit var outputFile: File
+    private val cameraPermissionLauncher = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startCamera() else { setResult(RESULT_CANCELED); finish() }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,7 +56,7 @@ class NativeKycCameraActivity : ComponentActivity() {
         })
         setContentView(root)
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) startCamera()
-        else ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.CAMERA), REQUEST_CAMERA)
+        else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
     }
 
     private fun startCamera() {
@@ -89,11 +92,6 @@ class NativeKycCameraActivity : ComponentActivity() {
         })
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_CAMERA && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) startCamera()
-        else { setResult(RESULT_CANCELED); finish() }
-    }
 
     companion object {
         const val EXTRA_OUTPUT_PATH = "com.syrtrader.app.EXTRA_OUTPUT_PATH"
