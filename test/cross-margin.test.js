@@ -2,24 +2,45 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { calculateCrossMarginPosition } from "../src/cross-margin.js";
 
-test("single position uses all available wallet equity",()=>{
-  const result=calculateCrossMarginPosition(100000000,"long",10000,10,50000,100000);
-  assert.equal(result.lossBudgetMinor,50000);
+test("LONG uses the full available wallet balance, not only isolated margin",()=>{
+  const result=calculateCrossMarginPosition([{direction:"long",entryPriceMicro:100000000,quantityMicro:1000000000}],50000);
   assert.equal(result.liquidationPriceMicro,50000000);
+  assert.equal(result.equityMinor,50000);
 });
 
-test("short liquidation is delayed by cross-wallet equity",()=>{
-  const result=calculateCrossMarginPosition(100000000,"short",10000,10,50000,100000);
-  assert.equal(result.lossBudgetMinor,50000);
+test("SHORT uses the full available wallet balance",()=>{
+  const result=calculateCrossMarginPosition([{direction:"short",entryPriceMicro:100000000,quantityMicro:1000000000}],50000);
   assert.equal(result.liquidationPriceMicro,150000000);
 });
 
-test("multiple positions share account equity by notional weight",()=>{
-  const result=calculateCrossMarginPosition(100000000,"long",10000,10,100000,200000);
-  assert.equal(result.lossBudgetMinor,50000);
-  assert.equal(result.liquidationPriceMicro,50000000);
+test("multiple LONG positions share equity using their weighted entry and total quantity",()=>{
+  const result=calculateCrossMarginPosition([
+    {direction:"long",entryPriceMicro:100000000,quantityMicro:1000000000},
+    {direction:"long",entryPriceMicro:120000000,quantityMicro:1000000000}
+  ],100000);
+  assert.equal(result.liquidationPriceMicro,60000000);
+  assert.equal(result.positionCount,2);
 });
 
-test("rejects invalid inputs",()=>{
-  assert.throws(()=>calculateCrossMarginPosition(0,"long",100,2,1000,200));
+test("multiple SHORT positions share equity across their full portfolio",()=>{
+  const result=calculateCrossMarginPosition([
+    {direction:"short",entryPriceMicro:100000000,quantityMicro:1000000000},
+    {direction:"short",entryPriceMicro:120000000,quantityMicro:1000000000}
+  ],100000);
+  assert.equal(result.liquidationPriceMicro,163636364);
+});
+
+test("additional free wallet balance delays LONG liquidation",()=>{
+  const one=calculateCrossMarginPosition([{direction:"long",entryPriceMicro:100000000,quantityMicro:1000000000}],10000);
+  const two=calculateCrossMarginPosition([{direction:"long",entryPriceMicro:100000000,quantityMicro:1000000000}],50000);
+  assert.ok(two.liquidationPriceMicro<one.liquidationPriceMicro);
+});
+
+test("rejects mixed directions, empty positions, and invalid inputs",()=>{
+  assert.throws(()=>calculateCrossMarginPosition([],1000));
+  assert.throws(()=>calculateCrossMarginPosition([{direction:"long",entryPriceMicro:0,quantityMicro:10}],1000));
+  assert.throws(()=>calculateCrossMarginPosition([
+    {direction:"long",entryPriceMicro:100,quantityMicro:10},
+    {direction:"short",entryPriceMicro:100,quantityMicro:10}
+  ],1000));
 });
