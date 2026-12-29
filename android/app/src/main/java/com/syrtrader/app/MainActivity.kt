@@ -103,6 +103,8 @@ private fun LirtakRoot(activity: MainActivity) {
     var adminKyc by remember { mutableStateOf<List<AdminKycRequest>>(emptyList()) }
     var adminUsers by remember { mutableStateOf<List<AdminUser>>(emptyList()) }
     var adminFinance by remember { mutableStateOf<AdminFinanceRequestsResponse?>(null) }
+    var selectedDepositProof by remember { mutableStateOf<String?>(null) }
+    var depositProofBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var selectedKyc by remember { mutableStateOf<String?>(null) }
     var kycFrontBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var kycBackBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -271,7 +273,7 @@ private fun LirtakRoot(activity: MainActivity) {
                         onCaptureFront={captureKyc("front")},onCaptureBack={captureKyc("back")},onSubmitKyc={submitKyc()},
                         onLogout={ scope.launch { try { api.logout() } catch(_:Exception){}; ApiClient.clearSession(activity); account=null; market=null; positions=null; ledger=null } })
                     "support" -> SupportScreen { url -> try { activity.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) } catch(_:Exception){} }
-                    "admin" -> AdminPanelScreen(adminKyc,adminUsers,adminFinance,selectedKyc,kycFrontBitmap,kycBackBitmap,loading,busy,
+                    "admin" -> AdminPanelScreen(adminKyc,adminUsers,adminFinance,selectedKyc,kycFrontBitmap,kycBackBitmap,selectedDepositProof,depositProofBitmap,loading,busy,
                         onLoadImages={ id ->
                             scope.launch {
                                 busy=true; error=null; selectedKyc=id; kycFrontBitmap=null; kycBackBitmap=null
@@ -305,6 +307,37 @@ private fun LirtakRoot(activity: MainActivity) {
                                     if(!r.isSuccessful || r.body()?.ok!=true) error=r.body()?.error ?: "تعذر تحديث حالة الحساب"
                                     else { notice="تم تحديث حالة الحساب"; reload() }
                                 } catch(e:Exception) { error=e.message ?: "تعذر تحديث الحساب" } finally { busy=false }
+                            }
+                        },
+                        onLoadDepositProof={id ->
+                            scope.launch {
+                                busy=true; error=null; selectedDepositProof=id; depositProofBitmap=null
+                                try {
+                                    val response=api.adminDepositProof(id)
+                                    if(!response.isSuccessful) throw Exception(response.errorBody()?.string() ?: "تعذر تحميل إيصال الإيداع")
+                                    val bytes=response.body()?.bytes() ?: throw Exception("إيصال الإيداع غير متاح")
+                                    depositProofBitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.size) ?: throw Exception("صيغة الإيصال غير مدعومة")
+                                } catch(e:Exception) { error=e.message ?: "تعذر تحميل الإيصال" } finally { busy=false }
+                            }
+                        },
+                        onReviewDeposit={id,decision ->
+                            scope.launch {
+                                busy=true; error=null
+                                try {
+                                    val response=api.reviewDeposit(JsonObject().apply { addProperty("requestId",id); addProperty("decision",decision) })
+                                    if(!response.isSuccessful || response.body()?.ok!=true) error=response.body()?.error ?: response.errorBody()?.string() ?: "تعذرت مراجعة الإيداع"
+                                    else { notice=if(decision=="approve") "تم اعتماد الإيداع وتحديث الرصيد" else "تم رفض طلب الإيداع"; selectedDepositProof=null; depositProofBitmap=null; reload() }
+                                } catch(e:Exception) { error=e.message ?: "تعذرت مراجعة الإيداع" } finally { busy=false }
+                            }
+                        },
+                        onReviewWithdrawal={id,decision ->
+                            scope.launch {
+                                busy=true; error=null
+                                try {
+                                    val response=api.reviewWithdrawal(JsonObject().apply { addProperty("requestId",id); addProperty("decision",decision) })
+                                    if(!response.isSuccessful || response.body()?.ok!=true) error=response.body()?.error ?: response.errorBody()?.string() ?: "تعذرت مراجعة السحب"
+                                    else { notice=if(decision=="approve") "تم اعتماد طلب السحب" else "تم رفض السحب وإعادة المبلغ للمحفظة"; reload() }
+                                } catch(e:Exception) { error=e.message ?: "تعذرت مراجعة السحب" } finally { busy=false }
                             }
                         },
                         onRefresh={refresh()}
@@ -462,11 +495,16 @@ private fun AdminPanelScreen(
     selectedKyc:String?,
     frontBitmap:Bitmap?,
     backBitmap:Bitmap?,
+    selectedDepositProof:String?,
+    depositProofBitmap:Bitmap?,
     loading:Boolean,
     busy:Boolean,
     onLoadImages:(String)->Unit,
     onReview:(String,String)->Unit,
     onUserStatus:(String,String)->Unit,
+    onLoadDepositProof:(String)->Unit,
+    onReviewDeposit:(String,String)->Unit,
+    onReviewWithdrawal:(String,String)->Unit,
     onRefresh:()->Unit
 ) {
     LazyColumn(Modifier.fillMaxSize().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=24.dp)) {
@@ -511,14 +549,37 @@ private fun AdminPanelScreen(
         item { Text("الإيداعات",color=White,fontWeight=FontWeight.SemiBold) }
         if(finance?.deposits.isNullOrEmpty()) item { Text("لا توجد طلبات إيداع.",color=Muted,fontSize=12.sp) }
         items(finance?.deposits?:emptyList(),key={"d-${it.id}"}) { d ->
-            Notice("${d.displayName?:d.email?: "عضو"} · ${if(d.assetSymbol=="USD")usdText(d.amount) else liraText(d.amount)} ${d.assetSymbol}", "الحالة: ${d.status} · ${d.createdAt?: "—"}")
+            Surface(color=Panel,shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                    Text("${d.displayName?:d.email?: "عضو"} · ${if(d.assetSymbol=="USD")usdText(d.amount) else liraText(d.amount)} ${d.assetSymbol}",color=White,fontWeight=FontWeight.Bold)
+                    Text("الحالة: ${d.status} · ${d.createdAt?: "—"}",color=Muted,fontSize=11.sp)
+                    if(d.status=="pending") {
+                        OutlinedButton(onClick={onLoadDepositProof(d.id)},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(if(selectedDepositProof==d.id)"تحديث الإيصال" else "عرض إيصال الإيداع")}
+                        if(selectedDepositProof==d.id && depositProofBitmap!=null) Image(depositProofBitmap.asImageBitmap(),null,Modifier.fillMaxWidth().heightIn(max=240.dp),contentScale=ContentScale.Fit)
+                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Button(onClick={onReviewDeposit(d.id,"approve")},enabled=!busy,modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=Green)){Text("اعتماد الإيداع")}
+                            Button(onClick={onReviewDeposit(d.id,"reject")},enabled=!busy,modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=Red)){Text("رفض الإيداع")}
+                        }
+                    }
+                }
+            }
         }
         item { Text("السحوبات",color=White,fontWeight=FontWeight.SemiBold) }
         if(finance?.withdrawals.isNullOrEmpty()) item { Text("لا توجد طلبات سحب.",color=Muted,fontSize=12.sp) }
         items(finance?.withdrawals?:emptyList(),key={"w-${it.id}"}) { w ->
-            Notice("${w.displayName?:w.email?: "عضو"} · ${liraText(w.amount)} ليرة", "الحالة: ${w.status} · بيانات الاستلام: ${w.payoutDetails?: "—"}")
+            Surface(color=Panel,shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                    Text("${w.displayName?:w.email?: "عضو"} · ${liraText(w.amount)} ليرة",color=White,fontWeight=FontWeight.Bold)
+                    Text("الحالة: ${w.status} · ${w.createdAt?: "—"}",color=Muted,fontSize=11.sp)
+                    Text("بيانات الاستلام: ${w.payoutDetails?: "—"}",color=Muted,fontSize=12.sp)
+                    if(w.status=="pending") Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Button(onClick={onReviewWithdrawal(w.id,"approve")},enabled=!busy,modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=Green)){Text("اعتماد السحب")}
+                        Button(onClick={onReviewWithdrawal(w.id,"reject")},enabled=!busy,modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=Red)){Text("رفض وإعادة الرصيد")}
+                    }
+                }
+            }
         }
-        item { Text("طلبات الإيداع والسحب للعرض فقط في هذه النسخة؛ لا ننفذ اعتماداً أو رفضاً قد يغير الأرصدة أو السجلات.",color=Muted,fontSize=10.sp) }
+        item { Text("اعتماد الإيداع يضيف المبلغ إلى محفظة العضو، ورفض السحب يعيد المبلغ المحجوز؛ لا تنفّذ هذه الأزرار إلا بعد مراجعة الطلب.",color=Muted,fontSize=10.sp) }
         if(loading) item { LinearProgressIndicator(Modifier.fillMaxWidth(),color=Gold) }
     }
 }
