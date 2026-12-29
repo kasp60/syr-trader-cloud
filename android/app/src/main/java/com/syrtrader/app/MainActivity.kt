@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
     private var filePathCallback: android.webkit.ValueCallback<Array<Uri>>? = null
     private var pendingCameraUri: Uri? = null
     private var pendingWebPermission: PermissionRequest? = null
+    private var navigationBarInsetPx: Int = 0
 
     private val fileChooserLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -208,10 +209,12 @@ class MainActivity : ComponentActivity() {
         // below the system bars so the site's own header and logo are never covered.
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            navigationBarInsetPx = bars.bottom
             (webView.layoutParams as FrameLayout.LayoutParams).apply {
                 topMargin = bars.top
-                bottomMargin = bars.bottom
+                bottomMargin = 0
             }.also { webView.layoutParams = it }
+            webView.evaluateJavascript("document.documentElement.style.setProperty('--lirtak-navigation-inset', '${bars.bottom}px')", null)
             (progressBar.layoutParams as FrameLayout.LayoutParams).apply {
                 topMargin = bars.top
             }.also { progressBar.layoutParams = it }
@@ -229,6 +232,11 @@ class MainActivity : ComponentActivity() {
             @Suppress("DEPRECATION")
             override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean =
                 routeUrl(Uri.parse(url))
+
+            override fun onPageFinished(view: WebView, url: String) {
+                super.onPageFinished(view, url)
+                view.evaluateJavascript("document.documentElement.style.setProperty('--lirtak-navigation-inset', '${navigationBarInsetPx}px')", null)
+            }
 
             override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: android.net.http.SslError) {
                 handler.cancel()
