@@ -1566,7 +1566,9 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       const pnl=(t.direction==="long"?current-entry:entry-current)*quantity;
       const currentNode=row.querySelector('[data-trade-value="current"]');
       const pnlNode=row.querySelector('[data-trade-value="pnl"]');
+      const liquidationNode=row.querySelector('[data-trade-value="liquidation"]');
       if(currentNode)currentNode.textContent=current.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار";
+      if(liquidationNode&&Number(t.liquidationPriceMicro)>0)liquidationNode.textContent=(Number(t.liquidationPriceMicro)/1000000).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ليرة";
       if(pnlNode){
         const asset="دولار";
         pnlNode.textContent=(pnl>0?"+":"")+pnl.toLocaleString("en-US",{maximumFractionDigits:2})+" "+asset;
@@ -1586,8 +1588,8 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
           const row=document.createElement("article");row.className="trade-contract-card";row.dataset.tradeId=String(t.id);
           const entry=Number(t.entryPriceMicro)/1000000,current=Number(t.currentPriceMicro)/1000000,liq=Number(t.liquidationPriceMicro)/1000000;
           const qty=(Number(t.quantityMicro)/1000000).toLocaleString("en-US",{maximumFractionDigits:6});
-          const asset="دولار";
-          const margin=Number(t.marginCents)/100;
+          const asset=t.marginAssetSymbol==="USD"?"دولار":"ليرة";
+          const margin=Number(t.marginCents)/(t.marginAssetSymbol==="USD"?100:1);
           const pnl=(t.direction==="long"?current-entry:entry-current)*Number(t.quantityMicro)/1_000_000;
           const heading=document.createElement("div");heading.className="contract-heading";
           const title=document.createElement("strong");title.textContent=t.direction==="long"?"شراء · LONG":"بيع · SHORT";
@@ -1597,7 +1599,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
           const addDetail=(label,value,extra="",key="")=>{const cell=document.createElement("div");const l=document.createElement("span");l.textContent=label;const v=document.createElement("strong");v.textContent=value;if(extra)v.className=extra;if(key)v.dataset.tradeValue=key;cell.append(l,v);details.appendChild(cell);};
           addDetail("سعر الدخول",entry.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار");
           addDetail("السعر الحالي",current.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار","","current");
-          addDetail("سعر التصفية",liq.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار","liquidation-value");
+          addDetail("سعر التصفية",liq.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ليرة","liquidation-value","liquidation");
           addDetail("الهامش المحجوز",margin.toLocaleString("en-US",{maximumFractionDigits:2})+" "+asset);
           addDetail("حجم العقد",qty);
           addDetail("الرافعة المالية",Number(t.leverage)+"x");
@@ -1701,16 +1703,43 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     const amount=Number($("terminalQuantity")?.value||0),leverage=Number($("terminalLeverage")?.value||1);
     const last=latestChartPoints[latestChartPoints.length-1],entry=Number(last?.priceMicro||0);
     const wallet=Number(portfolioWallets.find(w=>w.symbol===asset)?.balanceMinor||0);
-    if(!(amount>0&&entry>0&&Number.isInteger(leverage)&&leverage>0)){target.textContent="الهامش المتقاطع: يعتمد سعر التصفية على رصيد المحفظة الكامل بعد إدخال الهامش وتوفر سعر السوق.";return;}
+    if(!(amount>0&&entry>0&&Number.isInteger(leverage)&&leverage>0)){
+      target.textContent="الهامش المتقاطع: يعتمد سعر التصفية على كامل رصيد المحفظة المتاح وإجمالي الصفقات المفتوحة.";
+      return;
+    }
     const marginMinor=Math.round(amount*(isLong?1:100));
+    if(!Number.isSafeInteger(marginMinor)||marginMinor<=0||marginMinor>wallet){
+      target.textContent="رصيد "+(isLong?"الليرة":"الدولار")+" المتاح لا يكفي للهامش المطلوب.";
+      return;
+    }
     const open=portfolioOpenTrades.filter(t=>t.marginAssetSymbol===asset);
-    let equity=wallet+open.reduce((sum,t)=>sum+Number(t.marginCents||0),0)+marginMinor;
-    let totalNotional=open.reduce((sum,t)=>sum+Number(t.marginCents||0)*Number(t.leverage||1),0)+marginMinor*leverage;
-    const ownNotional=marginMinor*leverage;
-    if(!(equity>0&&totalNotional>0)){target.textContent="رصيد المحفظة غير كافٍ لحساب سعر التصفية التقديري.";return;}
-    const allocated=equity*ownNotional/totalNotional,distance=entry*allocated/ownNotional;
-    const liq=isLong?Math.max(0.000001,(entry-distance)/1000000):(entry+distance)/1000000;
-    target.textContent="سعر التصفية التقديري (Cross): "+liq.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ليرة · يعتمد على كامل رصيد المحفظة.";
+    const positions=open.map(t=>({direction:t.direction,entry:Number(t.entryPriceMicro),quantity:Number(t.quantityMicro)}));
+    const quantity=isLong?(marginMinor*leverage*1000000000000/entry):(marginMinor*leverage*10000);
+    if(!Number.isFinite(quantity)||quantity<=0){
+      target.textContent="تعذر حساب حجم الصفقة التقديري.";
+      return;
+    }
+    positions.push({direction:isLong?"long":"short",entry,quantity});
+    if(positions.some(p=>p.direction!==(isLong?"long":"short"))){
+      target.textContent="توجد مراكز غير متوافقة في محفظة الهامش؛ حدّث بيانات التداول.";
+      return;
+    }
+    const equity=wallet+open.reduce((sum,t)=>sum+Number(t.marginCents||0),0)+marginMinor;
+    let liquidationMicro;
+    if(isLong){
+      const totalQuantity=positions.reduce((sum,p)=>sum+p.quantity,0);
+      const weightedEntry=positions.reduce((sum,p)=>sum+p.entry*p.quantity,0);
+      liquidationMicro=Math.max(1,(weightedEntry-equity*1000000000000)/totalQuantity);
+    }else{
+      const base=positions.reduce((sum,p)=>sum+p.quantity*100,0);
+      const slope=positions.reduce((sum,p)=>sum+p.quantity*100/p.entry,0);
+      liquidationMicro=(base+equity*1000000)/slope;
+    }
+    if(!Number.isFinite(liquidationMicro)||liquidationMicro<=0){
+      target.textContent="تعذر حساب سعر التصفية التقديري.";
+      return;
+    }
+    target.textContent="سعر التصفية التقديري (Cross): "+(liquidationMicro/1000000).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ليرة · يشمل كامل رصيد المحفظة والصفقات المفتوحة.";
   };
   const drawMarketChart = (points,trades=latestOpenTrades) => {
     latestChartPoints=Array.isArray(points)?points:[];
