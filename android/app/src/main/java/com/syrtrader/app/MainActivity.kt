@@ -1,6 +1,8 @@
 package com.syrtrader.app
 
 import android.Manifest
+import android.media.MediaPlayer
+import android.util.Base64
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
@@ -35,6 +37,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import java.io.File
+import java.io.FileOutputStream
 import java.util.Locale
 
 private const val SITE_URL = "https://syr-trader-cloud.syrtrader.workers.dev/"
@@ -111,6 +114,29 @@ class MainActivity : ComponentActivity() {
         fun scanQr() {
             runOnUiThread {
                 if (!isFinishing) qrScannerLauncher.launch(Intent(this@MainActivity, NativeQrScannerActivity::class.java))
+            }
+        }
+
+        @JavascriptInterface
+        fun playSound(name: String) {
+            if (name != "trade" && name != "receive") return
+            runOnUiThread {
+                runCatching {
+                    val soundDir = File(cacheDir, "ui-sounds").apply { mkdirs() }
+                    val soundFile = File(soundDir, "$name.wav")
+                    if (!soundFile.exists()) {
+                        val encoded = assets.open("audio/$name.wav.b64").bufferedReader().use { it.readText() }
+                        val decoded = Base64.decode(encoded, Base64.DEFAULT)
+                        FileOutputStream(soundFile).use { it.write(decoded) }
+                    }
+                    MediaPlayer().apply {
+                        setDataSource(soundFile.absolutePath)
+                        setOnCompletionListener { it.release() }
+                        setOnErrorListener { player, _, _ -> player.release(); true }
+                        prepare()
+                        start()
+                    }
+                }
             }
         }
     }
