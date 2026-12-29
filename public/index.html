@@ -1259,7 +1259,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
         const cash=(Math.abs(Number(entry.cashDeltaCents))/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
         const price=(Number(entry.priceMicro)/1000000).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
         const date=new Date(entry.createdAt).toLocaleString("ar");
-        addTextRow(container,side+" · "+entry.symbol+" · "+qty+" · سعر "+price+" ليرة · إجمالي "+cash+" ليرة",date);
+        addTextRow(container,side+" · "+entry.symbol+" · "+qty+" · سعر "+price+" ليرة · إجمالي "+cash+" دولار",date);
       });
     }catch(error){container.textContent=error.message;}
   };
@@ -1277,7 +1277,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
         const info=document.createElement("div");
         const title=document.createElement("strong"); title.textContent=item.symbol+" · "+item.name;
         const detail=document.createElement("div"); detail.className="muted";
-        detail.textContent=(item.isActive?"نشطة":"موقوفة")+" · "+(item.priceMicro?(Number(item.priceMicro)/1000000).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ليرة":"بلا سعر")+" · بوت "+(item.botEnabled?"يعمل بالخلفية":"متوقف");
+        detail.textContent=(item.isActive?"نشطة":"موقوفة")+" · "+(item.priceMicro?(Number(item.priceMicro)/1000000).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار":"بلا سعر")+" · بوت "+(item.botEnabled?"يعمل بالخلفية":"متوقف");
         info.append(title,detail);
         const action=document.createElement("button"); action.type="button";
         action.textContent=item.isActive?"إيقاف":"تفعيل";
@@ -1304,7 +1304,9 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     const syp=Number(statFor("SYP").realizedPnlCents||0);
     const usd=Number(statFor("USD").realizedPnlCents||0)/100;
     const open=data.unrealizedPnl||{};
-    const unrealizedSyp=Number(open.SYP||0),unrealizedUsd=Number(open.USD||0);
+    const unrealizedUsd=Number(open.USD||0);
+    const exchangeRate=Number(data.market?.find(item=>item.symbol==="USD/SYP")?.priceMicro||0)/1_000_000;
+    const unrealizedSyp=exchangeRate>0?unrealizedUsd*exchangeRate:0;
     const wallets=Array.isArray(data.wallets)?data.wallets:[];
     const balanceFor=symbol=>Number(wallets.find(item=>item.symbol===symbol)?.balanceMinor||0)/(symbol==="USD"?100:1);
     const fmt=(n,decimals)=>Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:decimals,maximumFractionDigits:decimals});
@@ -1316,18 +1318,18 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     set("perfLosses",String(losses));
     set("perfBreakeven",String(breakeven));
     set("perfWinRate",closedCount?fmt(wins/closedCount*100,1)+"%":"—");
-    set("perfSypBalance",fmt(balanceFor("SYP"),0)+" ليرة");
+    set("perfSypBalance",fmt(balanceFor("SYP"),0)+" دولار");
     set("perfUsdBalance",fmt(balanceFor("USD"),2)+" دولار");
-    set("perfSypNet",signed(syp,2)+" ليرة");
+    set("perfSypNet",signed(syp,2)+" دولار");
     set("perfUsdNet",signed(usd,2)+" دولار");
-    set("perfSypUnrealized",signed(unrealizedSyp,0)+" ليرة");
+    set("perfSypUnrealized",signed(unrealizedSyp,0)+" دولار");
     set("perfUsdUnrealized",signed(unrealizedUsd,2)+" دولار");
     const feed=$("performanceFeed");if(!feed)return;feed.replaceChildren();
     const events=[...closed].sort((a,b)=>String(b.closedAt||"").localeCompare(String(a.closedAt||""))).slice(0,6);
     if(!events.length){feed.textContent="لا توجد نتائج مغلقة أو تنبيهات بعد.";return;}
     events.forEach(t=>{
-      const liquidated=t.status==="liquidated",asset=t.marginAssetSymbol==="USD"?"دولار":"ليرة";
-      const pnl=Number(t.pnlCents||0)/(t.marginAssetSymbol==="USD"?100:1);
+      const liquidated=t.status==="liquidated",asset="دولار";
+      const pnl=Number(t.pnlCents||0)/100;
       const label=(t.direction==="long"?"شراء":"بيع")+" · "+(liquidated?"تصفية تلقائية": "إغلاق صفقة");
       const result=(pnl>0?"+":"")+fmt(pnl,t.marginAssetSymbol==="USD"?2:0)+" "+asset;
       addTextRow(feed,label+" · "+new Date(t.closedAt).toLocaleString("ar"),"النتيجة: "+result);
@@ -1344,7 +1346,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       const pnl=t.direction==="long"?(current-entry)*quantity:(entry-current)/entry*quantity;
       const currentNode=row.querySelector('[data-trade-value="current"]');
       const pnlNode=row.querySelector('[data-trade-value="pnl"]');
-      if(currentNode)currentNode.textContent=current.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ليرة";
+      if(currentNode)currentNode.textContent=current.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار";
       if(pnlNode){
         const asset=t.marginAssetSymbol==="USD"?"دولار":"ليرة";
         pnlNode.textContent=(pnl>0?"+":"")+pnl.toLocaleString("en-US",{maximumFractionDigits:2})+" "+asset;
@@ -1362,18 +1364,18 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
           const row=document.createElement("article");row.className="trade-contract-card";row.dataset.tradeId=String(t.id);
           const entry=Number(t.entryPriceMicro)/1000000,current=Number(t.currentPriceMicro)/1000000,liq=Number(t.liquidationPriceMicro)/1000000;
           const qty=(Number(t.quantityMicro)/1000000).toLocaleString("en-US",{maximumFractionDigits:6});
-          const asset=t.marginAssetSymbol==="USD"?"دولار":"ليرة";
-          const margin=Number(t.marginCents)/(t.marginAssetSymbol==="USD"?100:1);
-          const pnl=t.direction==="long"?(current-entry)*Number(t.quantityMicro)/1000000:(entry-current)/entry*(Number(t.quantityMicro)/1000000);
+          const asset="دولار";
+          const margin=Number(t.marginCents)/100;
+          const pnl=(t.direction==="long"?current-entry:entry-current)*Number(t.quantityMicro)/1_000_000;
           const heading=document.createElement("div");heading.className="contract-heading";
           const title=document.createElement("strong");title.textContent=t.direction==="long"?"شراء · LONG":"بيع · SHORT";
           const status=document.createElement("span");status.textContent="مفتوحة";status.className="contract-status";
           heading.append(title,status);
           const details=document.createElement("div");details.className="contract-details";
           const addDetail=(label,value,extra="",key="")=>{const cell=document.createElement("div");const l=document.createElement("span");l.textContent=label;const v=document.createElement("strong");v.textContent=value;if(extra)v.className=extra;if(key)v.dataset.tradeValue=key;cell.append(l,v);details.appendChild(cell);};
-          addDetail("سعر الدخول",entry.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ليرة");
-          addDetail("السعر الحالي",current.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ليرة","","current");
-          addDetail("سعر التصفية",liq.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ليرة","liquidation-value");
+          addDetail("سعر الدخول",entry.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار");
+          addDetail("السعر الحالي",current.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار","","current");
+          addDetail("سعر التصفية",liq.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار","liquidation-value");
           addDetail("الهامش المحجوز",margin.toLocaleString("en-US",{maximumFractionDigits:2})+" "+asset);
           addDetail("حجم العقد",qty);
           addDetail("الرافعة المالية",Number(t.leverage)+"x");
@@ -1394,7 +1396,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       const market = $("paperMarketList"), tradeSelect=$("paperInstrument"), adminSelect=$("priceInstrument"), chartSelect=$("chartInstrument");
       market.replaceChildren(); tradeSelect.replaceChildren(); adminSelect.replaceChildren(); chartSelect.replaceChildren();
       data.market.forEach(item => {
-        const price = item.priceMicro ? (Number(item.priceMicro)/1000000).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ليرة" : "السعر غير محدد";
+        const price = item.priceMicro ? (Number(item.priceMicro)/1000000).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار" : "السعر غير محدد";
         const updated = item.updatedAt ? "آخر تحديث: "+new Date(item.updatedAt).toLocaleString("ar") : "لم يحدد المدير سعراً بعد";
         addTextRow(market,item.symbol+" · "+item.name,price+" · "+updated+" · سعر يدوي وليس مباشراً");
         const opt=document.createElement("option"); opt.value=item.id; opt.textContent=item.symbol+" · "+item.name;
@@ -1403,7 +1405,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       });
       if(!data.market.length) market.textContent="لا توجد أدوات سوق بعد. يمكن للمدير إضافتها من لوحة الإدارة.";
       const walletValue=symbol=>{const w=(data.wallets||[]).find(x=>x.symbol===symbol);return Number(w?.balanceMinor||0)/(symbol==="USD"?100:1);};
-      $("terminalSypBalance").textContent=walletValue("SYP").toLocaleString("en-US",{maximumFractionDigits:0})+" ليرة";
+      $("terminalSypBalance").textContent=walletValue("SYP").toLocaleString("en-US",{maximumFractionDigits:0})+" دولار";
       $("terminalUsdBalance").textContent=walletValue("USD").toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار";
       if(chartSelect.value) await loadTradingChart();
       const terminalPositions=$("terminalPositions");terminalPositions.replaceChildren();
@@ -1422,7 +1424,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
         heading.append(title,status);
         const details=document.createElement("div");details.className="contract-details";
         const addDetail=(label,value)=>{const cell=document.createElement("div"),l=document.createElement("span"),v=document.createElement("strong");l.textContent=label;v.textContent=value;cell.append(l,v);details.appendChild(cell);};
-        addDetail("سعر التنفيذ المحدد",(Number(o.limitPriceMicro)/1000000).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ليرة");
+        addDetail("سعر التنفيذ المحدد",(Number(o.limitPriceMicro)/1000000).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار");
         addDetail("الهامش المحجوز",margin.toLocaleString("en-US",{maximumFractionDigits:2})+" "+asset);
         addDetail("الرافعة المالية",Number(o.leverage)+"x");
         addDetail("وقت إنشاء الأمر",new Date(o.createdAt).toLocaleString("ar"));
@@ -1440,7 +1442,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       });
       const terminalOrders=$("terminalOrders");terminalOrders.replaceChildren();
       if(!data.orders.length)terminalOrders.textContent="لا توجد صفقات منفذة.";
-      else data.orders.forEach(o=>addTextRow(terminalOrders,(o.side==="buy"?"شراء":"بيع")+" · "+o.symbol,(Number(o.quantityMicro)/1000000).toLocaleString("en-US",{maximumFractionDigits:6})+" · "+(Number(o.totalCents)/100).toFixed(2)+" ليرة"));
+      else data.orders.forEach(o=>addTextRow(terminalOrders,(o.side==="buy"?"شراء":"بيع")+" · "+o.symbol,(Number(o.quantityMicro)/1000000).toLocaleString("en-US",{maximumFractionDigits:6})+" · "+(Number(o.totalCents)/100).toFixed(2)+" دولار"));
       const positions=$("paperPositions"); positions.replaceChildren();
       if(!data.positions.length) positions.textContent="لا توجد مراكز تجريبية مفتوحة.";
       else data.positions.forEach(p=>addTextRow(positions,p.symbol,(Number(p.quantityMicro)/1000000).toLocaleString("en-US",{maximumFractionDigits:6})));
@@ -1448,7 +1450,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       if(!data.orders.length) orders.textContent="لا توجد أوامر تجريبية بعد.";
       else data.orders.forEach(o=>{
         const qty=(Number(o.quantityMicro)/1000000).toLocaleString("en-US",{maximumFractionDigits:6});
-        const total=(Number(o.totalCents)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ليرة";
+        const total=(Number(o.totalCents)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار";
         addTextRow(orders,(o.side==="buy"?"شراء":"بيع")+" · "+o.symbol+" · "+qty,total);
       });
       return data;
@@ -1530,7 +1532,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       svg.appendChild(el("rect",{x:x-bodyW/2,y:bodyTop,width:bodyW,height:bodyHeight,fill:color,stroke:color,"stroke-width":1,rx:0.5}));
       const hit=el("rect",{x:x-bodyW/2-2,y:Math.min(highY,bodyTop)-3,width:bodyW+4,height:Math.max(8,Math.max(lowY,bodyTop+bodyHeight)-Math.min(highY,bodyTop)+6),fill:"transparent"});
       const title=el("title",{});
-      title.textContent="الوقت: "+new Date(c.time).toLocaleString("ar")+" | فتح: "+fmt(c.open)+" | أعلى: "+fmt(c.high)+" | أدنى: "+fmt(c.low)+" | إغلاق: "+fmt(c.close)+" ليرة";
+      title.textContent="الوقت: "+new Date(c.time).toLocaleString("ar")+" | فتح: "+fmt(c.open)+" | أعلى: "+fmt(c.high)+" | أدنى: "+fmt(c.low)+" | إغلاق: "+fmt(c.close)+" دولار";
       hit.appendChild(title);svg.appendChild(hit);
     });
     const moving=(period)=>candles.map((c,i)=>{if(i+1<period)return null;const slice=vals.slice(i+1-period,i+1);return slice.reduce((a,b)=>a+b,0)/period;});
@@ -1683,7 +1685,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     if(!window.__syrIsAdmin)return;
     try{
       const data=await api("/api/admin/platform-reserve",{headers:{}});
-      const fmtReserve=(value,asset)=>asset==="USD"?(Number(value)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار":Number(value).toLocaleString("en-US")+" ليرة";
+      const fmtReserve=(value,asset)=>asset==="USD"?(Number(value)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار":Number(value).toLocaleString("en-US")+" دولار";
       $("platformReserveBalances").innerHTML=(data.balances||[]).map(item=>'<div class="performance-card"><span>احتياطي '+(item.assetSymbol==="USD"?"الدولار":"الليرة")+'</span><strong>'+fmtReserve(item.balanceMinor,item.assetSymbol)+'</strong><span class="muted">المتاح: '+fmtReserve(item.availableMinor,item.assetSymbol)+' · المحجوز: '+fmtReserve(item.reservedMinor,item.assetSymbol)+' · المطلوب: '+fmtReserve(item.requiredMinor,item.assetSymbol)+' · العجز: '+fmtReserve(item.deficitMinor,item.assetSymbol)+'</span></div>').join("")||'<div class="muted">لا توجد أرصدة احتياطي.</div>';
       $("platformReserveMovements").innerHTML=(data.movements||[]).map(item=>'<div class="account-line"><span>'+new Date(item.createdAt).toLocaleString("ar")+' · '+item.assetSymbol+' · '+fmtReserve(item.amountMinor,item.assetSymbol)+'<br><small>'+escapeHtml(item.note)+' · المرجع: '+escapeHtml(item.externalReference)+'</small></span><strong>'+escapeHtml(item.createdBy||"المدير")+'</strong></div>').join("")||"لا توجد حركات تمويل بعد.";
       const eventLabels={funding:"تمويل",trade_payout:"دفع ربح",trade_gain:"نتيجة صفقة لصالح الاحتياطي",liquidation_gain:"ربح تصفية"};
@@ -1974,7 +1976,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     if(!Number.isFinite(amount)||amount<=0){$("exchangePreview").textContent="أدخل المبلغ لمعاينة الناتج.";return;}
     if(!(currentWalletRate>0)){$("exchangePreview").textContent="بانتظار تحديد سعر الصرف من الإدارة.";return;}
     const result=direction==="USD_TO_SYP"?amount*currentWalletRate:amount/currentWalletRate;
-    $("exchangePreview").textContent="الناتج التقريبي: "+result.toLocaleString("en-US",{minimumFractionDigits:direction==="USD_TO_SYP"?0:2,maximumFractionDigits:2})+(direction==="USD_TO_SYP"?" ليرة":" دولار")+" · السعر: 1 دولار = "+currentWalletRate.toLocaleString("en-US")+" ليرة";
+    $("exchangePreview").textContent="الناتج التقريبي: "+result.toLocaleString("en-US",{minimumFractionDigits:direction==="USD_TO_SYP"?0:2,maximumFractionDigits:2})+(direction==="USD_TO_SYP"?" ليرة":" دولار")+" · السعر: 1 دولار = "+currentWalletRate.toLocaleString("en-US")+" دولار";
   };
   $("exchangeAmount").addEventListener("input",updateExchangePreview);
   $("exchangeDirection").addEventListener("change",()=>{
@@ -1987,7 +1989,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     message($("walletExchangeMessage"),"جارٍ تنفيذ التحويل...");
     try{
       const result=await api("/api/wallet/exchange",{method:"POST",body:JSON.stringify({direction:$("exchangeDirection").value,amount:Number($("exchangeAmount").value)})});
-      const received=result.targetSymbol==="USD"?(Number(result.targetMinor)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار":Number(result.targetMinor).toLocaleString("en-US")+" ليرة";
+      const received=result.targetSymbol==="USD"?(Number(result.targetMinor)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار":Number(result.targetMinor).toLocaleString("en-US")+" دولار";
       $("exchangeAmount").value="";
       const refreshed=await api("/api/auth/me",{headers:{}});showAccount(refreshed);
       message($("walletExchangeMessage"),"تم التحويل بنجاح. أُضيف إلى رصيدك: "+received,"success");
