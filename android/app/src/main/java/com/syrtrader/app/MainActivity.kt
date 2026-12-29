@@ -187,7 +187,7 @@ private fun LirtakRoot(activity: MainActivity) {
                                 }
                             }
                         }
-                    ),
+                    )
                     "wallet" -> WalletScreen(account!!,ledger,memberCode,loading,busy,
                         onTransfer={code,symbol,amount -> scope.launch { busy=true; error=null; notice=null; try {
                             val minor=if(symbol=="USD") (amount.toDouble()*100).toLong() else amount.toLong()
