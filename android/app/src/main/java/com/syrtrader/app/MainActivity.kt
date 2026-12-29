@@ -262,6 +262,7 @@ class MainActivity : ComponentActivity() {
             "/native-assets/jsQR.js" -> "jsQR.js"
             "/native-assets/html5-qrcode.min.js" -> "html5-qrcode.min.js"
             "/native-assets/qrcode.min.js" -> "qrcode.min.js"
+            "/native-assets/lightweight-charts.js" -> "lightweight-charts.js"
             else -> return null
         }
         val mimeType = when {
