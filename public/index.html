@@ -570,6 +570,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
             <div class="performance-card"><span>نسبة الصفقات الرابحة</span><strong id="perfWinRate">—</strong></div>
             <div class="performance-card"><span>صفقات رابحة</span><strong id="perfWins">—</strong></div>
             <div class="performance-card"><span>صفقات خاسرة</span><strong id="perfLosses">—</strong></div>
+            <div class="performance-card"><span>صفقات متعادلة</span><strong id="perfBreakeven">—</strong></div>
             <div class="performance-card"><span>الرصيد المتاح · ليرة</span><strong id="perfSypBalance">—</strong></div>
             <div class="performance-card"><span>الرصيد المتاح · دولار</span><strong id="perfUsdBalance">—</strong></div>
             <div class="performance-card"><span>الربح المحقق · ليرة</span><strong id="perfSypNet">—</strong></div>
@@ -1299,6 +1300,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     const closedCount=stats.reduce((sum,item)=>sum+Number(item.closedCount||0),0);
     const wins=stats.reduce((sum,item)=>sum+Number(item.wins||0),0);
     const losses=stats.reduce((sum,item)=>sum+Number(item.losses||0),0);
+    const breakeven=Math.max(0,closedCount-wins-losses);
     const syp=Number(statFor("SYP").realizedPnlCents||0);
     const usd=Number(statFor("USD").realizedPnlCents||0)/100;
     const open=data.unrealizedPnl||{};
@@ -1312,6 +1314,8 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     set("perfWinRate",closedCount?fmt(wins/closedCount*100,1)+"%":"—");
     set("perfWins",String(wins));
     set("perfLosses",String(losses));
+    set("perfBreakeven",String(breakeven));
+    set("perfWinRate",closedCount?fmt(wins/closedCount*100,1)+"%":"—");
     set("perfSypBalance",fmt(balanceFor("SYP"),0)+" ليرة");
     set("perfUsdBalance",fmt(balanceFor("USD"),2)+" دولار");
     set("perfSypNet",signed(syp,2)+" ليرة");
