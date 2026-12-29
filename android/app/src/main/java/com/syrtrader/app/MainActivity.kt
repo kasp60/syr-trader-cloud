@@ -336,7 +336,7 @@ class MainActivity : ComponentActivity() {
                 val encoded = assets.open(assetPath).bufferedReader().use { it.readText() }
                 java.io.ByteArrayInputStream(Base64.decode(encoded, Base64.DEFAULT))
             } else assets.open("web/$assetPath")
-            WebResourceResponse(mimeType, "UTF-8", 200, "OK", mapOf("Cache-Control" to cacheControl), stream)
+            WebResourceResponse(mimeType, if (assetPath.startsWith("fonts/")) null else "UTF-8", 200, "OK", mapOf("Cache-Control" to cacheControl), stream)
         } catch (_: Exception) {
             null
         }
