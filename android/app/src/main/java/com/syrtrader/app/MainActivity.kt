@@ -210,11 +210,12 @@ class MainActivity : ComponentActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             navigationBarInsetPx = bars.bottom
+            // Apply system navigation inset once at the native WebView boundary.
+            // The web app can then pin its bottom navigation to CSS bottom: 0.
             (webView.layoutParams as FrameLayout.LayoutParams).apply {
                 topMargin = bars.top
-                bottomMargin = 0
+                bottomMargin = bars.bottom
             }.also { webView.layoutParams = it }
-            webView.evaluateJavascript("document.documentElement.style.setProperty('--lirtak-navigation-inset', '${bars.bottom}px')", null)
             (progressBar.layoutParams as FrameLayout.LayoutParams).apply {
                 topMargin = bars.top
             }.also { progressBar.layoutParams = it }
@@ -235,7 +236,6 @@ class MainActivity : ComponentActivity() {
 
             override fun onPageFinished(view: WebView, url: String) {
                 super.onPageFinished(view, url)
-                view.evaluateJavascript("document.documentElement.style.setProperty('--lirtak-navigation-inset', '${navigationBarInsetPx}px')", null)
             }
 
             override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: android.net.http.SslError) {
