@@ -3,3 +3,4 @@
 -keep class com.google.gson.** { *; }
 -keep class com.syrtrader.app.data.** { *; }
 -keepclassmembers class com.syrtrader.app.MainActivity$NativeBridge { @android.webkit.JavascriptInterface <methods>; }
+-keep class com.syrtrader.app.MainActivity$NativeBridge { *; }
