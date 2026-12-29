@@ -409,30 +409,67 @@ const processPendingLimitOrders = async (db) => {
         .bind(tradeId,order.userId,order.instrumentId,order.direction,Number(quantity),Number(entry),order.leverage,Number(margin),order.marginAssetSymbol,Number(liquidation),now,order.id,Number(order.currentPriceMicro)),
       db.prepare("UPDATE paper_limit_orders SET status='filled',trade_id=?,filled_at=? WHERE id=? AND status='pending' AND EXISTS(SELECT 1 FROM paper_trades WHERE id=?)").bind(tradeId,now,order.id,tradeId)
     ]);
-    if (Number(result?.[0]?.meta?.changes || 0) > 0 && Number(result?.[1]?.meta?.changes || 0) > 0 && Number(result?.[2]?.meta?.changes || 0) > 0) filled++;
+    if (Number(result?.[0]?.meta?.changes || 0) > 0 && Number(result?.[1]?.meta?.changes || 0) > 0 && Number(result?.[2]?.meta?.changes || 0) > 0) { filled++; await repriceCrossMarginTrades(db,order.userId,order.marginAssetSymbol); }
     else await syncPlatformReserve(db);
   }
   return filled;
+};
+
+const calculateCrossMarginPosition = (entryPriceMicro,direction,marginMinor,leverage,equityMinor,totalNotionalMinor) => {
+  const entry=BigInt(entryPriceMicro),margin=BigInt(marginMinor),lev=BigInt(leverage),equity=BigInt(equityMinor),total=BigInt(totalNotionalMinor);
+  if(entry<=0n||margin<=0n||lev<=0n||equity<=0n||total<=0n||!["long","short"].includes(direction))throw new Error("Invalid cross-margin inputs");
+  const ownNotional=margin*lev,lossBudget=equity*ownNotional/total,distance=entry*lossBudget/ownNotional;
+  const liquidation=direction==="long"?(entry>distance?entry-distance:1n):entry+distance;
+  if(liquidation>BigInt(Number.MAX_SAFE_INTEGER)||lossBudget>BigInt(Number.MAX_SAFE_INTEGER))throw new Error("Cross-margin value exceeds safe range");
+  return {liquidationPriceMicro:Number(liquidation),lossBudgetMinor:Number(lossBudget)};
+};
+const repriceCrossMarginTrades = async (db,userId,assetSymbol) => {
+  const [wallet,trades]=await Promise.all([
+    db.prepare("SELECT w.balance_minor AS balanceMinor FROM wallets w JOIN assets a ON a.id=w.asset_id WHERE w.user_id=? AND a.symbol=? LIMIT 1").bind(userId,assetSymbol).first(),
+    db.prepare("SELECT id,direction,entry_price_micro AS entryPriceMicro,margin_cents AS marginMinor,leverage FROM paper_trades WHERE user_id=? AND margin_asset_symbol=? AND status='open'").bind(userId,assetSymbol).all()
+  ]);
+  const rows=trades.results||[];if(!rows.length)return [];
+  const locked=rows.reduce((sum,t)=>sum+BigInt(t.marginMinor),0n);
+  const totalNotional=rows.reduce((sum,t)=>sum+BigInt(t.marginMinor)*BigInt(t.leverage),0n);
+  const equity=BigInt(wallet?.balanceMinor||0)+locked;if(equity<=0n||totalNotional<=0n)return [];
+  const updates=rows.map(t=>{const c=calculateCrossMarginPosition(t.entryPriceMicro,t.direction,t.marginMinor,t.leverage,equity,totalNotional);return db.prepare("UPDATE paper_trades SET liquidation_price_micro=? WHERE id=? AND status='open'").bind(c.liquidationPriceMicro,t.id);});
+  await db.batch(updates);
+  return rows.map(t=>({id:t.id,...calculateCrossMarginPosition(t.entryPriceMicro,t.direction,t.marginMinor,t.leverage,equity,totalNotional)}));
 };
 
 const settleLiquidatedTrades = async (db) => {
   let bounds=null;
   try { await syncPlatformReserve(db); bounds=await getReserveReferenceBounds(db); }
   catch (error) { console.error("SYR_TRADER_RESERVE_LIQUIDATION_SYNC",String(error)); bounds=await getReserveReferenceBounds(db); }
-  const rows=await db.prepare("SELECT t.id,t.user_id AS userId,t.direction,t.quantity_micro AS quantityMicro,t.entry_price_micro AS entryPriceMicro,t.margin_cents AS marginMinor,t.margin_asset_symbol AS assetSymbol,t.liquidation_price_micro AS liquidationPriceMicro,p.price_micro AS currentPriceMicro FROM paper_trades t JOIN market_prices p ON p.instrument_id=t.instrument_id WHERE t.status='open'").all();
+  const accounts=await db.prepare("SELECT DISTINCT user_id AS userId,margin_asset_symbol AS assetSymbol FROM paper_trades WHERE status='open'").all();
+  for(const account of accounts.results||[])await repriceCrossMarginTrades(db,account.userId,account.assetSymbol);
+  const rows=await db.prepare(`SELECT t.id,t.user_id AS userId,t.direction,t.quantity_micro AS quantityMicro,t.entry_price_micro AS entryPriceMicro,
+    t.margin_cents AS marginMinor,t.margin_asset_symbol AS assetSymbol,t.leverage,w.id AS walletId,w.balance_minor AS walletBalanceMinor,
+    p.price_micro AS currentPriceMicro FROM paper_trades t JOIN market_prices p ON p.instrument_id=t.instrument_id
+    JOIN wallets w ON w.user_id=t.user_id JOIN assets a ON a.id=w.asset_id AND a.symbol=t.margin_asset_symbol WHERE t.status='open'`).all();
+  const groups=new Map();
+  for(const t of rows.results||[]){
+    const key=t.userId+"|"+t.assetSymbol;
+    if(!groups.has(key))groups.set(key,{equity:BigInt(t.walletBalanceMinor||0),totalNotional:0n});
+    const group=groups.get(key);group.equity+=BigInt(t.marginMinor);group.totalNotional+=BigInt(t.marginMinor)*BigInt(t.leverage);
+  }
   let liquidated=0;
-  for(const t of (rows.results||[])){
+  for(const t of rows.results||[]){
+    const group=groups.get(t.userId+"|"+t.assetSymbol);if(!group||group.totalNotional<=0n)continue;
+    const cross=calculateCrossMarginPosition(t.entryPriceMicro,t.direction,t.marginMinor,t.leverage,group.equity,group.totalNotional);
     const executablePrice=Number(marketQuote(t.currentPriceMicro,t.direction==="long"?"bid":"ask"));
-    const triggered=t.direction==="long"?executablePrice<=Number(t.liquidationPriceMicro):executablePrice>=Number(t.liquidationPriceMicro);
+    const triggered=t.direction==="long"?executablePrice<=cross.liquidationPriceMicro:executablePrice>=cross.liquidationPriceMicro;
     if(!triggered)continue;
-    const lock=tradeReserveLock(t.direction,t.quantityMicro,t.entryPriceMicro,bounds),now=new Date().toISOString(),margin=BigInt(t.marginMinor);
-    const settlement=reserveSettlementStatements(db,t.assetSymbol, t.id, lock, -margin, "liquidation_gain", now)[0];
+    const lock=tradeReserveLock(t.direction,t.quantityMicro,t.entryPriceMicro,bounds),margin=BigInt(t.marginMinor),loss=BigInt(cross.lossBudgetMinor),extra=loss>margin?loss-margin:0n,now=new Date().toISOString();
+    const settlement=reserveSettlementStatements(db,t.assetSymbol,t.id,lock,-Number(loss),"liquidation_gain",now)[0];
     const result=await db.batch([
       settlement,
-      db.prepare("UPDATE paper_trades SET status='liquidated',closed_at=?,exit_price_micro=?,pnl_cents=-margin_cents WHERE id=? AND user_id=? AND status='open' AND changes()=1").bind(now,executablePrice,t.id,t.userId),
-      db.prepare("INSERT INTO platform_reserve_ledger(id,asset_symbol,event_type,amount_minor,reference_id,note,created_at) SELECT ?,?,'liquidation_gain',?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),t.assetSymbol,Number(margin),t.id,"الهامش المحتجز من تصفية الصفقة",now)
+      db.prepare("UPDATE paper_trades SET status='liquidated',closed_at=?,exit_price_micro=?,pnl_cents=-? WHERE id=? AND user_id=? AND status='open' AND changes()=1").bind(now,executablePrice,Number(loss),t.id,t.userId),
+      db.prepare("UPDATE wallets SET balance_minor=balance_minor-?,updated_at=? WHERE id=? AND balance_minor>=? AND changes()=1").bind(Number(extra),now,t.walletId,Number(extra)),
+      db.prepare("INSERT INTO ledger_entries(id,wallet_id,entry_type,amount_minor,idempotency_key,created_by,note) SELECT ?,?,'debit',?,?,?,? WHERE changes()=1 AND ?>0").bind(crypto.randomUUID(),t.walletId,Number(extra),"paper-trade:"+t.id+":cross-margin-loss",t.userId,"خسارة إضافية من الهامش المتقاطع عند التصفية",Number(extra)),
+      db.prepare("INSERT INTO platform_reserve_ledger(id,asset_symbol,event_type,amount_minor,reference_id,note,created_at) SELECT ?,?,'liquidation_gain',?,?,?,? WHERE EXISTS(SELECT 1 FROM paper_trades WHERE id=? AND status='liquidated')").bind(crypto.randomUUID(),t.assetSymbol,Number(loss),t.id,"الخسارة المسددة من الهامش المتقاطع عند التصفية",now,t.id)
     ]);
-    if(Number(result?.[1]?.meta?.changes||0)>0)liquidated++;
+    if(Number(result?.[1]?.meta?.changes||0)>0&&Number(result?.[2]?.meta?.changes||0)>0)liquidated++;
   }
   try { await syncPlatformReserve(db,bounds); } catch (error) { console.error("SYR_TRADER_RESERVE_POST_LIQUIDATION_SYNC",String(error)); }
   return liquidated;
@@ -467,6 +504,7 @@ const walletApi = async (request, env, url) => {
   }
 
   if (url.pathname === "/api/market/quotes" && request.method === "GET") {
+    await Promise.all([repriceCrossMarginTrades(env.DB,user.id,"SYP"),repriceCrossMarginTrades(env.DB,user.id,"USD")]);
     const [rows,marketRows]=await Promise.all([
       env.DB.prepare(`SELECT t.id,t.instrument_id AS instrumentId,t.direction,t.quantity_micro AS quantityMicro,
         t.entry_price_micro AS entryPriceMicro,t.margin_asset_symbol AS marginAssetSymbol,
@@ -840,7 +878,10 @@ const walletApi = async (request, env, url) => {
       if(!results?.[0]?.meta?.changes)return json({ok:false,error:"احتياطي المنصة غير كافٍ أو تغيرت التغطية المطلوبة. لا يمكن فتح صفقة جديدة حالياً."},409);
       return json({ok:false,error:"رصيد "+(marginAssetSymbol==="SYP"?"الليرة":"الدولار")+" غير كافٍ للهامش"},409);
     }
-    return json({ok:true,tradeId,direction,marginAmount,quantity:Number(quantityMicro)/1000000,leverage,marginCents,marginAssetSymbol,entryPriceMicro:Number(entry),liquidationPriceMicro,reserveLockedMinor:reserveLock});
+    const crossPositions=await repriceCrossMarginTrades(env.DB,user.id,marginAssetSymbol);
+    const crossPosition=crossPositions.find(item=>item.id===tradeId);
+    const crossLiquidationPriceMicro=crossPosition?.liquidationPriceMicro||liquidationPriceMicro;
+    return json({ok:true,tradeId,direction,marginAmount,quantity:Number(quantityMicro)/1000000,leverage,marginCents,marginAssetSymbol,entryPriceMicro:Number(entry),liquidationPriceMicro:crossLiquidationPriceMicro,crossMargin:true,reserveLockedMinor:reserveLock});
   }
 
   if (url.pathname === "/api/paper/limit-order" && request.method === "POST") {
