@@ -608,14 +608,14 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       <section class="panel hidden" id="accountPanel">
 
         <section id="page-dashboard" class="app-page active">
-<div class="hidden" aria-hidden="true"><span id="totalPortfolioValue"></span><span id="dailyPortfolioChange"></span><span id="sypBalance"></span><span id="usdBalance"></span></div>
+<div class="hidden" aria-hidden="true"><span id="totalPortfolioValue"></span><span id="dailyPortfolioChange"></span><span id="sypBalance"></span><span id="usdBalance"></span><span id="accountName"></span><span id="accountEmail"></span><span id="accountRole"></span><span id="memberCodeValue"></span></div>
 <section class="portfolio-shell" data-portfolio-shell="dashboard">
 <div class="portfolio-topline"><div><span class="portfolio-kicker">المحفظة · LIRTAK</span><h2>إجمالي القيمة التقديرية</h2></div><div class="portfolio-currency-switch" role="group" aria-label="عملة عرض الرصيد"><button type="button" data-portfolio-currency="USD">USD</button><button type="button" data-portfolio-currency="SYP">SYP</button></div></div>
 <div class="portfolio-total" data-portfolio-value>—</div>
 <div class="portfolio-pnl-row"><span>ربح / خسارة اليوم</span><strong data-portfolio-pnl>—</strong><span class="portfolio-pnl-percent" data-portfolio-percent>—</span><svg class="portfolio-sparkline" viewBox="0 0 120 38" role="img" aria-label="منحنى قيمة المحفظة"><path data-portfolio-sparkline d="M2 19 L118 19" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
 <div class="portfolio-quick-actions"><button type="button" data-portfolio-action="deposit"><span>＋</span>إيداع</button><button type="button" data-portfolio-action="send"><span>↗</span>إرسال</button><button type="button" data-portfolio-action="receive"><span>↙</span>استلام</button><button type="button" data-portfolio-action="trade"><span>⇄</span>تداول</button></div>
 </section>
-        <div class="account-meta"><div class="account-meta-item"><span>الاسم</span><strong id="accountName">—</strong></div><div class="account-meta-item"><span>البريد الإلكتروني</span><strong id="accountEmail">—</strong></div><div class="account-meta-item"><span>نوع الحساب</span><strong id="accountRole" class="role-badge">مستخدم</strong></div><div class="account-meta-item"><span>رقم العضوية</span><strong id="memberCodeValue">—</strong></div></div>
+        
                 </section>
 
         <section id="page-profile" class="app-page">
@@ -1057,6 +1057,19 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     walletQrMemberCode = String(data.memberCode || "");
     currentMemberCode = walletQrMemberCode;
     refreshSupportTransferLinks();
+  // Open Telegram links directly from the user gesture; this also supports mobile WebViews.
+  const openTelegramFromTap = event => {
+    const link = event.currentTarget;
+    const url = link?.href;
+    if (!url) return;
+    event.preventDefault();
+    const opened = window.open(url, "_blank");
+    if (opened) opened.opener = null;
+    else window.location.assign(url);
+  };
+  document.querySelectorAll("#walletSupportLink, .profile-community-link").forEach(link => {
+    link.addEventListener("click", openTelegramFromTap);
+  });
     window.__syrCurrentUserId = data.user.id;
     window.__syrIsAdmin = data.user.role === "admin";
     const adminNav = document.querySelector('[data-app-page="admin"]');
