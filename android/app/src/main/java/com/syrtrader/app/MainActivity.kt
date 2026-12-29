@@ -414,7 +414,128 @@ private fun Balance(title:String,amount:String,symbol:String,modifier:Modifier=M
 @Composable
 private fun PriceLine(values:List<Float>){Canvas(Modifier.fillMaxWidth().height(130.dp).padding(top=10.dp)){if(values.size<2)return@Canvas;val min=values.minOrNull()?:return@Canvas;val max=values.maxOrNull()?:return@Canvas;val range=(max-min).takeIf{it>0f}?:1f;val path=Path();values.forEachIndexed{i,v->val x=size.width*i/(values.size-1);val y=size.height-((v-min)/range*size.height*.82f)-size.height*.08f;if(i==0)path.moveTo(x,y)else path.lineTo(x,y)};drawPath(path,Green,style=androidx.compose.ui.graphics.drawscope.Stroke(width=3.dp.toPx(),cap=StrokeCap.Round));drawLine(Panel2,Offset(0f,size.height*.5f),Offset(size.width,size.height*.5f),1.dp.toPx())}}
 @Composable
-private fun ProfileScreen(account:AccountResponse,onLogout:()->Unit){Column(Modifier.fillMaxSize().padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){Text("حسابي",color=White,fontSize=22.sp,fontWeight=FontWeight.Bold);Notice(account.user?.displayName?:"مستخدم ليرتك",account.user?.email?:"");Text("رقم العضوية: "+(account.memberCode?:"—"),color=Gold);OutlinedButton(onClick=onLogout,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.outlinedButtonColors(contentColor=Red)){Icon(Icons.Default.Logout,null);Spacer(Modifier.width(8.dp));Text("تسجيل الخروج")}}}
+private fun ProfileScreen(
+    account:AccountResponse,
+    kyc:KycStatusResponse?,
+    hasFront:Boolean,
+    hasBack:Boolean,
+    busy:Boolean,
+    onCaptureFront:()->Unit,
+    onCaptureBack:()->Unit,
+    onSubmitKyc:()->Unit,
+    onLogout:()->Unit
+) {
+    val request=kyc?.request
+    val statusLabel=when(request?.status) { "pending"->"قيد المراجعة"; "verified"->"موثق"; "rejected"->"مرفوض"; else->"غير موثق" }
+    LazyColumn(Modifier.fillMaxSize().padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        item { Text("حسابي",color=White,fontSize=22.sp,fontWeight=FontWeight.Bold); Notice(account.user?.displayName?:"مستخدم ليرتك",account.user?.email?:""); Text("رقم العضوية: "+(account.memberCode?:"—"),color=Gold) }
+        item {
+            Surface(color=Panel,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                    Text("توثيق الهوية",color=Gold,fontWeight=FontWeight.Bold,fontSize=17.sp)
+                    Text("الحالة: $statusLabel",color=if(request?.status=="verified")Green else White)
+                    if(request?.reviewedAt!=null) Text("تاريخ القرار: "+request.reviewedAt,color=Muted,fontSize=11.sp)
+                    if(!request?.rejectionReason.isNullOrBlank()) Text("سبب الرفض: "+request?.rejectionReason,color=Red,fontSize=12.sp)
+                    if(request?.status!="pending" && request?.status!="verified") {
+                        Text("التوثيق اختياري ولا يمنعك من استخدام حسابك. التقط صورة واضحة لكل وجه من الهوية.",color=Muted,fontSize=12.sp)
+                        OutlinedButton(onClick=onCaptureFront,enabled=!busy,modifier=Modifier.fillMaxWidth()) { Text(if(hasFront)"✓ تم التقاط الوجه الأمامي" else "تصوير الوجه الأمامي للهوية") }
+                        OutlinedButton(onClick=onCaptureBack,enabled=!busy,modifier=Modifier.fillMaxWidth()) { Text(if(hasBack)"✓ تم التقاط الوجه الخلفي" else "تصوير الوجه الخلفي للهوية") }
+                        Button(onClick=onSubmitKyc,enabled=!busy&&hasFront&&hasBack,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Gold,contentColor=Navy)) { Text(if(busy)"جارٍ الإرسال…" else "إرسال طلب التوثيق") }
+                    } else if(request?.status=="pending") Text("وصل طلبك وسيظهر القرار بعد مراجعة الإدارة.",color=Muted,fontSize=12.sp)
+                }
+            }
+        }
+        item { OutlinedButton(onClick=onLogout,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.outlinedButtonColors(contentColor=Red)){Icon(Icons.Default.Logout,null);Spacer(Modifier.width(8.dp));Text("تسجيل الخروج")} }
+    }
+}
+
+@Composable
+private fun AdminPanelScreen(
+    kycRequests:List<AdminKycRequest>,
+    users:List<AdminUser>,
+    finance:AdminFinanceRequestsResponse?,
+    selectedKyc:String?,
+    frontBitmap:Bitmap?,
+    backBitmap:Bitmap?,
+    loading:Boolean,
+    busy:Boolean,
+    onLoadImages:(String)->Unit,
+    onReview:(String,String)->Unit,
+    onUserStatus:(String,String)->Unit,
+    onRefresh:()->Unit
+) {
+    LazyColumn(Modifier.fillMaxSize().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=24.dp)) {
+        item { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) { Text("لوحة الإدارة",color=White,fontSize=22.sp,fontWeight=FontWeight.Bold); TextButton(onClick=onRefresh){Text("تحديث",color=Gold)} } }
+        item { Text("طلبات توثيق الهوية · ${kycRequests.size}",color=Gold,fontWeight=FontWeight.Bold,fontSize=16.sp) }
+        if(kycRequests.isEmpty()) item { Notice("التوثيق","لا توجد طلبات قيد المراجعة حالياً.") }
+        items(kycRequests,key={it.id}) { request ->
+            Surface(color=Panel,shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                    Text(request.displayName?:request.email?:request.id,color=White,fontWeight=FontWeight.Bold)
+                    Text(request.email?: "",color=Muted,fontSize=11.sp)
+                    Text("تاريخ الطلب: "+(request.createdAt?: "—"),color=Muted,fontSize=10.sp)
+                    OutlinedButton(onClick={onLoadImages(request.id)},enabled=!busy,modifier=Modifier.fillMaxWidth()) { Text(if(selectedKyc==request.id)"تحديث عرض الصور" else "عرض صور الهوية") }
+                    if(selectedKyc==request.id) {
+                        if(frontBitmap!=null) { Text("الوجه الأمامي",color=Gold,fontSize=11.sp); Image(frontBitmap.asImageBitmap(),null,Modifier.fillMaxWidth().heightIn(max=240.dp),contentScale=ContentScale.Fit) }
+                        if(backBitmap!=null) { Text("الوجه الخلفي",color=Gold,fontSize=11.sp); Image(backBitmap.asImageBitmap(),null,Modifier.fillMaxWidth().heightIn(max=240.dp),contentScale=ContentScale.Fit) }
+                        if(frontBitmap!=null && backBitmap!=null) {
+                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Button(onClick={onReview(request.id,"verified")},enabled=!busy,modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=Green)){Text("قبول")}
+                                Button(onClick={onReview(request.id,"rejected")},enabled=!busy,modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=Red)){Text("رفض")}
+                            }
+                            Text("بعد القرار يحذف الخادم صور الهوية من KV ويحتفظ بالحالة وتاريخ القرار فقط.",color=Muted,fontSize=10.sp)
+                        }
+                    }
+                }
+            }
+        }
+        item { Divider(color=Panel2); Text("إدارة الحسابات · ${users.size}",color=Gold,fontWeight=FontWeight.Bold,fontSize=16.sp) }
+        items(users,key={it.id}) { user ->
+            Surface(color=Panel,shape=RoundedCornerShape(12.dp),modifier=Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                    Text(user.displayName?:user.email,color=White,fontWeight=FontWeight.Bold)
+                    Text("${user.email} · ${user.memberCode?: "—"}",color=Muted,fontSize=11.sp)
+                    Text("الصلاحية: ${user.role} · الحالة: ${user.status}",color=Muted,fontSize=11.sp)
+                    if(user.role!="admin") OutlinedButton(onClick={onUserStatus(user.id,if(user.status=="active")"suspended" else "active")},enabled=!busy,modifier=Modifier.fillMaxWidth()) {
+                        Text(if(user.status=="active")"إيقاف الحساب" else "إعادة تفعيل الحساب")
+                    }
+                }
+            }
+        }
+        item { Divider(color=Panel2); Text("طلبات الإيداع والسحب · عرض فقط",color=Gold,fontWeight=FontWeight.Bold,fontSize=16.sp) }
+        item { Text("الإيداعات",color=White,fontWeight=FontWeight.SemiBold) }
+        if(finance?.deposits.isNullOrEmpty()) item { Text("لا توجد طلبات إيداع.",color=Muted,fontSize=12.sp) }
+        items(finance?.deposits?:emptyList(),key={"d-${it.id}"}) { d ->
+            Notice("${d.displayName?:d.email?: "عضو"} · ${if(d.assetSymbol=="USD")usdText(d.amount) else liraText(d.amount)} ${d.assetSymbol}", "الحالة: ${d.status} · ${d.createdAt?: "—"}")
+        }
+        item { Text("السحوبات",color=White,fontWeight=FontWeight.SemiBold) }
+        if(finance?.withdrawals.isNullOrEmpty()) item { Text("لا توجد طلبات سحب.",color=Muted,fontSize=12.sp) }
+        items(finance?.withdrawals?:emptyList(),key={"w-${it.id}"}) { w ->
+            Notice("${w.displayName?:w.email?: "عضو"} · ${liraText(w.amount)} ليرة", "الحالة: ${w.status} · بيانات الاستلام: ${w.payoutDetails?: "—"}")
+        }
+        item { Text("طلبات الإيداع والسحب للعرض فقط في هذه النسخة؛ لا ننفذ اعتماداً أو رفضاً قد يغير الأرصدة أو السجلات.",color=Muted,fontSize=10.sp) }
+        if(loading) item { LinearProgressIndicator(Modifier.fillMaxWidth(),color=Gold) }
+    }
+}
+
+private fun compressKycImage(activity:MainActivity,uri:Uri):ByteArray {
+    val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
+    activity.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it,null,bounds) } ?: throw Exception("تعذر قراءة صورة الهوية")
+    var sample=1
+    while(bounds.outWidth/sample>2200 || bounds.outHeight/sample>2200) sample*=2
+    val bitmap=BitmapFactory.Options().apply { inSampleSize=sample; inPreferredConfig=Bitmap.Config.RGB_565 }
+        .let { options -> activity.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it,null,options) } }
+        ?: throw Exception("تعذر تجهيز صورة الهوية")
+    var quality=88
+    var bytes=ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG,quality,it) }.toByteArray()
+    while(bytes.size>1_900_000 && quality>50) {
+        quality-=8
+        bytes=ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG,quality,it) }.toByteArray()
+    }
+    bitmap.recycle()
+    if(bytes.size>2*1024*1024) throw Exception("الصورة كبيرة جداً؛ أعد تصوير الهوية بوضوح وإضاءة جيدة")
+    return bytes
+}
 @Composable
 private fun SupportScreen(open:(String)->Unit){Column(Modifier.fillMaxSize().padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){Text("الدعم والمجتمع",color=White,fontSize=22.sp,fontWeight=FontWeight.Bold);Button(onClick={open("https://t.me/Lirtak963")},modifier=Modifier.fillMaxWidth()){Text("التواصل مع الدعم الفني")};OutlinedButton(onClick={open("https://t.me/lirt6k")},modifier=Modifier.fillMaxWidth()){Text("قناة ليرتك الرسمية")}}}
 @Composable
