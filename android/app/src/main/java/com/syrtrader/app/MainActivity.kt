@@ -171,7 +171,7 @@ private fun LirtakRoot(activity: MainActivity) {
                             val r=api.closeTrade(JsonObject().apply { addProperty("tradeId",id) })
                             if(!r.isSuccessful || r.body()?.ok!=true) error=r.body()?.error ?: r.errorBody()?.string() ?: "تعذر إغلاق الصفقة"
                             else { notice="تم إغلاق الصفقة وتسوية رصيدها"; reload() }
-                        } catch(e:Exception) { error=e.message ?: "تعذر إغلاق الصفقة" } finally { busy=false } })
+                        } catch(e:Exception) { error=e.message ?: "تعذر إغلاق الصفقة" } finally { busy=false } } },
                     "wallet" -> WalletScreen(account!!,ledger,memberCode,loading,busy,
                         onTransfer={code,symbol,amount -> scope.launch { busy=true; error=null; notice=null; try {
                             val minor=if(symbol=="USD") (amount.toDouble()*100).toLong() else amount.toLong()
