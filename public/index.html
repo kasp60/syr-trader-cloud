@@ -58,7 +58,6 @@
     .brand{font-weight:800;letter-spacing:.08em}.brand span{color:var(--accent)}.brand-powered{display:block;margin-top:3px;font-size:10px;font-weight:600;letter-spacing:.12em;color:#aebed2;text-align:right}.brand-powered strong{color:#35e3c1;font-weight:800}.status{font-size:12px;color:var(--muted);border:1px solid var(--line);padding:7px 11px;border-radius:30px}.header-statuses{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}.stream-status{border-color:rgba(40,217,176,.2)}.stream-status.is-reconnecting{color:#f6c85f;border-color:rgba(246,200,95,.35)}.stream-status.is-reconnecting:before{background:#f6c85f;box-shadow:0 0 9px rgba(246,200,95,.7)}.stream-status.is-offline{color:#ff8585;border-color:rgba(255,133,133,.35)}.stream-status.is-offline:before{background:#ff8585;box-shadow:0 0 9px rgba(255,133,133,.7)}
     main{max-width:1080px;margin:42px auto;padding:0 20px}.eyebrow{color:var(--accent);font-size:13px;font-weight:700}
     h1{font-size:clamp(28px,5vw,46px);margin:10px 0}.intro{color:var(--muted);line-height:1.9;max-width:700px}
-    .seo-intro{max-width:900px;margin:0 auto 22px;padding:0 2px}.seo-intro h1{line-height:1.35}.seo-intro .intro{margin:8px 0}.seo-intro a{color:var(--accent);font-weight:700;text-decoration:none}.seo-intro a:hover{text-decoration:underline}
     .layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(290px,.85fr);gap:18px;margin-top:28px}
     .panel,.card{background:linear-gradient(145deg,#315779,#203d5c);border:1px solid var(--line);border-radius:18px;padding:22px}
     .panel h2,.card h2{font-size:18px;margin:0 0 16px}.tabs{display:flex;gap:8px;margin-bottom:18px}
@@ -502,11 +501,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     </div>
   </header>
   <main>
-    <section class="seo-intro" aria-labelledby="seo-main-title">
-      <h1 id="seo-main-title">ليرتك LIRTAK — منصة متابعة الأسواق والتداول</h1>
-      <p class="intro">تابع أسعار الذهب والفضة والبيتكوين والنفط والعملات عبر منصة ليرتك. استكشف الأسواق والرسوم البيانية وأدوات التداول والمحفظة الرقمية من مكان واحد.</p>
-      <p class="intro"><a href="/markets.html">استكشف أسواق ليرتك وأسعار الأصول</a></p>
-    </section>
+    <span class="hidden" id="introText">رصيدك بيدك، وتداولك بالعالم. تابع محفظتك والأسواق من واجهة واحدة.</span>
     <section class="layout">
       <section class="panel" id="authPanel">
         <h2>حسابك</h2>
