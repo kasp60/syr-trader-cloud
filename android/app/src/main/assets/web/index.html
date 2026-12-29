@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0a111b">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" href="/icons/icon-192.svg" type="image/png" sizes="any">
-  <link rel="apple-touch-icon" href="/icons/icon-192.svg">
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="any">
+  <link rel="apple-touch-icon" href="/favicon.png">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="LIRTAK">
@@ -52,11 +52,8 @@
   }
   </script>
   <style>
-    @font-face{font-family:"LirtakArabic";src:url("/native-assets/fonts/NotoSansArabic.ttf") format("truetype");font-style:normal;font-weight:100 900;font-display:swap}
-    @font-face{font-family:"LirtakLatin";src:url("/native-assets/fonts/Inter.ttf") format("truetype");font-style:normal;font-weight:100 900;font-display:swap}
-
     :root{color-scheme:dark;--bg:#101d33;--panel:#29496b;--line:#547da5;--text:#ffffff;--muted:#d5e6f7;--accent:#27f0bd;--danger:#ff747f}
-    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#245b83 0,transparent 42%),var(--bg);color:var(--text);font-family:"LirtakArabic","LirtakLatin",system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#245b83 0,transparent 42%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
     header{display:flex;align-items:center;justify-content:space-between;padding:18px max(5vw,18px);border-bottom:1px solid var(--line)}
     .brand{font-weight:800;letter-spacing:.08em}.brand span{color:var(--accent)}.brand-powered{display:block;margin-top:3px;font-size:10px;font-weight:600;letter-spacing:.12em;color:#aebed2;text-align:right}.brand-powered strong{color:#35e3c1;font-weight:800}.status{font-size:12px;color:var(--muted);border:1px solid var(--line);padding:7px 11px;border-radius:30px}.header-statuses{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}.stream-status{border-color:rgba(40,217,176,.2)}.stream-status.is-reconnecting{color:#f6c85f;border-color:rgba(246,200,95,.35)}.stream-status.is-reconnecting:before{background:#f6c85f;box-shadow:0 0 9px rgba(246,200,95,.7)}.stream-status.is-offline{color:#ff8585;border-color:rgba(255,133,133,.35)}.stream-status.is-offline:before{background:#ff8585;box-shadow:0 0 9px rgba(255,133,133,.7)}
     main{max-width:1080px;margin:42px auto;padding:0 20px}.eyebrow{color:var(--accent);font-size:13px;font-weight:700}
@@ -710,7 +707,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
               <label for="terminalOrderType">طريقة تنفيذ الصفقة</label><select id="terminalOrderType"><option value="market">تنفيذ فوري بسعر السوق</option><option value="limit">أمر معلّق بسعر أحدده</option></select>
               <div id="terminalLimitPriceWrap" class="hidden"><label for="terminalLimitPrice">السعر المحدد (ليرة)</label><input id="terminalLimitPrice" type="number" min="0.01" step="0.01" placeholder="أدخل السعر الذي تريد التنفيذ عنده"><p class="limit-order-hint">الشراء يتفعل عند وصول السعر إلى الحد أو أقل، والبيع عند وصوله إلى الحد أو أعلى.</p></div>
               <label for="terminalLeverage">الرافعة المالية <strong id="terminalLeverageValue">1x</strong></label><input id="terminalLeverage" class="leverage-slider" type="range" min="1" max="20" step="1" value="1" aria-valuemin="1" aria-valuemax="20" aria-valuenow="1"><div class="leverage-scale"><span>1x</span><span>20x</span></div>
-              <label id="terminalAmountLabel" for="terminalQuantity">الهامش بالليرة</label><input id="terminalQuantity" type="number" min="1" step="1" placeholder="أدخل مبلغ الهامش" required>
+              <label id="terminalAmountLabel" for="terminalQuantity">الهامش بالليرة</label><input id="terminalQuantity" type="number" min="1" step="1" placeholder="أدخل مبلغ الهامش" required><p id="terminalCrossMarginPreview" class="limit-order-hint" aria-live="polite">الهامش المتقاطع: يُحسب سعر التصفية اعتماداً على رصيد المحفظة المتاح وإجمالي الهوامش المفتوحة.</p>
               <button class="primary" type="submit">فتح الصفقة</button>
             </form>
             <div id="terminalMessage" class="message" role="status"></div>
@@ -1606,7 +1603,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
           addDetail("الرافعة المالية",Number(t.leverage)+"x");
           addDetail("الربح / الخسارة التقديرية",(pnl>0?"+":"")+pnl.toLocaleString("en-US",{maximumFractionDigits:2})+" "+asset,pnl>=0?"profit-value":"loss-value","pnl");
           const close=document.createElement("button");close.type="button";close.className="close-contract-button";close.textContent="إغلاق الصفقة";
-          close.addEventListener("click",async()=>{close.disabled=true;try{const result=await api("/api/paper/trade-close",{method:"POST",body:JSON.stringify({tradeId:t.id})});message($("terminalMessage"),"تم إغلاق الصفقة. الربح/الخسارة: "+(Number(result.pnlCents)/100).toLocaleString("en-US",{maximumFractionDigits:2})+" دولار","success");window.LirtakNative?.playSound("trade");latestOpenTrades=latestOpenTrades.filter(trade=>String(trade.id)!==String(t.id));renderOpenTradeCards(latestOpenTrades);loadPaperMarket().catch(()=>{});}catch(e){message($("terminalMessage"),e.message,"error");close.disabled=false;}});
+          close.addEventListener("click",async()=>{close.disabled=true;try{const result=await api("/api/paper/trade-close",{method:"POST",body:JSON.stringify({tradeId:t.id})});message($("terminalMessage"),"تم إغلاق الصفقة. الربح/الخسارة: "+(Number(result.pnlCents)/100).toLocaleString("en-US",{maximumFractionDigits:2})+" دولار","success");latestOpenTrades=latestOpenTrades.filter(trade=>String(trade.id)!==String(t.id));renderOpenTradeCards(latestOpenTrades);loadPaperMarket().catch(()=>{});}catch(e){message($("terminalMessage"),e.message,"error");close.disabled=false;}});
           row.append(heading,details,close);openTrades.appendChild(row);
   
     });
@@ -1697,9 +1694,27 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     return false;
   };
   let chartRangeMs=60000,chartVisibleCount=60,latestChartPoints=[],latestOpenTrades=[];
+  const updateCrossMarginPreview=()=>{
+    const target=$("terminalCrossMarginPreview");if(!target)return;
+    const isLong=$("terminalSide")?.value==="buy",asset=isLong?"SYP":"USD";
+    const amount=Number($("terminalQuantity")?.value||0),leverage=Number($("terminalLeverage")?.value||1);
+    const last=latestChartPoints[latestChartPoints.length-1],entry=Number(last?.priceMicro||0);
+    const wallet=Number(portfolioWallets.find(w=>w.symbol===asset)?.balanceMinor||0);
+    if(!(amount>0&&entry>0&&Number.isInteger(leverage)&&leverage>0)){target.textContent="الهامش المتقاطع: يعتمد سعر التصفية على رصيد المحفظة الكامل بعد إدخال الهامش وتوفر سعر السوق.";return;}
+    const marginMinor=Math.round(amount*(isLong?1:100));
+    const open=portfolioOpenTrades.filter(t=>t.marginAssetSymbol===asset);
+    let equity=wallet+open.reduce((sum,t)=>sum+Number(t.marginCents||0),0)+marginMinor;
+    let totalNotional=open.reduce((sum,t)=>sum+Number(t.marginCents||0)*Number(t.leverage||1),0)+marginMinor*leverage;
+    const ownNotional=marginMinor*leverage;
+    if(!(equity>0&&totalNotional>0)){target.textContent="رصيد المحفظة غير كافٍ لحساب سعر التصفية التقديري.";return;}
+    const allocated=equity*ownNotional/totalNotional,distance=entry*allocated/ownNotional;
+    const liq=isLong?Math.max(0.000001,(entry-distance)/1000000):(entry+distance)/1000000;
+    target.textContent="سعر التصفية التقديري (Cross): "+liq.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ليرة · يعتمد على كامل رصيد المحفظة.";
+  };
   const drawMarketChart = (points,trades=latestOpenTrades) => {
     latestChartPoints=Array.isArray(points)?points:[];
     latestOpenTrades=Array.isArray(trades)?trades:[];
+    updateCrossMarginPreview();
     const svg=$("marketChart");svg.replaceChildren();const ns="http://www.w3.org/2000/svg";
     const el=(tag,attrs)=>{const n=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,String(v)));return n;};
     const addText=(x,y,value,anchor="end",size=13,color="#a9c4dc")=>{const t=el("text",{x,y,fill:color,"font-size":size,"text-anchor":anchor});t.textContent=value;svg.appendChild(t);};
@@ -1935,10 +1950,13 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
   });
   const updateTradeMarginInput=()=>{const short=$("terminalSide").value==="sell";$("terminalAmountLabel").textContent=short?"الهامش بالدولار":"الهامش بالليرة";$("terminalQuantity").min=short?"0.01":"1";$("terminalQuantity").step=short?"0.01":"1";$("terminalQuantity").placeholder=short?"أدخل مبلغ الهامش بالدولار":"أدخل مبلغ الهامش بالليرة";};
   $("terminalSide").addEventListener("change",updateTradeMarginInput);
+  $("terminalSide").addEventListener("change",updateCrossMarginPreview);
+  $("terminalQuantity").addEventListener("input",updateCrossMarginPreview);
   const setTradeSide=side=>{$("terminalSide").value=side;$("terminalSide").dispatchEvent(new Event("change"));$("terminalBuyButton").classList.toggle("active",side==="buy");$("terminalSellButton").classList.toggle("active",side==="sell");$("terminalBuyButton").setAttribute("aria-pressed",String(side==="buy"));$("terminalSellButton").setAttribute("aria-pressed",String(side==="sell"));};
   $("terminalBuyButton").addEventListener("click",()=>setTradeSide("buy"));
   $("terminalSellButton").addEventListener("click",()=>setTradeSide("sell"));
   $("terminalLeverage").addEventListener("input",()=>{$("terminalLeverageValue").textContent=$("terminalLeverage").value+"x";$("terminalLeverage").setAttribute("aria-valuenow",$("terminalLeverage").value);});
+  $("terminalLeverage").addEventListener("input",updateCrossMarginPreview);
   const updateLimitPriceVisibility=()=>{$("terminalLimitPriceWrap").classList.toggle("hidden",$("terminalOrderType").value!=="limit");$("terminalLimitPrice").required=$("terminalOrderType").value==="limit";};
   $("terminalOrderType").addEventListener("change",updateLimitPriceVisibility);
   updateTradeMarginInput();updateLimitPriceVisibility();
@@ -1955,6 +1973,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       const result=await api("/api/paper/trade-open",{method:"POST",body:JSON.stringify({instrumentId,direction,margin,leverage})});
       openedTradeData=result;
       openedTradeId=result.tradeId||null;
+      $("terminalCrossMarginPreview").textContent="سعر التصفية المحسوب بالهامش المتقاطع: "+(Number(result.liquidationPriceMicro)/1000000).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ليرة · إجمالي رصيد المحفظة.";
       $("terminalQuantity").value="";
     }
     if(openedTradeId){
@@ -1967,7 +1986,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
         };
         renderOpenTradeCards([optimisticTrade,...latestOpenTrades.filter(t=>String(t.id)!==String(openedTradeId))]);
         $("openTradesList")?.querySelector('[data-trade-id="'+CSS.escape(String(openedTradeId))+'"]')?.scrollIntoView?.({behavior:"smooth",block:"nearest"});
-        message($("terminalMessage"),"تم فتح العقد وظهر فوراً. جارٍ مزامنة بياناته.", "success");window.LirtakNative?.playSound("trade");
+        message($("terminalMessage"),"تم فتح العقد وظهر فوراً. جارٍ مزامنة بياناته.", "success");
         refreshOpenedTradeUntilVisible(openedTradeId).then(visible=>{
           if(!visible)console.warn("Opened trade is visible locally; server list sync is delayed",openedTradeId);
         }).catch(error=>console.warn("Opened trade background sync failed",error));
@@ -2336,7 +2355,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
         instrumentId:$("paperInstrument").value,side:$("paperSide").value,quantity:Number($("paperQuantity").value)
       })});
       $("paperQuantity").value="";
-      message($("paperMessage"),"تم تنفيذ "+(result.side==="buy"?"الشراء":"البيع")+" بنجاح.","success");window.LirtakNative?.playSound("trade");
+      message($("paperMessage"),"تم تنفيذ "+(result.side==="buy"?"الشراء":"البيع")+" بنجاح.","success");
       await loadPaperMarket();
       await loadPaperHistory();
     } catch(error) { message($("paperMessage"),error.message,"error"); }
@@ -2425,10 +2444,8 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
   $("quickReceive")?.addEventListener("click",()=>{document.querySelector('[data-app-page="wallet"]')?.click();document.querySelector('#page-wallet [data-wallet-tab="qr"]')?.click();$("openReceiveQr").click();});
   $("quickSend")?.addEventListener("click",()=>{document.querySelector('[data-app-page="wallet"]')?.click();document.querySelector('#page-wallet [data-wallet-tab="qr"]')?.click();$("openSendQr").click();});
   $("openReceiveQr").addEventListener("click",()=>{
-    closeWalletScanner();
-    $("sendQrPanel").classList.add("hidden");
-    $("receiveQrPanel").classList.remove("hidden");
     const code=walletQrPayload();if(!code){message($("accountMessage"),"تعذر تحميل رقم حسابك.","error");return;}
+    $("receiveQrPanel").classList.remove("hidden");
     $("walletReceiveName").textContent=$("accountName").textContent;
     $("walletReceiveCode").textContent=code;
     const qrTarget=$("walletReceiveQr");
@@ -2458,19 +2475,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     return true;
   };
   window.acceptWalletQrValue=acceptWalletQrValue;
-  window.addEventListener("lirtak:qr-result",event=>{
-    const value=event.detail?.value;
-    if(value)acceptWalletQrValue(value);
-  });
   const startWalletScanner=async()=>{
-    if(window.LirtakNative&&typeof window.LirtakNative.scanQr==="function"){
-      $("walletScannerWrap").classList.remove("hidden");
-      $("stopWalletScanner").classList.remove("hidden");
-      $("walletScannerStatus").textContent="يتم تشغيل ماسح QR الأصلي...";
-      message($("transferMessage"),"افتح الكاميرا ووجّهها نحو رمز QR للمستلم.","success");
-      window.LirtakNative.scanQr();
-      return;
-    }
     if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){
       $("walletScannerWrap").classList.add("hidden");
       const reason=!window.isSecureContext?"insecure-context":"getUserMedia-unavailable";
@@ -2573,7 +2578,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     try{
       const result=await api("/api/wallet/transfer",{method:"POST",body:JSON.stringify({memberCode:code,assetSymbol,amountMinor})});
       const completedAmount=result.assetSymbol==="USD"?(Number(result.amountMinor)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}):Number(result.amountMinor).toLocaleString("en-US");
-      message($("transferMessage"),"تم تحويل "+completedAmount+" "+currency+" إلى "+result.recipientName+".","success");window.LirtakNative?.playSound("receive");
+      message($("transferMessage"),"تم تحويل "+completedAmount+" "+currency+" إلى "+result.recipientName+".","success");
       saveWalletFavorite({memberCode:code,displayName:result.recipientName});
       $("transferAmount").value="";resetWalletRecipient();
       const refreshed=await api("/api/auth/me",{headers:{}});showAccount(refreshed);await loadFinanceRequests();await loadLedger();
@@ -2639,9 +2644,9 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
 })();
 </script>
 
-<script src="/native-assets/jsQR.js" defer></script>
-<script src="/native-assets/html5-qrcode.min.js" defer></script>
-<script src="/native-assets/qrcode.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" defer></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
 <script>
 (()=>{
  const $=id=>document.getElementById(id);
@@ -2708,7 +2713,14 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
 })();
 </script>
 
-<!-- Android packages this original UI locally; API requests remain online. -->
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/service-worker.js", { scope: "/" })
+        .catch((error) => console.warn("App offline support could not be enabled:", error));
+    }, { once: true });
+  }
+</script>
     <nav class="app-nav hidden" aria-label="التنقل الرئيسي">
     <button type="button" data-app-page="dashboard" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></button>
     <button type="button" data-app-page="trading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17 9 11l4 4 8-9M15 6h6v6"/></svg><span>التداول</span></button>
