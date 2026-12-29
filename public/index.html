@@ -560,10 +560,6 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
 <div class="portfolio-quick-actions"><button type="button" data-portfolio-action="deposit"><span>＋</span>إيداع</button><button type="button" data-portfolio-action="send"><span>↗</span>إرسال</button><button type="button" data-portfolio-action="receive"><span>↙</span>استلام</button><button type="button" data-portfolio-action="trade"><span>⇄</span>تداول</button></div>
 </section>
         <div class="account-meta"><div class="account-meta-item"><span>الاسم</span><strong id="accountName">—</strong></div><div class="account-meta-item"><span>البريد الإلكتروني</span><strong id="accountEmail">—</strong></div><div class="account-meta-item"><span>نوع الحساب</span><strong id="accountRole" class="role-badge">مستخدم</strong></div><div class="account-meta-item"><span>رقم العضوية</span><strong id="memberCodeValue">—</strong></div></div>
-        <div class="grid" id="userWallets">
-          <article class="card"><h2>الليرة</h2><div class="balance" id="sypBalance">0</div></article>
-          <article class="card"><h2>الدولار</h2><div class="balance" id="usdBalance">0.00</div></article>
-        </div>
         <section class="portfolio-detail-section">
 <div class="portfolio-section-heading"><div><h3>توزيع الأصول</h3><p>نظرة سريعة على مكونات محفظتك</p></div></div>
 <div class="allocation-track" data-allocation-bar><span class="allocation-syp"></span><span class="allocation-usd"></span><span class="allocation-positions"></span></div><div class="allocation-legend" data-allocation-legend></div>
@@ -1444,6 +1440,8 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
         pnlNode.classList.toggle("loss-value",pnl<0);
       }
     });
+    portfolioOpenTrades=Array.isArray(trades)?trades:[];
+    renderPortfolioUI();
   };
 
   const renderOpenTradeCards = trades => {
@@ -2228,8 +2226,8 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       message($("transferMessage"),"تأكد من اسم المستلم قبل إرسال المبلغ.","success");
     }catch(error){message($("transferMessage"),error.message,"error");}
   };
-  $("quickReceive").addEventListener("click",()=>{document.querySelector('[data-app-page="wallet"]')?.click();$("openReceiveQr").click();});
-  $("quickSend").addEventListener("click",()=>{document.querySelector('[data-app-page="wallet"]')?.click();$("openSendQr").click();});
+  $("quickReceive")?.addEventListener("click",()=>{document.querySelector('[data-app-page="wallet"]')?.click();$("openReceiveQr").click();});
+  $("quickSend")?.addEventListener("click",()=>{document.querySelector('[data-app-page="wallet"]')?.click();$("openSendQr").click();});
   $("openReceiveQr").addEventListener("click",()=>{
     const code=walletQrPayload();if(!code){message($("accountMessage"),"تعذر تحميل رقم حسابك.","error");return;}
     $("receiveQrPanel").classList.remove("hidden");
