@@ -488,6 +488,20 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     .wallet-scanner-wrap video{width:100%;max-height:42vh;object-fit:cover;border-radius:14px}
     @media(max-width:480px){.wallet-quick-actions{grid-template-columns:1fr 1fr}.wallet-quick-actions #quickTrade{grid-column:1/-1}.wallet-qr-panel:not(.hidden){padding-inline:16px!important}}
 
+  
+.portfolio-shell{position:relative;overflow:hidden;margin:0 0 20px;padding:24px;border:1px solid rgba(214,174,91,.3);border-radius:22px;background:radial-gradient(ellipse at 90% 0,rgba(201,157,70,.16),transparent 42%),linear-gradient(145deg,#14263b,#0d1929 75%);box-shadow:0 18px 48px rgba(0,0,0,.2)}
+.portfolio-topline{display:flex;align-items:center;justify-content:space-between;gap:12px}.portfolio-kicker{font-size:11px;color:#d4b36c;letter-spacing:.08em}.portfolio-topline h2{font-size:17px;margin:5px 0 0;color:#f5f2e9}
+.portfolio-currency-switch{display:flex;padding:3px;border:1px solid #35465a;border-radius:10px;background:#0b1726;gap:3px}.portfolio-currency-switch button{padding:7px 12px;border-radius:7px;background:transparent;color:#9eafc2;font-size:12px}.portfolio-currency-switch button.active{background:#d6ad58;color:#171b21;font-weight:800}
+.portfolio-total{font-size:clamp(32px,6vw,46px);font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums;margin:18px 0 10px;color:#fff}
+.portfolio-pnl-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:#aab8c8;font-size:12px}.portfolio-pnl-row strong{font-size:14px;font-variant-numeric:tabular-nums}.portfolio-pnl-row.is-positive,.portfolio-pnl-row.is-positive strong{color:#26c98b}.portfolio-pnl-row.is-negative,.portfolio-pnl-row.is-negative strong{color:#f06d78}.portfolio-pnl-percent{font-weight:700}.portfolio-sparkline{width:105px;height:34px;margin-inline-start:auto;opacity:.95}
+.portfolio-quick-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:22px}.portfolio-quick-actions button{display:flex;align-items:center;justify-content:center;gap:7px;padding:12px 6px;border:1px solid rgba(214,174,91,.22);background:#1b3048;color:#f2e7cb;border-radius:12px;font-size:13px;font-weight:700}.portfolio-quick-actions button:first-child{background:#d6ad58;color:#1c2026;border-color:#d6ad58}.portfolio-quick-actions button span{font-size:17px}
+.portfolio-detail-section{margin:18px 0 24px;padding:20px;border:1px solid #293c52;border-radius:18px;background:linear-gradient(145deg,#13263b,#101e30)}.portfolio-section-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}.portfolio-section-heading h3{margin:0;color:#f4f0e5;font-size:16px}.portfolio-section-heading p{margin:5px 0 0;color:#91a3b8;font-size:12px}
+.allocation-track{height:11px;display:flex;overflow:hidden;border-radius:20px;background:#24374d;gap:3px}.allocation-track span{display:block;min-width:0;transition:width .25s ease}.allocation-syp{background:#d6ad58}.allocation-usd{background:#4c9ce8}.allocation-positions{background:#8a79d8}.allocation-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;color:#aab8c8;font-size:11px}.allocation-legend span{display:inline-flex;align-items:center;gap:6px}.allocation-legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.portfolio-assets-list{display:flex;flex-direction:column}.portfolio-asset{display:flex;align-items:center;gap:12px;padding:15px 0;border-bottom:1px solid rgba(126,151,178,.15)}.portfolio-asset:last-child{border-bottom:0}.portfolio-asset-icon{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:#20354c;color:#e0bd70;font-weight:800;flex:0 0 auto}.portfolio-asset-main{min-width:0;flex:1}.portfolio-asset-main strong{display:block;color:#f2f5f8;font-size:13px}.portfolio-asset-main small{display:block;margin-top:4px;color:#8fa2b8;font-size:11px}.portfolio-asset-value{text-align:left;font-size:13px;font-weight:700;color:#f2f5f8;font-variant-numeric:tabular-nums}.portfolio-asset-pnl{display:block;margin-top:4px;font-size:11px}.portfolio-asset-pnl.profit-value{color:#27c98b}.portfolio-asset-pnl.loss-value{color:#f06d78}.portfolio-asset-action{padding:7px 11px;border:1px solid #8e713d;background:transparent;color:#e0bd70;font-size:11px}.portfolio-empty{padding:18px 0;text-align:center;color:#8fa2b8;font-size:12px}
+.account-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 20px}.account-meta-item{padding:11px 13px;border-radius:12px;background:#15283c;border:1px solid #293c52}.account-meta-item span{font-size:10px;color:#8fa2b8}.account-meta-item strong{display:block;margin-top:5px;font-size:12px;overflow-wrap:anywhere}
+#page-wallet>.portfolio-shell{margin-bottom:16px}.wallet-portfolio-details{margin-top:0}.wallet-portfolio-details .portfolio-assets-list{margin-top:8px}
+@media(max-width:620px){.portfolio-shell{padding:18px}.portfolio-total{font-size:34px}.portfolio-quick-actions{gap:6px}.portfolio-quick-actions button{font-size:11px;padding:11px 2px;flex-direction:column;gap:3px}.portfolio-pnl-row{gap:7px}.portfolio-sparkline{width:76px}.portfolio-detail-section{padding:15px}.account-meta{grid-template-columns:repeat(2,minmax(0,1fr))}.portfolio-asset{gap:8px}.portfolio-asset-action{padding:7px 8px}}
+
   </style>
 </head>
 <body>
@@ -538,50 +552,24 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       <section class="panel hidden" id="accountPanel">
 
         <section id="page-dashboard" class="app-page active">
-        <section class="account-hero">
-          <div class="account-hero-label">إجمالي قيمة المحفظة التقديرية</div><div class="account-total" id="totalPortfolioValue">— ليرة</div>
-          <div class="account-change" id="dailyPortfolioChange">التغير اليومي: جارٍ الحساب...</div>
-          <div class="account-actions wallet-quick-actions"><button type="button" class="quick-wallet-action receive" id="quickReceive"><span class="quick-wallet-icon" aria-hidden="true">↓</span><span>استلام</span></button><button type="button" class="quick-wallet-action send" id="quickSend"><span class="quick-wallet-icon" aria-hidden="true">↑</span><span>إرسال</span></button><button type="button" id="quickTrade">ابدأ التداول</button></div>
-        </section>
+<section class="portfolio-shell" data-portfolio-shell="dashboard">
+<div class="portfolio-topline"><div><span class="portfolio-kicker">المحفظة · LIRTAK</span><h2>إجمالي القيمة التقديرية</h2></div><div class="portfolio-currency-switch" role="group" aria-label="عملة عرض الرصيد"><button type="button" data-portfolio-currency="USD">USD</button><button type="button" data-portfolio-currency="SYP">SYP</button></div></div>
+<div class="portfolio-total" data-portfolio-value>—</div>
+<div class="portfolio-pnl-row"><span>ربح / خسارة اليوم</span><strong data-portfolio-pnl>—</strong><span class="portfolio-pnl-percent" data-portfolio-percent>—</span><svg class="portfolio-sparkline" viewBox="0 0 120 38" role="img" aria-label="منحنى قيمة المحفظة"><path data-portfolio-sparkline d="M2 28 L20 25 L38 27 L56 17 L74 20 L92 11 L118 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<div class="portfolio-quick-actions"><button type="button" data-portfolio-action="deposit"><span>＋</span>إيداع</button><button type="button" data-portfolio-action="send"><span>↗</span>إرسال</button><button type="button" data-portfolio-action="receive"><span>↙</span>استلام</button><button type="button" data-portfolio-action="trade"><span>⇄</span>تداول</button></div>
+</section>
         <div class="account-meta"><div class="account-meta-item"><span>الاسم</span><strong id="accountName">—</strong></div><div class="account-meta-item"><span>البريد الإلكتروني</span><strong id="accountEmail">—</strong></div><div class="account-meta-item"><span>نوع الحساب</span><strong id="accountRole" class="role-badge">مستخدم</strong></div><div class="account-meta-item"><span>رقم العضوية</span><strong id="memberCodeValue">—</strong></div></div>
         <div class="grid" id="userWallets">
           <article class="card"><h2>الليرة</h2><div class="balance" id="sypBalance">0</div></article>
           <article class="card"><h2>الدولار</h2><div class="balance" id="usdBalance">0.00</div></article>
         </div>
-        <section class="subpanel wallet-exchange">
-          <h3>تحويل بين الأرصدة</h3>
-          <p class="muted">حوّل بين الدولار والليرة. تتم الحركة فوراً ويُسجّل طرفا التحويل في سجل المحفظة.</p>
-          <form id="walletExchangeForm">
-            <label for="exchangeDirection">اتجاه التحويل</label>
-            <select id="exchangeDirection"><option value="USD_TO_SYP">من الدولار إلى الليرة</option><option value="SYP_TO_USD">من الليرة إلى الدولار</option></select>
-            <label for="exchangeAmount">المبلغ المراد تحويله</label>
-            <input id="exchangeAmount" type="number" min="0.01" step="0.01" required placeholder="أدخل المبلغ">
-            <div id="exchangePreview" class="muted">أدخل المبلغ لمعاينة الناتج.</div>
-            <div class="form-actions"><button class="primary" type="submit">تأكيد التحويل</button></div>
-          </form>
-          <div id="walletExchangeMessage" class="message" role="status"></div>
+        <section class="portfolio-detail-section">
+<div class="portfolio-section-heading"><div><h3>توزيع الأصول</h3><p>نظرة سريعة على مكونات محفظتك</p></div></div>
+<div class="allocation-track" data-allocation-bar><span class="allocation-syp"></span><span class="allocation-usd"></span><span class="allocation-positions"></span></div><div class="allocation-legend" data-allocation-legend></div>
+</section>
+<section class="portfolio-detail-section"><div class="portfolio-section-heading"><div><h3>الأرصدة والصفقات</h3><p>القيم الحالية والربح أو الخسارة غير المحققة</p></div></div><div class="portfolio-assets-list" data-portfolio-assets><div class="portfolio-empty">جارٍ تحميل بيانات المحفظة...</div></div></section>
         </section>
-        <div class="notice" id="exchangeRateView">سعر الصرف غير محدد من الإدارة بعد.</div>
-        <section class="subpanel" id="performancePanel" aria-live="polite">
-          <h3>أداء التداول والتنبيهات</h3>
-          <p class="muted">ملخص محسوب من صفقاتك المسجلة داخل المنصة.</p>
-          <div class="performance-grid">
-            <div class="performance-card"><span>الصفقات المغلقة</span><strong id="perfClosed">—</strong></div>
-            <div class="performance-card"><span>نسبة الصفقات الرابحة</span><strong id="perfWinRate">—</strong></div>
-            <div class="performance-card"><span>صفقات رابحة</span><strong id="perfWins">—</strong></div>
-            <div class="performance-card"><span>صفقات خاسرة</span><strong id="perfLosses">—</strong></div>
-            <div class="performance-card"><span>صفقات متعادلة</span><strong id="perfBreakeven">—</strong></div>
-            <div class="performance-card"><span>الرصيد المتاح · ليرة</span><strong id="perfSypBalance">—</strong></div>
-            <div class="performance-card"><span>الرصيد المتاح · دولار</span><strong id="perfUsdBalance">—</strong></div>
-            <div class="performance-card"><span>الربح المحقق · ليرة</span><strong id="perfSypNet">—</strong></div>
-            <div class="performance-card"><span>الربح المحقق · دولار</span><strong id="perfUsdNet">—</strong></div>
-            <div class="performance-card"><span>الربح غير المحقق · ليرة</span><strong id="perfSypUnrealized">—</strong></div>
-            <div class="performance-card"><span>الربح غير المحقق · دولار</span><strong id="perfUsdUnrealized">—</strong></div>
-          </div>
-          <p class="muted">الأرباح المحققة تشمل جميع الصفقات المغلقة، وغير المحققة تقديرية للمراكز المفتوحة. الأرصدة المتاحة لا تشمل الهامش المحجوز. نسبة الأداء هي نسبة الصفقات الرابحة، وليست عائداً على رأس المال.</p>
-          <h4>آخر النتائج والتنبيهات</h4><div id="performanceFeed" class="performance-feed muted">سيظهر ملخص الصفقات بعد تحميل بيانات التداول.</div>
-        </section>
-        </section>
+
         <section id="page-profile" class="app-page">
         <section class="subpanel">
           <h3>تغيير كلمة المرور</h3>
@@ -638,6 +626,15 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
         </div>
         </section>
         <section id="page-wallet" class="app-page">
+<section class="portfolio-shell" data-portfolio-shell="wallet">
+<div class="portfolio-topline"><div><span class="portfolio-kicker">المحفظة · LIRTAK</span><h2>إجمالي القيمة التقديرية</h2></div><div class="portfolio-currency-switch" role="group" aria-label="عملة عرض الرصيد"><button type="button" data-portfolio-currency="USD">USD</button><button type="button" data-portfolio-currency="SYP">SYP</button></div></div>
+<div class="portfolio-total" data-portfolio-value>—</div>
+<div class="portfolio-pnl-row"><span>ربح / خسارة اليوم</span><strong data-portfolio-pnl>—</strong><span class="portfolio-pnl-percent" data-portfolio-percent>—</span><svg class="portfolio-sparkline" viewBox="0 0 120 38" role="img" aria-label="منحنى قيمة المحفظة"><path data-portfolio-sparkline d="M2 28 L20 25 L38 27 L56 17 L74 20 L92 11 L118 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<div class="portfolio-quick-actions"><button type="button" data-portfolio-action="deposit"><span>＋</span>إيداع</button><button type="button" data-portfolio-action="send"><span>↗</span>إرسال</button><button type="button" data-portfolio-action="receive"><span>↙</span>استلام</button><button type="button" data-portfolio-action="trade"><span>⇄</span>تداول</button></div>
+</section><section class="portfolio-detail-section wallet-portfolio-details">
+<div class="portfolio-section-heading"><div><h3>توزيع الأصول والأرصدة</h3><p>تفصيل الأرصدة والمراكز المفتوحة</p></div></div>
+<div class="allocation-track" data-allocation-bar><span class="allocation-syp"></span><span class="allocation-usd"></span><span class="allocation-positions"></span></div><div class="allocation-legend" data-allocation-legend></div>
+<div class="portfolio-assets-list" data-portfolio-assets><div class="portfolio-empty">جارٍ تحميل بيانات المحفظة...</div></div></section>
           <section class="subpanel">
             <h3>تحويل الليرة</h3>
             <div class="notice" style="margin:12px 0"><a id="walletSupportLink" href="https://t.me/Lirtak963" target="_blank" rel="noopener">الدعم · @Lirtak963</a></div>
