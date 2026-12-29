@@ -276,8 +276,11 @@ private fun LirtakRoot(activity: MainActivity) {
                                 try {
                                     val front=api.adminKycImage(id,"front"); val back=api.adminKycImage(id,"back")
                                     if(front.isSuccessful && back.isSuccessful) {
-                                        kycFrontBitmap=BitmapFactory.decodeByteArray(front.body()?.bytes(),0,front.body()?.contentLength()?.toInt()?:0)
-                                        kycBackBitmap=BitmapFactory.decodeByteArray(back.body()?.bytes(),0,back.body()?.contentLength()?.toInt()?:0)
+                                        val frontBytes=front.body()?.bytes() ?: throw Exception("صورة الوجه الأمامي غير متاحة")
+                                        val backBytes=back.body()?.bytes() ?: throw Exception("صورة الوجه الخلفي غير متاحة")
+                                        kycFrontBitmap=BitmapFactory.decodeByteArray(frontBytes,0,frontBytes.size)
+                                        kycBackBitmap=BitmapFactory.decodeByteArray(backBytes,0,backBytes.size)
+                                        if(kycFrontBitmap==null || kycBackBitmap==null) throw Exception("تعذر قراءة صور الهوية")
                                     } else error="تعذر تحميل صور الهوية"
                                 } catch(e:Exception) { error=e.message ?: "تعذر تحميل الصور" } finally { busy=false }
                             }
