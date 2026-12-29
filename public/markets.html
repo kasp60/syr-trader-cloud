@@ -245,8 +245,8 @@ header{background:#0B0E11!important;backdrop-filter:none!important;-webkit-backd
 </section>
 <section id="instrumentView" class="hidden">
   <div class="instrument-heading compact-instrument-heading"><div class="instrument-title"><h2 id="selectedName">—</h2><span id="instrumentState" class="status">—</span><strong id="dailyChange" class="daily-change">—</strong></div><div class="instrument-price"><small>السعر الحالي</small><strong id="selectedPrice">—</strong><button type="button" id="toggleChart" class="chart-toggle" aria-expanded="false" aria-controls="instrumentChart" title="فتح الرسم البياني" aria-label="فتح الرسم البياني"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.5 8.5 12l3.5 3.5L21 6.5M15 6.5H21v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
-  <div id="instrumentChart" class="panel chart-panel hidden">
-  <div class="panel chart-panel"><div class="chart-heading"><b>Chart · الرسم البياني</b><span class="muted" id="chartHeadingStatus">شموع مجمّعة من قراءات السوق</span></div><div class="chart-tools"><div class="chart-ranges" aria-label="الفواصل الزمنية"><button type="button" data-range="15m" class="range-btn" onclick="setChartRange('15m',this)">15د</button><button type="button" data-range="1h" class="range-btn active" onclick="setChartRange('1h',this)">1س</button><button type="button" data-range="4h" class="range-btn" onclick="setChartRange('4h',this)">4س</button><button type="button" data-range="1d" class="range-btn" onclick="setChartRange('1d',this)">1ي</button><button type="button" data-range="live" class="range-btn" onclick="setChartRange('live',this)">لحظي</button><button type="button" data-range="5s" class="range-btn" onclick="setChartRange('5s',this)">5ث</button></div><div class="chart-zoom-controls"><button type="button" onclick="zoomChart(1.25)" aria-label="تكبير الشارت">＋</button><button type="button" onclick="zoomChart(.8)" aria-label="تصغير الشارت">−</button><button type="button" onclick="resetChartView()" aria-label="إعادة ضبط الشارت">إعادة ضبط</button></div><span class="chart-unit">شموع · USD</span></div><div id="chart" class="chart" role="img" aria-label="الرسم البياني للشموع السعرية"></div><div class="chart-legend"><span class="candle-up">شموع صاعدة</span><span class="candle-down">شموع هابطة</span><span class="ma7">MA7</span><span class="ma25">MA25</span></div><div class="chart-meta"><div class="chart-stat"><small>أعلى سعر ظاهر</small><b id="chartHigh">—</b></div><div class="chart-stat"><small>أدنى سعر ظاهر</small><b id="chartLow">—</b></div><div class="chart-stat"><small>التغير ضمن البيانات</small><b id="chartChange">—</b></div><div class="chart-stat"><small>عدد القراءات</small><b id="chartPoints">—</b></div></div></div>
+  <div id="instrumentChart" class="panel chart-panel hidden"><div class="chart-heading"><b>Chart · الرسم البياني</b><span class="muted" id="chartHeadingStatus">شموع مجمّعة من قراءات السوق</span></div><div class="chart-tools"><div class="chart-ranges" aria-label="الفواصل الزمنية"><button type="button" data-range="15m" class="range-btn" onclick="setChartRange('15m',this)">15د</button><button type="button" data-range="1h" class="range-btn active" onclick="setChartRange('1h',this)">1س</button><button type="button" data-range="4h" class="range-btn" onclick="setChartRange('4h',this)">4س</button><button type="button" data-range="1d" class="range-btn" onclick="setChartRange('1d',this)">1ي</button><button type="button" data-range="live" class="range-btn" onclick="setChartRange('live',this)">لحظي</button><button type="button" data-range="5s" class="range-btn" onclick="setChartRange('5s',this)">5ث</button></div><div class="chart-zoom-controls"><button type="button" onclick="zoomChart(1.25)" aria-label="تكبير الشارت">＋</button><button type="button" onclick="zoomChart(.8)" aria-label="تصغير الشارت">−</button><button type="button" onclick="resetChartView()" aria-label="إعادة ضبط الشارت">إعادة ضبط</button></div><span class="chart-unit">شموع · USD</span></div><div id="chart" class="chart" role="img" aria-label="الرسم البياني للشموع السعرية"></div><div class="chart-legend"><span class="candle-up">شموع صاعدة</span><span class="candle-down">شموع هابطة</span><span class="ma7">MA7</span><span class="ma25">MA25</span></div><div class="chart-meta"><div class="chart-stat"><small>أعلى سعر ظاهر</small><b id="chartHigh">—</b></div><div class="chart-stat"><small>أدنى سعر ظاهر</small><b id="chartLow">—</b></div><div class="chart-stat"><small>التغير ضمن البيانات</small><b id="chartChange">—</b></div><div class="chart-stat"><small>عدد القراءات</small><b id="chartPoints">—</b></div></div>
+  </div>
   <div class="futures-trade-grid">
   <div class="panel order-panel" id="orderPanel">
     <div class="order-title"><div><span class="eyebrow">LIRTAK FUTURES</span><h3>فتح صفقة</h3></div><span class="order-live"><i></i> تداول داخلي</span></div>
@@ -261,7 +261,6 @@ header{background:#0B0E11!important;backdrop-filter:none!important;-webkit-backd
         <button type="button" onclick="setMarginPercent(25)">25%</button><button type="button" onclick="setMarginPercent(50)">50%</button><button type="button" onclick="setMarginPercent(75)">75%</button><button type="button" onclick="setMarginPercent(100)">100%</button>
       </div>
     </div>
-    <div class="order-field order-type-field"><div class="field-heading"><label for="orderType">نوع الأمر</label><span class="field-unit">تنفيذ</span></div><select id="orderType" aria-label="نوع الأمر"><option value="market">سوق · Market</option><option value="limit" disabled>محدد · Limit (غير مدعوم حالياً)</option></select></div>
     <div class="order-field leverage-field">
       <div class="field-heading"><label for="leverage">الرافعة المالية</label><span class="leverage-current" id="leverageCurrent">1×</span></div>
       <div class="leverage-chips" role="group" aria-label="اختيار الرافعة">
@@ -282,9 +281,11 @@ header{background:#0B0E11!important;backdrop-filter:none!important;-webkit-backd
     </div>
     <div class="order-summary">
       <div class="summary-title">ملخص الصفقة</div>
-      <div class="summary-row"><span>الرصيد المتاح · Avbl</span><b id="summaryBalance">— USD</b></div>
-      <div class="summary-row"><span>حجم الصفقة · Size</span><b id="summaryNotional">— USD</b></div>
-      <div class="summary-row"><span>السعر التقديري</span><b id="summaryPrice">—</b></div>
+      <div class="summary-row"><span>حجم العقد / القيمة الإجمالية</span><b id="summaryNotional">— USD</b></div>
+      <div class="summary-row"><span>الهامش المطلوب</span><b id="summaryMargin">— USD</b></div>
+      <div class="summary-row"><span>الرصيد المتاح للتداول</span><b id="summaryBalance">— USD</b></div>
+      <div class="summary-row"><span>كمية العقد · <span id="summaryUnit">—</span></span><b id="summaryQuantity">—</b></div>
+      <div class="summary-row"><span>سعر التنفيذ الفوري · <span id="summaryExecutionSide">شراء</span></span><b id="summaryPrice">—</b></div>
       <div class="summary-row"><span>الرسوم التقديرية · Fee</span><b id="summaryFee">— USD</b></div>
       <div class="summary-row hidden" id="hedgeFeeWarning" style="color:#f0b90b"><span>تنبيه التحوط</span><b>رسم فتح أعلى 0.25% + رسم إبقاء دوري</b></div>
     </div>
@@ -394,7 +395,7 @@ function ensureLightweightChart(){
  const host=$("chart");if(!host||!window.LightweightCharts)return false;
  if(chartInstance)return true;
  chartInstance=LightweightCharts.createChart(host,{
-  width:Math.max(300,host.clientWidth),height:Math.max(340,host.clientHeight),
+  width:Math.max(300,host.clientWidth),height:Math.max(260,host.clientHeight),
   layout:{background:{type:"solid",color:"#0b1420"},textColor:"#cbd5e1",fontFamily:"system-ui",fontSize:11},
   grid:{vertLines:{color:"#1b2b3a"},horzLines:{color:"#26394b"}},
   rightPriceScale:{visible:true,borderColor:"#34485c",minimumWidth:88,scaleMargins:{top:.10,bottom:.12}},
@@ -568,14 +569,23 @@ function setMarginPercent(percent){const amount=Math.floor(availableBalanceUsd*p
 function setLeverage(value){const select=$("leverage");if(!select)return;select.value=String(value);$("leverageCurrent").textContent=value+"×";document.querySelectorAll(".leverage-chip").forEach(b=>b.classList.toggle("active",Number(b.dataset.leverage)===value));updateOrderSummary()}
 function updateOrderSummary(){
  const margin=Math.max(0,Number($("margin")?.value||0)),leverage=Number($("leverage")?.value||1);
- const balance=$("summaryBalance"),notional=$("summaryNotional"),price=$("summaryPrice");
+ const notionalUsd=margin*leverage;
+ const balance=$("summaryBalance"),notional=$("summaryNotional"),requiredMargin=$("summaryMargin"),price=$("summaryPrice");
  if(balance)balance.textContent=money(availableBalanceUsd)+" USD";
- if(notional)notional.textContent=money(margin*leverage)+" USD";
- const quote=quotes?.[selected],mid=quote?.midMicro?Number(quote.midMicro)/1e6:null;
- if(price)price.textContent=mid?money(mid):($("selectedPrice")?.textContent||"—");
+ if(notional)notional.textContent=money(notionalUsd)+" USD";
+ if(requiredMargin)requiredMargin.textContent=money(margin)+" USD";
+ const quote=quotes?.[selected];
+ const executionMicro=selectedTradeDirection==="long"?Number(quote?.askMicro||quote?.midMicro||0):Number(quote?.bidMicro||quote?.midMicro||0);
+ const executionPrice=executionMicro>0?executionMicro/1e6:null;
+ const unit=({"xau-usd":"أونصة","xag-usd":"أونصة","btc-usd":"BTC","usoil-usd":"برميل"})[selected]||"وحدة";
+ const quantity=executionPrice?notionalUsd/executionPrice:0;
+ const quantityNode=$("summaryQuantity");if(quantityNode)quantityNode.textContent=quantity?quantity.toLocaleString("en-US",{maximumFractionDigits:selected==="btc-usd"?6:4}):"—";
+ const unitNode=$("summaryUnit");if(unitNode)unitNode.textContent=unit;
+ const sideNode=$("summaryExecutionSide");if(sideNode)sideNode.textContent=selectedTradeDirection==="long"?"سعر الشراء (Ask)":"سعر البيع (Bid)";
+ if(price)price.textContent=executionPrice?money(executionPrice):"—";
  const hedge=(openPositionsCache||[]).some(t=>t.instrument_id===selected&&t.direction!==selectedTradeDirection);
  const rate=Number(hedge?feeSettings.hedgeOpenFeeBps:feeSettings.standardFeeBps);
- const fee=Math.ceil(margin*leverage*100*rate/10000);
+ const fee=Math.ceil(notionalUsd*100*rate/10000);
  const feeNode=$("summaryFee");if(feeNode)feeNode.textContent=money(fee/100)+" USD";
  const warning=$("hedgeFeeWarning");if(warning)warning.classList.toggle("hidden",!hedge);
 }
