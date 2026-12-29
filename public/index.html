@@ -1343,12 +1343,12 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       const current=Number(t.currentPriceMicro)/1000000;
       if(!Number.isFinite(current)||current<=0)return;
       const entry=Number(t.entryPriceMicro)/1000000,quantity=Number(t.quantityMicro)/1000000;
-      const pnl=t.direction==="long"?(current-entry)*quantity:(entry-current)/entry*quantity;
+      const pnl=(t.direction==="long"?current-entry:entry-current)*quantity;
       const currentNode=row.querySelector('[data-trade-value="current"]');
       const pnlNode=row.querySelector('[data-trade-value="pnl"]');
       if(currentNode)currentNode.textContent=current.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" دولار";
       if(pnlNode){
-        const asset=t.marginAssetSymbol==="USD"?"دولار":"ليرة";
+        const asset="دولار";
         pnlNode.textContent=(pnl>0?"+":"")+pnl.toLocaleString("en-US",{maximumFractionDigits:2})+" "+asset;
         pnlNode.classList.toggle("profit-value",pnl>=0);
         pnlNode.classList.toggle("loss-value",pnl<0);
@@ -1381,7 +1381,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
           addDetail("الرافعة المالية",Number(t.leverage)+"x");
           addDetail("الربح / الخسارة التقديرية",(pnl>0?"+":"")+pnl.toLocaleString("en-US",{maximumFractionDigits:2})+" "+asset,pnl>=0?"profit-value":"loss-value","pnl");
           const close=document.createElement("button");close.type="button";close.className="close-contract-button";close.textContent="إغلاق الصفقة";
-          close.addEventListener("click",async()=>{close.disabled=true;try{const result=await api("/api/paper/trade-close",{method:"POST",body:JSON.stringify({tradeId:t.id})});message($("terminalMessage"),"تم إغلاق الصفقة. الربح/الخسارة: "+(Number(result.pnlCents)/(result.marginAssetSymbol==="USD"?100:1)).toLocaleString("en-US",{maximumFractionDigits:2})+" "+(result.marginAssetSymbol==="USD"?"دولار":"ليرة"),"success");latestOpenTrades=latestOpenTrades.filter(trade=>String(trade.id)!==String(t.id));renderOpenTradeCards(latestOpenTrades);loadPaperMarket().catch(()=>{});}catch(e){message($("terminalMessage"),e.message,"error");close.disabled=false;}});
+          close.addEventListener("click",async()=>{close.disabled=true;try{const result=await api("/api/paper/trade-close",{method:"POST",body:JSON.stringify({tradeId:t.id})});message($("terminalMessage"),"تم إغلاق الصفقة. الربح/الخسارة: "+(Number(result.pnlCents)/100).toLocaleString("en-US",{maximumFractionDigits:2})+" دولار","success");latestOpenTrades=latestOpenTrades.filter(trade=>String(trade.id)!==String(t.id));renderOpenTradeCards(latestOpenTrades);loadPaperMarket().catch(()=>{});}catch(e){message($("terminalMessage"),e.message,"error");close.disabled=false;}});
           row.append(heading,details,close);openTrades.appendChild(row);
   
     });
@@ -1436,8 +1436,8 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
       if(!data.closedTrades?.length)closedList.textContent="لا توجد صفقات مغلقة بعد.";
       else data.closedTrades.forEach(t=>{
         const status=t.status==="liquidated"?"تصفية تلقائية":"مغلقة يدوياً";
-        const asset=t.marginAssetSymbol==="USD"?"دولار":"ليرة";
-        const pnl=Number(t.pnlCents)/(t.marginAssetSymbol==="USD"?100:1);
+        const asset="دولار";
+        const pnl=Number(t.pnlCents)/100;
         addTextRow(closedList,(t.direction==="long"?"شراء":"بيع")+" · "+status+" · "+new Date(t.closedAt).toLocaleString("ar"),"دخول "+(Number(t.entryPriceMicro)/1000000).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" · خروج "+(Number(t.exitPriceMicro)/1000000).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ليرة · النتيجة "+pnl.toLocaleString("en-US",{maximumFractionDigits:2})+" "+asset);
       });
       const terminalOrders=$("terminalOrders");terminalOrders.replaceChildren();
