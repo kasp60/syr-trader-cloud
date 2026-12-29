@@ -24,7 +24,7 @@ import android.widget.ProgressBar
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.ComponentActivity
 import androidx.core.content.FileProvider
 import androidx.core.content.ContextCompat
 import androidx.core.content.PermissionChecker
@@ -38,7 +38,7 @@ import java.util.Locale
 private const val SITE_URL = "https://syr-trader-cloud.syrtrader.workers.dev/"
 private const val SITE_HOST = "syr-trader-cloud.syrtrader.workers.dev"
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private lateinit var progressBar: ProgressBar
     private var filePathCallback: android.webkit.ValueCallback<Array<Uri>>? = null
