@@ -1,3 +1,3 @@
-LIRTAK Android 1.4.0
-versionCode=9
-Built with bundled CameraX, ML Kit QR scanning, Noto Sans Arabic, Inter, and offline UI audio assets.
+LIRTAK Android 1.4.2
+versionCode=11
+Includes USDT deposit instructions, copyable deposit ID, and in-app support navigation.
