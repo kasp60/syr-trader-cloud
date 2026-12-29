@@ -1964,7 +1964,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
         };
         renderOpenTradeCards([optimisticTrade,...latestOpenTrades.filter(t=>String(t.id)!==String(openedTradeId))]);
         $("openTradesList")?.querySelector('[data-trade-id="'+CSS.escape(String(openedTradeId))+'"]')?.scrollIntoView?.({behavior:"smooth",block:"nearest"});
-        message($("terminalMessage"),"تم فتح العقد وظهر فوراً. جارٍ مزامنة بياناته.", "success");
+        message($("terminalMessage"),"تم فتح العقد وظهر فوراً. جارٍ مزامنة بياناته.", "success");window.LirtakNative?.playSound("trade");
         refreshOpenedTradeUntilVisible(openedTradeId).then(visible=>{
           if(!visible)console.warn("Opened trade is visible locally; server list sync is delayed",openedTradeId);
         }).catch(error=>console.warn("Opened trade background sync failed",error));
@@ -2568,7 +2568,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     try{
       const result=await api("/api/wallet/transfer",{method:"POST",body:JSON.stringify({memberCode:code,assetSymbol,amountMinor})});
       const completedAmount=result.assetSymbol==="USD"?(Number(result.amountMinor)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}):Number(result.amountMinor).toLocaleString("en-US");
-      message($("transferMessage"),"تم تحويل "+completedAmount+" "+currency+" إلى "+result.recipientName+".","success");
+      message($("transferMessage"),"تم تحويل "+completedAmount+" "+currency+" إلى "+result.recipientName+".","success");window.LirtakNative?.playSound("receive");
       saveWalletFavorite({memberCode:code,displayName:result.recipientName});
       $("transferAmount").value="";resetWalletRecipient();
       const refreshed=await api("/api/auth/me",{headers:{}});showAccount(refreshed);await loadFinanceRequests();await loadLedger();
