@@ -595,7 +595,21 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
     .deposit-support-button{display:flex;justify-content:center;width:100%;margin-top:12px;background:linear-gradient(135deg,#1769aa,#2589d8);border-color:rgba(75,160,245,.5);color:#fff}
     .deposit-copy-button:focus-visible,.deposit-support-button:focus-visible{outline:2px solid #f0b90b;outline-offset:3px}
 
-</style>
+
+    /* Android edge-to-edge: the WebView ends above system navigation, so the app bar sits at viewport bottom. */
+    html,body{height:100%;min-height:100%;overscroll-behavior-y:none;overscroll-behavior-x:none}
+    body{min-height:100dvh;height:100dvh;overflow-x:hidden;overscroll-behavior:none;padding-bottom:76px!important}
+    main{padding-bottom:82px!important}
+    .app-nav{bottom:0!important;margin-bottom:0!important}
+    @media(max-width:760px){
+      body{padding-bottom:76px!important}
+      main{padding-bottom:82px!important}
+      body.trading-mode main{padding-bottom:82px!important}
+      #accountPanel.trading-fullscreen>#page-trading{min-height:calc(100dvh - 8px)!important}
+      #accountPanel.trading-fullscreen .lirtak-live-markets-shell{height:calc(100dvh - 126px);max-height:calc(100dvh - 126px)}
+    }
+
+  </style>
 </head>
 <body>
   <header class="lirtak-app-bar">
