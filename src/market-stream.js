@@ -109,7 +109,7 @@ export class MarketStream extends DurableObject{
       const value=Number(this.latestQuotes.get(id)?.midMicro||0);
       lines.push(label,value>0?(value/1e6).toLocaleString("en-US",{minimumFractionDigits:digits,maximumFractionDigits:digits}):"—","");
     }
-    lines.push("━━━━━━━━━━━━━━",'⬇️ <a href="https://t.me/lirt6k/50019">تحميل تطبيق ليرتك</a>');
+    lines.push("━━━━━━━━━━━━━━",'⬇️ <a href="https://t.me/lirt6k/56882">تحميل تطبيق ليرتك</a>');
     return lines.join("\n");
   }
   async telegramCall(method,payload){
