@@ -2828,7 +2828,7 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
 
 <script>
   (() => {
-    const isAndroidAppWebView = /;\\s*wv\\)/i.test(navigator.userAgent) ||
+    const isAndroidAppWebView = navigator.userAgent.includes("; wv)") ||
       /LIRTAK(?:Android|App|WebView)/i.test(navigator.userAgent) ||
       (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
     if (isAndroidAppWebView) {
