@@ -11,7 +11,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="LIRTAK">
   <title>ليرتك | أسعار العملات والذهب والفضة والتداول</title>
-  <meta name="description" content="منصة ليرتك لمتابعة أسعار صرف العملات والذهب والفضة والبيتكوين والنفط، مع أسواق مباشرة وأدوات تداول ومحفظة رقمية في مكان واحد.">
+  <meta name="description" content="تحميل تطبيق ليرتك للتداول، منصة ليرتك LIRTAK APK، أسعار الذهب والعملات في سوريا. تداول الذهب والعملات والأسواق العالمية من هاتفك مع إشعارات فورية.">
+  <meta name="keywords" content="تحميل تطبيق ليرتك للتداول، منصة ليرتك LIRTAK APK، أسعار الذهب والعملات في سوريا، LIRTAK Android, تحميل ليرتك">
   <link rel="canonical" href="https://syr-trader-cloud.syrtrader.workers.dev/">
   <meta property="og:title" content="ليرتك | أسعار العملات والذهب والفضة والتداول">
   <meta property="og:description" content="منصة ليرتك لمتابعة أسعار صرف العملات والذهب والفضة والبيتكوين والنفط، مع أسواق مباشرة وأدوات تداول ومحفظة رقمية في مكان واحد.">
@@ -45,6 +46,8 @@
         "operatingSystem": "Web, Android",
         "url": "https://syr-trader-cloud.syrtrader.workers.dev/",
         "description": "منصة لمتابعة أسعار الذهب والفضة والبيتكوين والنفط والعملات، مع رسوم بيانية وأدوات تداول ومحفظة رقمية.",
+        "downloadUrl": "https://t.me/lirt6k/56882",
+        "installUrl": "https://t.me/lirt6k/56882",
         "inLanguage": "ar",
         "isPartOf": { "@id": "https://syr-trader-cloud.syrtrader.workers.dev/#website" }
       }
@@ -609,6 +612,19 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
      body.trading-mode #page-trading #lirtakLiveMarketsFrame{height:100%!important;min-height:100dvh!important}
     }
 
+
+    /* LIRTAK Android download card on the public web dashboard */
+    .lirtak-download-card{position:relative;display:flex;align-items:center;gap:16px;margin:24px 0 20px;padding:18px 20px;border:1px solid rgba(240,185,11,.38);border-radius:18px;background:radial-gradient(circle at 95% 0,rgba(240,185,11,.13),transparent 42%),linear-gradient(135deg,#151b25,#0d131d 72%);box-shadow:0 14px 34px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.045);direction:rtl}
+    .lirtak-download-card[hidden]{display:none!important}
+    .lirtak-download-logo{flex:0 0 58px;width:58px;height:58px;display:grid;place-items:center;border-radius:16px;background:linear-gradient(145deg,#f7d66b,#c58b08);box-shadow:0 7px 22px rgba(240,185,11,.2)}
+    .lirtak-download-logo svg{width:37px;height:37px;display:block}
+    .lirtak-download-copy{flex:1;min-width:0}
+    .lirtak-download-copy h2{margin:0 0 7px;font-size:clamp(15px,2vw,19px);line-height:1.5;color:#f5f7fa}
+    .lirtak-download-copy p{margin:0;color:#aeb8c6;font-size:13px;line-height:1.8}
+    .lirtak-download-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:0 0 auto;min-height:45px;padding:11px 17px;border:1px solid #f6d365;border-radius:11px;background:linear-gradient(135deg,#f8d65e,#d9a514);color:#17130a!important;text-decoration:none;font-size:13px;font-weight:900;box-shadow:0 7px 18px rgba(240,185,11,.18);transition:transform .18s ease,filter .18s ease}
+    .lirtak-download-button:hover{transform:translateY(-2px);filter:brightness(1.06)}
+    .lirtak-download-button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+    @media(max-width:640px){.lirtak-download-card{align-items:flex-start;flex-wrap:wrap;gap:12px;margin:20px 0 18px;padding:15px}.lirtak-download-logo{width:48px;height:48px;flex-basis:48px;border-radius:13px}.lirtak-download-logo svg{width:31px;height:31px}.lirtak-download-copy{flex:1 1 calc(100% - 62px)}.lirtak-download-copy p{font-size:12px}.lirtak-download-button{width:100%;min-height:44px}}
   </style>
 </head>
 <body>
@@ -666,7 +682,19 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
 <div class="portfolio-pnl-row"><span>ربح / خسارة اليوم</span><strong data-portfolio-pnl>—</strong><span class="portfolio-pnl-percent" data-portfolio-percent>—</span><svg class="portfolio-sparkline" viewBox="0 0 120 38" role="img" aria-label="منحنى ربح وخسارة اليوم" preserveAspectRatio="none"><path data-portfolio-sparkline-area d="" fill="#26c98b" opacity=".13"/><path data-portfolio-sparkline d="M2 19 L118 19" fill="none" stroke="#26c98b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle data-portfolio-sparkline-dot cx="118" cy="19" r="2.5" fill="#26c98b"/></svg></div>
 <div class="portfolio-quick-actions"><button type="button" data-portfolio-action="deposit"><span>＋</span>إيداع</button><button type="button" data-portfolio-action="send"><span>↗</span>إرسال</button><button type="button" data-portfolio-action="receive"><span>↙</span>استلام</button><button type="button" data-portfolio-action="trade"><span>⇄</span>تداول</button></div>
 </section>
-        
+        <section class="lirtak-download-card" id="lirtakAndroidDownload" aria-labelledby="lirtakDownloadTitle">
+          <div class="lirtak-download-logo" aria-hidden="true">
+            <svg viewBox="0 0 100 100" role="img" aria-label="LIRTAK">
+              <path d="M20 15h18v49h26v18H20z" fill="#101820"/>
+              <path d="M48 53 77 24l-10-10h27v27L84 31 57 58z" fill="#101820"/>
+            </svg>
+          </div>
+          <div class="lirtak-download-copy">
+            <h2 id="lirtakDownloadTitle">حمّل تطبيق ليرتك للأندرويد (LIRTAK APK)</h2>
+            <p>تداول الذهب والعملات والأسواق العالمية بسرعة فائقة وإشعارات فورية من هاتفك مباشرة.</p>
+          </div>
+          <a class="lirtak-download-button" href="https://t.me/lirt6k/56882" target="_blank" rel="noopener noreferrer" aria-label="تحميل تطبيق ليرتك للأندرويد عبر تيليغرام">⬇️ تحميل التطبيق (APK)</a>
+        </section>
                 </section>
 
         <section id="page-profile" class="app-page">
@@ -2796,6 +2824,18 @@ body.trading-mode .lirtak-live-markets-shell{margin:0!important;border:0!importa
  $("shareReceiveCode")?.addEventListener("click",async()=>{const code=$("walletReceiveCode").textContent.trim();const payload={title:"حسابي في ليرتك",text:"حوّل لي عبر ليرتك. رقم الحساب: "+code};try{if(navigator.share)await navigator.share(payload);else{await navigator.clipboard.writeText(payload.text);$("shareReceiveCode").textContent="تم نسخ بيانات المشاركة";}}catch{}});
  document.querySelector('[data-app-page="wallet"]')?.addEventListener("click",()=>renderFavorites());
 })();
+</script>
+
+<script>
+  (() => {
+    const isAndroidAppWebView = navigator.userAgent.includes("; wv)") ||
+      /LIRTAK(?:Android|App|WebView)/i.test(navigator.userAgent) ||
+      (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+    if (isAndroidAppWebView) {
+      const card = document.getElementById("lirtakAndroidDownload");
+      if (card) card.hidden = true;
+    }
+  })();
 </script>
 
 <script>
