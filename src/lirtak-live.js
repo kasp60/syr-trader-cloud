@@ -1,4 +1,5 @@
 import { ensureD1Column } from "./d1-schema.js";
+import { isExecutableMarketQuote } from "./market-feed.js";
 
 const PROVIDER = "https://biquote.io";
 export const LIVE_PROVIDER_SYMBOLS = Object.freeze(["XAUUSD", "XAGUSD", "USOIL"]);
@@ -335,11 +336,11 @@ export async function handleLiveMarketRequest(request,env,url) {
     const prior=await env.DB.prepare("SELECT id FROM demo_trades WHERE user_id=? AND idempotency_key=?").bind(user.id,key).first();
     if(prior) return json({ok:false,error:"تم استلام هذا الأمر مسبقاً"},409);
     const quote=await getQuote(env.DB,instrumentId);
-    // Execute using the latest persisted quote even when its provider timestamp is old.
-    // Never reject solely because of quote age; require a complete, positive quote.
-    const quoteMid=Number(quote?.midMicro);
-    if(!quote||!Number.isSafeInteger(quoteMid)||quoteMid<=0)
-      return json({ok:false,error:"لا يوجد سعر محفوظ صالح لهذه الأداة؛ لم تُفتح الصفقة"},409);
+    // Never open a new position on a stale, closed-market, or provider-flagged quote.
+    // Keep the last quote available for display, but require an executable live quote here.
+    if(!isExecutableMarketQuote(quote))
+      return json({ok:false,error:"سعر السوق غير مباشر أو قديم حالياً؛ تم إيقاف فتح العقود حتى وصول تحديث موثوق"},409);
+    const quoteMid=Number(quote.midMicro);
     const price=direction==="long"?Number(quote.askMicro):Number(quote.bidMicro);
     if(!Number.isSafeInteger(price)||price<=0)
       return json({ok:false,error:"سعر العرض أو الطلب غير صالح؛ لم تُفتح الصفقة"},409);
@@ -429,7 +430,7 @@ export async function handleLiveMarketRequest(request,env,url) {
     const trade=await env.DB.prepare("SELECT * FROM demo_trades WHERE id=? AND user_id=? AND status='open'").bind(id,user.id).first();
     if(!trade) return json({ok:false,error:"الصفقة غير موجودة أو مغلقة"},404);
     const quote=await getQuote(env.DB,trade.instrument_id);
-    if(!quote||!quote.midMicro||(!["biquote_closed","biquote"].includes(quote.source)&&Number(quote.ageSeconds)>300)) return json({ok:false,error:"السعر غير متاح؛ لم تغلق الصفقة"},409);
+    if(!isExecutableMarketQuote(quote)) return json({ok:false,error:"سعر السوق غير مباشر أو قديم حالياً؛ تعذّر تسعير الإغلاق بأمان"},409);
     const exit=trade.direction==="long"?Number(quote.bidMicro):Number(quote.askMicro);
     const move=trade.direction==="long"?exit-Number(trade.entry_price_micro):Number(trade.entry_price_micro)-exit;
     const raw=(BigInt(trade.margin_cents)*BigInt(trade.leverage)*BigInt(move))/BigInt(trade.entry_price_micro);
