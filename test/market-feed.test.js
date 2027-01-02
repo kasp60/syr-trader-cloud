@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeBybitTicker, isFreshProviderTimestamp, isPlausibleQuoteMove } from "../src/market-feed.js";
+import { normalizeBybitTicker, isFreshProviderTimestamp, isPlausibleQuoteMove, isExecutableMarketQuote } from "../src/market-feed.js";
 
 test("normalizes Bybit BTCUSDT spot ticker into the existing BTC/USD quote shape", () => {
   const quote = normalizeBybitTicker({
@@ -32,4 +32,18 @@ test("rejects isolated market price jumps greater than 20 percent", () => {
   assert.equal(isPlausibleQuoteMove(100000000, 119000000), true);
   assert.equal(isPlausibleQuoteMove(100000000, 121000000), false);
   assert.equal(isPlausibleQuoteMove(null, 121000000), true);
+});
+
+test("trade execution requires a fresh, complete quote from an active provider", () => {
+  const now = 1798400001000;
+  const base = {
+    bidMicro: 1000000, askMicro: 1001000, midMicro: 1000500,
+    providerTimestamp: new Date(now - 1000).toISOString(), source: "biquote"
+  };
+  assert.equal(isExecutableMarketQuote(base, now), true);
+  assert.equal(isExecutableMarketQuote({ ...base, source: "biquote_closed" }, now), false);
+  assert.equal(isExecutableMarketQuote({ ...base, providerTimestamp: new Date(now - 300001).toISOString() }, now), false);
+  assert.equal(isExecutableMarketQuote({ ...base, providerTimestamp: new Date(now + 30001).toISOString() }, now), false);
+  assert.equal(isExecutableMarketQuote({ ...base, bidMicro: 0 }, now), false);
+  assert.equal(isExecutableMarketQuote({ ...base, source: "bybit_spot_btcusdt" }, now), true);
 });
