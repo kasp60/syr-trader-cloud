@@ -1,3 +1,11 @@
+export function isExecutableMarketQuote(quote, now = Date.now(), maxAgeMs = 5 * 60 * 1000) {
+  if (!quote || !["biquote", "bybit_spot_btcusdt"].includes(String(quote.source || ""))) return false;
+  const providerAt = Date.parse(String(quote.providerTimestamp || ""));
+  const bid = Number(quote.bidMicro), ask = Number(quote.askMicro), mid = Number(quote.midMicro);
+  return Number.isFinite(providerAt) && providerAt <= now + 30000 && now - providerAt <= maxAgeMs &&
+    [bid, ask, mid].every(Number.isSafeInteger) && bid > 0 && ask >= bid && mid > 0;
+}
+
 export function isFreshProviderTimestamp(timestamp, now = Date.now(), maxAgeMs = 30000) {
   const providerAt = Date.parse(String(timestamp || ""));
   return Number.isFinite(providerAt) && providerAt <= now + 30000 && now - providerAt <= maxAgeMs;
